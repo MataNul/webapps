@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
-import { buildRoute, crossing, lapPin, midpoint, resolveRoundings } from '../geometry'
+import { buildLapRoute, buildRoute, crossing, lapPin, midpoint, resolveRoundings } from '../geometry'
 import { BEACH_SHARE, BEACH_VIEW_HEIGHT, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, upwindVector } from '../wind'
 import { finishOf, type Line, type LineKind, type Point } from '../model'
@@ -79,7 +79,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   // One mark, same start and finish: laps round the pin end, which counts as a mark.
   const pin = lapPin(course)
   const routeMarks = [...marks.map((m) => ({ ...m, rounding: sides[m.id] })), ...(pin ? [pin] : [])]
-  const route = buildRoute(
+  const route = (pin && course.startLine && buildLapRoute(course.startLine, routeMarks[0], pin)) || buildRoute(
     course.startLine && marks.length ? crossing(course.startLine, marks[0], 'towards') : null,
     routeMarks,
     finishLine && marks.length && !pin ? crossing(finishLine, marks[marks.length - 1], 'away') : null,

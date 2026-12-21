@@ -200,13 +200,6 @@ export function buildRoute(
     d = `M ${f(pos.x)} ${f(pos.y)}`
   }
 
-  // Laps: after the last mark the route curves back into the first leg at this point.
-  const LAP_JOIN = 0.4
-  const lapJoin =
-    lapTo && startStop && !finish
-      ? add(onCircle(stops[0], legDirs[0]), mul(sub(onCircle(stops[1], legDirs[0]), onCircle(stops[0], legDirs[0])), LAP_JOIN))
-      : null
-
   const markOffset = startStop ? 1 : 0
   marks.forEach((mark, i) => {
     const s = i + markOffset
@@ -218,7 +211,7 @@ export function buildRoute(
       s < legDirs.length
         ? legDirs[s]
         : lapTo
-          ? legDir(stop, { c: lapJoin ?? lapTo, k: 0 })
+          ? legDir(stop, { c: lapTo, k: 0 })
           : dIn && (port ? leftOf(dIn) : rightOf(dIn))
 
     if (dIn) {
@@ -233,22 +226,13 @@ export function buildRoute(
       const mid = arcTo(stop, onCircle(stop, dOut))
       labelDir[mark.id] = { x: -Math.cos(mid), y: -Math.sin(mid) }
       if (s >= legDirs.length) {
-        if (lapJoin) {
-          // The next lap curves smoothly into the first leg: one line on up to the mark.
-          const k = len(sub(lapJoin, pos)) / 2.5
-          const c1 = add(pos, mul(dOut, k))
-          const c2 = sub(lapJoin, mul(legDirs[0], k))
-          d += ` C ${f(c1.x)} ${f(c1.y)} ${f(c2.x)} ${f(c2.y)} ${f(lapJoin.x)} ${f(lapJoin.y)}`
-          pos = lapJoin
-        } else {
-          if (lapTo) {
-            // A short way up the next lap's leg, ending in an arrow.
-            const tail = add(pos, mul(dOut, Math.min(70, len(sub(lapTo, pos)) / 3)))
-            d += ` L ${f(tail.x)} ${f(tail.y)}`
-            pos = tail
-          }
-          arrows.push({ ...pos, angle: angleOf(dOut) })
+        if (lapTo) {
+          // A short way up the next lap's leg, ending in an arrow.
+          const tail = add(pos, mul(dOut, Math.min(70, len(sub(lapTo, pos)) / 3)))
+          d += ` L ${f(tail.x)} ${f(tail.y)}`
+          pos = tail
         }
+        arrows.push({ ...pos, angle: angleOf(dOut) })
       }
     } else if (dOut) {
       // First mark with no start line: label on the side away from the path.
@@ -269,4 +253,117 @@ export function buildRoute(
   }
 
   return { d, arrows, labelDir, lead }
+}
+
+/** How far the start runs straight on from the line before curving onto the lap leg. */
+const LAP_START_RUN = 12
+
+/**
+ * Laps round the pin with a single mark: the loop (mark, down to the pin, round it, back
+ * up to the mark) is the main line. The start crosses the line square-on, runs on a little
+ * and curves onto the leg up from the pin with the same radius as the mark roundings.
+ * Returns null when the start cannot join that leg this way (the caller falls back).
+ */
+export function buildLapRoute(
+  line: { boat: Point; pin: Point },
+  mark: RouteMark,
+  pin: RouteMark,
+  offset = LEG_OFFSET,
+): Route | null {
+  const stop = (m: RouteMark) => ({ c: m as Point, k: m.rounding === 'port' ? offset : -offset })
+  const M = stop(mark)
+  const P = stop(pin)
+  const legDir = (a: { c: Point; k: number }, b: { c: Point; k: number }): Point => {
+    const diff = sub(b.c, a.c)
+    const dist = len(diff)
+    const angle = Math.atan2(diff.y, diff.x) + Math.asin(Math.max(-1, Math.min(1, (b.k - a.k) / (dist || 1))))
+    return { x: Math.cos(angle), y: Math.sin(angle) }
+  }
+  const on = (s: { c: Point; k: number }, dir: Point) => add(s.c, mul(rightOf(dir), s.k))
+  const cross = (a: Point, b: Point) => a.x * b.y - a.y * b.x
+  const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y
+
+  const up = legDir(P, M)
+  const upStart = on(P, up)
+  const upEnd = on(M, up)
+  const down = legDir(M, P)
+  const downStart = on(M, down)
+  const downEnd = on(P, down)
+
+  // Start: square across the line, towards the course side.
+  const lineLen = len(sub(line.boat, line.pin))
+  if (lineLen < 1) return null
+  const along = mul(sub(line.boat, line.pin), 1 / lineLen)
+  let s = { x: -along.y, y: along.x }
+  if (dot(s, sub(mark, line.pin)) < 0) s = mul(s, -1)
+
+  // Curve from heading s to heading up: centre on the inside of the turn.
+  const right = cross(s, up) > 0 // clockwise on screen
+  const side = (d: Point) => (right ? rightOf(d) : leftOf(d))
+  const swept = Math.acos(Math.max(-1, Math.min(1, dot(s, up))))
+  // The curve ends at E = C + s * run + arcShift, where C = pin + t * along is the crossing.
+  // E must lie on the leg up from the pin: t * a + run * b = rhs.
+  const arcShift = sub(mul(side(s), offset), mul(side(up), offset))
+  const a = cross(up, along)
+  const b = cross(up, s)
+  const rhs = cross(up, sub(sub(upStart, line.pin), arcShift))
+  const upLength = len(sub(upEnd, upStart))
+  const fits = (t: number, run: number) => {
+    if (!(t >= 0 && t <= lineLen && run >= 0)) return false
+    const at = dot(sub(add(add(line.pin, mul(along, t)), add(mul(s, run), arcShift)), upStart), up)
+    return at >= -1 && at <= upLength * 0.8
+  }
+  let t = NaN
+  let run = NaN
+  // Prefer a short fixed run-on and solve for the crossing point...
+  for (const r of [LAP_START_RUN, 6, 0, 18, 24, 36, 48, 72]) {
+    if (Math.abs(a) < 1e-6) break
+    const tt = (rhs - r * b) / a
+    if (fits(tt, r)) {
+      ;[t, run] = [tt, r]
+      break
+    }
+  }
+  // ...else (the leg runs along the line) cross near the pin and solve for the run-on.
+  if (Number.isNaN(t) && Math.abs(b) > 1e-6) {
+    for (const k of [1, 0.5, 1.5, 2, 3, 0.25]) {
+      const tt = Math.min(lineLen, offset * k)
+      const r = (rhs - tt * a) / b
+      if (fits(tt, r)) {
+        ;[t, run] = [tt, r]
+        break
+      }
+    }
+  }
+  if (Number.isNaN(t)) return null
+  const C = add(line.pin, mul(along, t))
+  const runOn = add(C, mul(s, run))
+  const E = add(runOn, arcShift)
+
+  const arrows: Arrow[] = []
+  const labelDir: Record<string, Point> = {}
+  let pos = upEnd
+  let d = `M ${f(E.x)} ${f(E.y)} L ${f(upEnd.x)} ${f(upEnd.y)}`
+  arrows.push({ ...midpoint(E, upEnd), angle: angleOf(up) })
+  const arc = (s: { c: Point; k: number }, to: Point) => {
+    const a1 = Math.atan2(pos.y - s.c.y, pos.x - s.c.x)
+    const a2 = Math.atan2(to.y - s.c.y, to.x - s.c.x)
+    const anticlockwise = s.k > 0
+    const sw = mod(anticlockwise ? a1 - a2 : a2 - a1, 2 * Math.PI)
+    if (sw > 1e-3) d += ` A ${offset} ${offset} 0 ${sw > Math.PI ? 1 : 0} ${anticlockwise ? 0 : 1} ${f(to.x)} ${f(to.y)}`
+    pos = to
+    return anticlockwise ? a1 - sw / 2 : a1 + sw / 2
+  }
+  const mid = arc(M, downStart)
+  labelDir[mark.id] = { x: -Math.cos(mid), y: -Math.sin(mid) }
+  d += ` L ${f(downEnd.x)} ${f(downEnd.y)}`
+  arrows.push({ ...midpoint(downStart, downEnd), angle: angleOf(down) })
+  pos = downEnd
+  arc(P, upStart)
+  d += ` L ${f(E.x)} ${f(E.y)}`
+
+  const from = add(C, mul(s, -LINE_RUN))
+  let leadD = `M ${f(from.x)} ${f(from.y)} L ${f(runOn.x)} ${f(runOn.y)}`
+  if (swept > 1e-3) leadD += ` A ${offset} ${offset} 0 0 ${right ? 1 : 0} ${f(E.x)} ${f(E.y)}`
+  return { d, arrows, labelDir, lead: { d: leadD, from, to: E } }
 }

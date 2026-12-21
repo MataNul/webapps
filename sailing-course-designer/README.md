@@ -43,8 +43,10 @@ It opens in your browser and works offline. Your course is saved in that browser
   the mark — the side it picked is shaded; **Port** / **Starboard** force a side.
 - **One mark**: with a single mark and the start line also the finish, the course is sailed
   in laps round the pin end. The pin counts as a mark: the course comes down outside the line's
-  end, rounds the pin and crosses the line heading back up, curving into the start leg so
-  the lap reads as one loop; the final lap finishes while rounding it.
+  end, rounds the pin and crosses the line heading back up: the lap is drawn as one clean
+  loop, and the start crosses the line square-on near the pin and curves onto the leg up
+  from the pin with the same radius as a mark rounding. The final lap finishes while
+  rounding the pin.
 - **Order** (side panel; always visible on wide screens): drag the ⋮⋮ handle to reorder
   marks, tap a name to rename it.
 - The course fades in at the start, crosses the start line square-on (with a short run-in) and curves smoothly
