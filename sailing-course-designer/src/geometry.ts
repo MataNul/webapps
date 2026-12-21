@@ -71,7 +71,16 @@ export function resolveRoundings(course: Course): Record<string, Rounding> {
   return out
 }
 /** Unit vector per mark id pointing to free space for its label (away from the route). */
-export type Route = { d: string; arrows: Arrow[]; labelDir: Record<string, Point> }
+export type Route = {
+  d: string
+  arrows: Arrow[]
+  labelDir: Record<string, Point>
+  /** The beginning of the route (run-in, start curve, start of the first leg), drawn fading in. */
+  lead: { d: string; from: Point; to: Point } | null
+}
+
+/** Share of the first leg's length that is still fading in after the start curve. */
+const LEAD_SHARE = 0.12
 
 /** Where and which way the route crosses a start or finish line (dir is a unit vector). */
 export type Crossing = { at: Point; dir: Point }
@@ -116,8 +125,8 @@ export function buildRoute(
   offset = LEG_OFFSET,
   lapTo: Point | null = null,
 ): Route {
-  if (marks.length === 0) return { d: '', arrows: [], labelDir: {} }
-  if (!start && !finish && marks.length < 2) return { d: '', arrows: [], labelDir: {} }
+  if (marks.length === 0) return { d: '', arrows: [], labelDir: {}, lead: null }
+  if (!start && !finish && marks.length < 2) return { d: '', arrows: [], labelDir: {}, lead: null }
 
   // Direction of the tangent leg from circle a to circle b.
   const legDir = (a: Stop, b: Stop): Point => {
@@ -159,6 +168,7 @@ export function buildRoute(
   const labelDir: Record<string, Point> = {}
   let d = ''
   let pos: Point
+  let lead: Route['lead'] = null
 
   /** Arc around a stop from `pos` to `to`: anticlockwise for k > 0, clockwise for k < 0. */
   const arcTo = (stop: Stop, to: Point) => {
@@ -175,14 +185,27 @@ export function buildRoute(
   }
 
   if (start && startStop) {
-    const lead = add(start.at, mul(start.dir, -LINE_RUN))
-    d = `M ${f(lead.x)} ${f(lead.y)} L ${f(start.at.x)} ${f(start.at.y)}`
+    const from = add(start.at, mul(start.dir, -LINE_RUN))
+    d = `M ${f(from.x)} ${f(from.y)} L ${f(start.at.x)} ${f(start.at.y)}`
     pos = start.at
     arcTo(startStop, onCircle(startStop, legDirs[0]))
+    // Fade in up to a little way along the first leg; the rest is drawn solid from there.
+    const legLength = len(sub(onCircle(stops[1], legDirs[0]), pos))
+    const to = add(pos, mul(legDirs[0], legLength * LEAD_SHARE))
+    lead = { d: `${d} L ${f(to.x)} ${f(to.y)}`, from, to }
+    d = `M ${f(to.x)} ${f(to.y)}`
+    pos = to
   } else {
     pos = onCircle(stops[0], legDirs[0])
     d = `M ${f(pos.x)} ${f(pos.y)}`
   }
+
+  // Laps: after the last mark the route curves back into the first leg at this point.
+  const LAP_JOIN = 0.4
+  const lapJoin =
+    lapTo && startStop && !finish
+      ? add(onCircle(stops[0], legDirs[0]), mul(sub(onCircle(stops[1], legDirs[0]), onCircle(stops[0], legDirs[0])), LAP_JOIN))
+      : null
 
   const markOffset = startStop ? 1 : 0
   marks.forEach((mark, i) => {
@@ -195,7 +218,7 @@ export function buildRoute(
       s < legDirs.length
         ? legDirs[s]
         : lapTo
-          ? legDir(stop, { c: lapTo, k: 0 })
+          ? legDir(stop, { c: lapJoin ?? lapTo, k: 0 })
           : dIn && (port ? leftOf(dIn) : rightOf(dIn))
 
     if (dIn) {
@@ -210,13 +233,22 @@ export function buildRoute(
       const mid = arcTo(stop, onCircle(stop, dOut))
       labelDir[mark.id] = { x: -Math.cos(mid), y: -Math.sin(mid) }
       if (s >= legDirs.length) {
-        if (lapTo) {
-          // A short way up the next lap's leg, ending in an arrow.
-          const tail = add(pos, mul(dOut, Math.min(70, len(sub(lapTo, pos)) / 3)))
-          d += ` L ${f(tail.x)} ${f(tail.y)}`
-          pos = tail
+        if (lapJoin) {
+          // The next lap curves smoothly into the first leg: one line on up to the mark.
+          const k = len(sub(lapJoin, pos)) / 2.5
+          const c1 = add(pos, mul(dOut, k))
+          const c2 = sub(lapJoin, mul(legDirs[0], k))
+          d += ` C ${f(c1.x)} ${f(c1.y)} ${f(c2.x)} ${f(c2.y)} ${f(lapJoin.x)} ${f(lapJoin.y)}`
+          pos = lapJoin
+        } else {
+          if (lapTo) {
+            // A short way up the next lap's leg, ending in an arrow.
+            const tail = add(pos, mul(dOut, Math.min(70, len(sub(lapTo, pos)) / 3)))
+            d += ` L ${f(tail.x)} ${f(tail.y)}`
+            pos = tail
+          }
+          arrows.push({ ...pos, angle: angleOf(dOut) })
         }
-        arrows.push({ ...pos, angle: angleOf(dOut) })
       }
     } else if (dOut) {
       // First mark with no start line: label on the side away from the path.
@@ -236,5 +268,5 @@ export function buildRoute(
     arrows.push({ ...out, angle: angleOf(finish.dir) })
   }
 
-  return { d, arrows, labelDir }
+  return { d, arrows, labelDir, lead }
 }

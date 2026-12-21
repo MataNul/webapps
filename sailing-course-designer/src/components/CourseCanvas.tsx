@@ -275,7 +275,25 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
         </g>
       )}
 
-      {/* Legs */}
+      {/* Legs: the start fades in */}
+      {route.lead && (
+        <>
+          <defs>
+            <linearGradient
+              id="lead-fade"
+              gradientUnits="userSpaceOnUse"
+              x1={route.lead.from.x}
+              y1={route.lead.from.y}
+              x2={route.lead.to.x}
+              y2={route.lead.to.y}
+            >
+              <stop offset={0} stopColor={COLORS.course} stopOpacity={0.12} />
+              <stop offset={1} stopColor={COLORS.course} stopOpacity={1} />
+            </linearGradient>
+          </defs>
+          <path d={route.lead.d} fill="none" stroke="url(#lead-fade)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        </>
+      )}
       <path d={route.d} fill="none" stroke={COLORS.course} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
       {route.arrows.map((a, i) => (
         <path
