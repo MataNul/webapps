@@ -14,7 +14,7 @@ export default function App() {
   const canUndo = useCourse((s) => s.past.length > 0)
   const canRedo = useCourse((s) => s.future.length > 0)
   const selected = useCourse((s) => s.course.marks.find((m) => m.id === s.selectedId) ?? null)
-  const { undo, redo, placeStartLine, removeStartLine, deleteMark, select } = useCourse.getState()
+  const { undo, redo, placeStartLine, removeStartLine, deleteMark, select, clearCourse } = useCourse.getState()
 
   // Keyboard shortcuts for desktop use.
   useEffect(() => {
@@ -47,6 +47,17 @@ export default function App() {
       <header className="flex items-center justify-between border-b border-neutral-200 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
         <h1 className="text-sm font-semibold tracking-tight">Sailing Course Designer</h1>
         <div className="flex gap-1">
+          {/* Clear is undoable, so no confirmation: Undo brings the course back. */}
+          <IconButton
+            label="Clear course"
+            disabled={empty}
+            onClick={() => {
+              clearCourse()
+              setAddMode(false)
+            }}
+          >
+            <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+          </IconButton>
           <IconButton label="Undo" disabled={!canUndo} onClick={undo}>
             <path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" />
           </IconButton>

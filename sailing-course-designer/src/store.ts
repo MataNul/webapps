@@ -181,7 +181,8 @@ export const useCourse = create<State>()(
             return { ...c, marks }
           }),
         clearCourse: () => {
-          commit(() => emptyCourse)
+          // Keep the setting: wind, beach and pavilion stay where they are.
+          commit((c) => ({ ...emptyCourse, windFrom: c.windFrom, beach: c.beach, pavilionAt: c.pavilionAt }))
           set({ selectedId: null })
         },
       }

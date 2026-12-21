@@ -47,6 +47,8 @@ It opens in your browser and works offline. Your course is saved in that browser
   loop, and the start crosses the line square-on near the pin and curves onto the leg up
   from the pin with the same radius as a mark rounding. The final lap finishes while
   rounding the pin.
+- **Clear** (bin icon, top right): removes the start/finish lines and all marks in one tap;
+  wind, beach and pavilion stay as they are. Undo brings the course back.
 - **Order** (side panel; always visible on wide screens): drag the ⋮⋮ handle to reorder
   marks, tap a name to rename it.
 - The course fades in at the start, crosses the start line square-on (with a short run-in) and curves smoothly
