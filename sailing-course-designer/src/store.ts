@@ -2,10 +2,11 @@ import { create } from 'zustand'
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
 import { WORLD_MIN } from './constants'
 import { upwindVector } from './wind'
-import type { Course, Line, LineKind, Mark, Point, RoundingSetting } from './model'
+import { pavilionPoint, syncPavilion } from './beach'
+import type { BeachSide, Course, Line, LineKind, Mark, Point, RoundingSetting } from './model'
 
 const HISTORY_LIMIT = 100
-const emptyCourse: Course = { startLine: null, marks: [], separateFinish: false, finishLine: null, windFrom: 0 }
+const emptyCourse: Course = { startLine: null, marks: [], separateFinish: false, finishLine: null, windFrom: 0, beach: 'east', pavilionAt: 0 }
 
 /** A line square to the wind, committee boat on the starboard end (right, looking upwind). */
 const lineAt = (c: Point, windFrom: number): Line => {
@@ -70,6 +71,12 @@ type State = {
   /** Live update without history; pair with checkpoint(). */
   setWind: (windFrom: number) => void
 
+  setBeach: (side: BeachSide) => void
+  /** Use the safety pavilion (or the committee boat) as the non-pin end of a line. */
+  setPavilionEnd: (kind: LineKind, on: boolean) => void
+  /** Live update without history; pair with checkpoint(). */
+  movePavilion: (along: number) => void
+
   addMark: (p: Point) => void
   /** Live update without history; pair with checkpoint(). */
   moveMark: (id: string, p: Point) => void
@@ -130,6 +137,24 @@ export const useCourse = create<State>()(
           }),
         setWind: (windFrom) => set((s) => ({ course: { ...s.course, windFrom: ((Math.round(windFrom) % 360) + 360) % 360 } })),
 
+        setBeach: (beach) => commit((c) => syncPavilion({ ...c, beach })),
+        setPavilionEnd: (kind, on) =>
+          commit((c) => {
+            const key = kind === 'start' ? 'startLine' : 'finishLine'
+            const line = c[key]
+            const at = pavilionPoint(c)
+            if (!line || !at) return c
+            if (!on) {
+              // Back to a committee boat where the pavilion was, nudged out onto the water.
+              const { boat, pin } = line
+              const len = Math.hypot(pin.x - boat.x, pin.y - boat.y) || 1
+              const k = Math.min(40, len / 3) / len
+              return { ...c, [key]: { boat: { x: boat.x + (pin.x - boat.x) * k, y: boat.y + (pin.y - boat.y) * k }, pin } }
+            }
+            return { ...c, [key]: { ...line, pavilion: true, boat: at } }
+          }),
+        movePavilion: (along) => set((s) => ({ course: syncPavilion({ ...s.course, pavilionAt: Math.round(along) }) })),
+
         addMark: (p) => {
           const id = newId()
           commit((c) => ({
@@ -163,10 +188,10 @@ export const useCourse = create<State>()(
     },
     {
       name: 'sailing-course-designer',
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => safeStorage),
       partialize: (s) => ({ course: s.course }),
-      // Older courses lack newer fields: fill in defaults (finish on start line, wind from north).
+      // Older courses lack newer fields: fill in defaults (finish on start line, wind from north, beach east).
       migrate: (persisted) => {
         const old = (persisted as { course?: Partial<Course> } | undefined)?.course
         return { course: { ...emptyCourse, ...old } }

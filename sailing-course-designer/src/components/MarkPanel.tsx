@@ -9,7 +9,7 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import type { Mark } from '../model'
+import type { BeachSide, LineKind, Mark } from '../model'
 import { useCourse } from '../store'
 import { RoundingToggle } from './RoundingToggle'
 
@@ -17,7 +17,11 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
   const marks = useCourse((s) => s.course.marks)
   const hasStart = useCourse((s) => s.course.startLine !== null)
   const separateFinish = useCourse((s) => s.course.separateFinish)
-  const { reorderMarks, clearCourse, setSeparateFinish } = useCourse.getState()
+  const beach = useCourse((s) => s.course.beach)
+  const startPavilion = useCourse((s) => !!s.course.startLine?.pavilion)
+  const hasFinish = useCourse((s) => s.course.finishLine !== null)
+  const finishPavilion = useCourse((s) => !!s.course.finishLine?.pavilion)
+  const { reorderMarks, clearCourse, setSeparateFinish, setBeach } = useCourse.getState()
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -41,7 +45,12 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="flex-1 overflow-y-auto p-3">
-        {hasStart && <div className="mb-2 px-3 py-1 text-xs tracking-widest text-neutral-500">START</div>}
+        {hasStart && (
+          <div className="mb-3 space-y-2 px-1">
+            <div className="px-2 text-xs tracking-widest text-neutral-500">START</div>
+            {beach !== 'off' && <EndToggle kind="start" pavilion={startPavilion} />}
+          </div>
+        )}
         {marks.length === 0 ? (
           <p className="px-1 py-4 text-sm text-neutral-500">No marks yet. Tap “+ Mark”, then tap the water to place marks.</p>
         ) : (
@@ -77,6 +86,23 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
               )
             })}
           </div>
+          {separateFinish && hasFinish && beach !== 'off' && <EndToggle kind="finish" pavilion={finishPavilion} />}
+        </div>
+
+        <div className="mt-6 space-y-2 px-1">
+          <div className="px-2 text-xs tracking-widest text-neutral-500">BEACH</div>
+          <Segmented
+            label="Beach side"
+            value={beach}
+            onChange={(v) => setBeach(v as BeachSide)}
+            options={[
+              { value: 'off', label: 'Off' },
+              { value: 'north', label: 'N' },
+              { value: 'east', label: 'E' },
+              { value: 'south', label: 'S' },
+              { value: 'west', label: 'W' },
+            ]}
+          />
         </div>
       </div>
 
@@ -154,5 +180,52 @@ function MarkRow({ mark, index }: { mark: Mark; index: number }) {
         </svg>
       </button>
     </li>
+  )
+}
+
+function Segmented({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: { value: string; label: string }[]
+  onChange: (value: string) => void
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex overflow-hidden rounded-md border border-neutral-300">
+      {options.map((o) => {
+        const active = value === o.value
+        return (
+          <button
+            key={o.value}
+            role="radio"
+            aria-checked={active}
+            onClick={() => !active && onChange(o.value)}
+            className={`h-10 flex-1 px-2 text-sm font-medium whitespace-nowrap ${active ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-500'}`}
+          >
+            {o.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Choose what forms the non-pin end of a line: the committee boat or the beach pavilion. */
+function EndToggle({ kind, pavilion }: { kind: LineKind; pavilion: boolean }) {
+  const { setPavilionEnd } = useCourse.getState()
+  return (
+    <Segmented
+      label={`${kind === 'start' ? 'Start' : 'Finish'} line end`}
+      value={pavilion ? 'pavilion' : 'boat'}
+      onChange={(v) => setPavilionEnd(kind, v === 'pavilion')}
+      options={[
+        { value: 'boat', label: 'Committee boat' },
+        { value: 'pavilion', label: 'Pavilion' },
+      ]}
+    />
   )
 }

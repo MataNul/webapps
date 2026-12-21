@@ -15,7 +15,12 @@ export type Mark = Point & {
 export type Line = {
   boat: Point
   pin: Point
+  /** The non-pin end is the safety pavilion on the beach (boat then follows the pavilion). */
+  pavilion?: boolean
 }
+
+/** Which side of the view the beach lies on, or off. */
+export type BeachSide = 'off' | 'north' | 'east' | 'south' | 'west'
 
 export type LineKind = 'start' | 'finish'
 
@@ -29,6 +34,9 @@ export type Course = {
   finishLine: Line | null
   /** Direction the wind blows from, degrees clockwise from north (screen up). */
   windFrom: number
+  beach: BeachSide
+  /** Position of the safety pavilion along the shoreline (world units from the middle). */
+  pavilionAt: number
 }
 
 /** The line boats finish on, or null when there is none. */

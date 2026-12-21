@@ -11,4 +11,6 @@ export const COLORS = {
   ink: '#111111',
   muted: '#6b6b6b',
   course: '#8b1a1a',
+  sand: '#d4ae5c',
+  wetSand: '#c49d4c',
 } as const

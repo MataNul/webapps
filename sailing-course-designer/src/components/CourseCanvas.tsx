@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
 import { buildRoute, crossing, midpoint, resolveRoundings } from '../geometry'
-import { firstBeat, upwindVector } from '../wind'
+import { beachFrame, pavilionPoint, SHORE } from '../beach'
+import { beats, upwindVector } from '../wind'
 import { finishOf, type Line, type LineKind, type Point } from '../model'
 import { useCourse } from '../store'
 
@@ -15,6 +16,7 @@ type Drag =
   | { kind: 'mark'; id: string; grab: Point }
   | { kind: 'lineEnd'; which: LineKind; end: 'boat' | 'pin'; grab: Point; line: Line }
   | { kind: 'line'; which: LineKind; grab: Point; line: Line }
+  | { kind: 'pavilion'; grab: number }
 
 const GRID_SNAP = (6 * Math.PI) / 180
 const MIN_LINE_LENGTH = 30
@@ -48,7 +50,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
 
   const course = useCourse((s) => s.course)
   const selectedId = useCourse((s) => s.selectedId)
-  const { select, checkpoint, moveMark, setLine, addMark } = useCourse.getState()
+  const { select, checkpoint, moveMark, setLine, addMark, movePavilion } = useCourse.getState()
 
   useLayoutEffect(() => {
     const el = svgRef.current
@@ -75,7 +77,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     finishLine && marks.length ? crossing(finishLine, marks[marks.length - 1], 'away') : null,
   )
   const startPoint = center(course.startLine)
-  const beat = firstBeat(
+  const beatGuides = beats(
     [...(startPoint ? [startPoint] : []), ...marks],
     course.windFrom,
     course.startLine,
@@ -84,6 +86,10 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const up = upwindVector(course.windFrom)
   // Committee boat lies head to wind.
   const boatAngle = (Math.atan2(up.y, up.x) * 180) / Math.PI
+
+  const frame = course.beach === 'off' ? null : beachFrame(course.beach)
+  const pavilion = pavilionPoint(course)
+  const along = (p: Point) => (frame ? p.x * frame.t.x + p.y * frame.t.y : 0)
 
   const toWorld = (clientX: number, clientY: number): Point => {
     const svg = svgRef.current!
@@ -117,9 +123,16 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       const fixed = d.end === 'boat' ? d.line.pin : d.line.boat
       const target = { x: p.x - d.grab.x, y: p.y - d.grab.y }
       setLine(d.which, { ...d.line, [d.end]: snapEnd(fixed, target) })
+    } else if (d.kind === 'pavilion') {
+      movePavilion(along(p) - d.grab)
     } else if (d.kind === 'line') {
       const dx = p.x - d.grab.x
       const dy = p.y - d.grab.y
+      // Tied to the pavilion: the line swings about it, only the pin moves.
+      if (d.line.pavilion) {
+        setLine(d.which, { ...d.line, pin: snapEnd(d.line.boat, { x: d.line.pin.x + dx, y: d.line.pin.y + dy }) })
+        return
+      }
       setLine(d.which, {
         boat: { x: d.line.boat.x + dx, y: d.line.boat.y + dy },
         pin: { x: d.line.pin.x + dx, y: d.line.pin.y + dy },
@@ -181,7 +194,8 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           <circle cx={line.pin.x} cy={line.pin.y} r={HIT_RADIUS} fill="transparent" />
           <circle cx={line.pin.x} cy={line.pin.y} r={5} fill={COLORS.water} stroke={COLORS.ink} strokeWidth={1.5} />
         </g>
-        {/* Committee boat end */}
+        {/* Committee boat end (a pavilion end is drawn with the beach) */}
+        {!line.pavilion && (
         <g
           className="cursor-grab"
           onPointerDown={(e) => begin(e, { kind: 'lineEnd', which, end: 'boat', grab: grabOffset(e, line.boat), line })}
@@ -196,6 +210,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
             strokeLinejoin="round"
           />
         </g>
+        )}
       </g>
     )
   }
@@ -222,9 +237,9 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       <rect x={-vw / 2} y={-vh / 2} width={vw} height={vh} fill={COLORS.water} />
       <rect x={-vw / 2} y={-vh / 2} width={vw} height={vh} fill="url(#grid)" />
 
-      {/* First beat: laylines and an estimated tacking course (faint guides) */}
-      {beat && (
-        <g pointerEvents="none" stroke={COLORS.course} fill="none" strokeLinecap="round" strokeLinejoin="round">
+      {/* Beats: laylines and an estimated tacking course (faint guides) */}
+      {beatGuides.map((beat, b) => (
+        <g key={b} pointerEvents="none" stroke={COLORS.course} fill="none" strokeLinecap="round" strokeLinejoin="round">
           {beat.laylines.map(([a, b], i) => (
             <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} strokeWidth={1} strokeDasharray="2 5" opacity={0.35} />
           ))}
@@ -234,6 +249,14 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
             strokeDasharray="6 5"
             opacity={0.3}
           />
+        </g>
+      ))}
+
+      {/* Beach: sand from the waterline to beyond the edge of the view */}
+      {frame && (
+        <g pointerEvents="none">
+          <polygon points={band(frame, SHORE, 5000)} fill={COLORS.sand} />
+          <polygon points={band(frame, SHORE, SHORE + 5)} fill={COLORS.wetSand} />
         </g>
       )}
 
@@ -255,6 +278,21 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       {/* Start and finish lines */}
       {course.startLine && renderLine('start', course.startLine, course.separateFinish ? 'START' : 'START / FINISH')}
       {course.separateFinish && course.finishLine && renderLine('finish', course.finishLine, 'FINISH')}
+
+      {/* Safety pavilion on the beach: slides along the shore */}
+      {frame && pavilion && (
+        <g
+          className="cursor-grab"
+          onPointerDown={(e) => begin(e, { kind: 'pavilion', grab: along(toWorld(e.clientX, e.clientY)) - course.pavilionAt })}
+        >
+          <circle cx={pavilion.x} cy={pavilion.y} r={HIT_RADIUS} fill="transparent" />
+          {/* Hipped roof seen from above */}
+          <g transform={`translate(${pavilion.x} ${pavilion.y}) rotate(${(Math.atan2(frame.t.y, frame.t.x) * 180) / Math.PI})`}>
+            <rect x={-11} y={-7} width={22} height={14} fill="#f6f3ec" stroke={COLORS.ink} strokeWidth={1.5} strokeLinejoin="round" />
+            <path d="M -11 -7 L -4 0 L 4 0 L 11 -7 M -11 7 L -4 0 M 4 0 L 11 7" fill="none" stroke={COLORS.ink} strokeWidth={1} />
+          </g>
+        </g>
+      )}
 
       {/* Marks */}
       {course.marks.map((m) => {
@@ -289,4 +327,17 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       })}
     </svg>
   )
+}
+
+/** Polygon for the strip of a beach between two distances from the centre. */
+function band({ n, t }: { n: Point; t: Point }, from: number, to: number): string {
+  const L = 5000
+  return [
+    [from, -L],
+    [from, L],
+    [to, L],
+    [to, -L],
+  ]
+    .map(([d, s]) => `${n.x * d + t.x * s},${n.y * d + t.y * s}`)
+    .join(' ')
 }

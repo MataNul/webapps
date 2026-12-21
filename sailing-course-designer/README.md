@@ -18,10 +18,17 @@ It opens in your browser and works offline. Your course is saved in that browser
 - **Wind** (dial, top right): drag around it to point at where the wind comes from
   in 15° steps (default: from the north, blowing down the screen). The committee boat lies head to wind,
   and new start lines are placed square to the wind.
-- **First beat**: the first leg too close to the wind to sail directly gets faint laylines
-  (45° either side of downwind from its mark) and an estimated tacking course from the start:
+- **Beats**: every leg too close to the wind to sail directly gets faint laylines
+  (45° either side of downwind from its mark) and an estimated tacking course:
   short central boards, then the last stretch up the layline on the tack that suits the
-  rounding (starboard tack for a port rounding).
+  rounding (starboard tack for a port rounding). After a mark it starts on the tack the
+  boat reaches first while turning round that mark.
+- **Beach**: dark sand along one side of the water (default east, about 15% of a phone
+  screen). Choose the side, or turn it off, under Beach in the Order panel.
+- **Safety pavilion**: the small building on the beach. Drag it to slide it along the shore.
+  In the Order panel, set a line's end to **Pavilion** to use it instead of the committee boat:
+  the line then runs from the pavilion, and dragging the line swings it about the pavilion.
+  Set it back to **Committee boat** whenever you start from the water.
 - **Start line**: places a start line. Drag the committee boat (right) or the pin (left)
   to angle it (any angle; snaps onto the grid when within 6° of horizontal or vertical), or drag the line itself to move it.
 - **Finish**: by default the start line is also the finish line (labelled START / FINISH) and

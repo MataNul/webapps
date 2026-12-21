@@ -29,23 +29,25 @@ const BOARD = 90
 const MAX_BOARDS = 6
 
 /**
- * Finds the first leg too close to the wind to sail directly (a beat) and returns faint
- * guides for it: laylines from its mark and an estimated tacking course.
+ * Finds every leg too close to the wind to sail directly (a beat) and returns faint
+ * guides for each: laylines from its mark and an estimated tacking course.
  *
  * The course zig-zags in short boards around the middle of the beat, then tacks onto the
  * layline for the last stretch, on the tack that suits the rounding: starboard tack for a
  * mark rounded to port (the usual windward approach), port tack for a starboard rounding.
- * It starts on starboard tack, unless the beat starts at an angled start line, where it
- * starts on the tack heading into the course side, so it never crosses back over the line.
+ * From the start it begins on starboard tack, unless the start line is angled: then on the
+ * tack heading into the course side, so it never crosses back over the line. After a mark
+ * it begins on the tack the boat reaches first while turning round that mark.
  *
  * `roundings[i]` is the side stops[i] is rounded on (undefined for the start).
  */
-export function firstBeat(
+export function beats(
   stops: Point[],
   windFrom: number,
   startLine: Line | null = null,
   roundings: (Rounding | undefined)[] = [],
-): Beat | null {
+): Beat[] {
+  const found: Beat[] = []
   const up = upwindVector(windFrom)
   const cosTack = Math.cos(rad(TACK_ANGLE))
   for (let i = 1; i < stops.length; i++) {
@@ -62,6 +64,19 @@ export function firstBeat(
     const other = final === stbd ? port : stbd
 
     let startTack = stbd
+    const prev = stops[i - 2]
+    const turn = roundings[i - 1]
+    if (prev && turn) {
+      // Leaving a mark: the first tack reached while turning round it (port rounding turns
+      // anticlockwise on screen, starboard clockwise).
+      const heading = Math.atan2(from.y - prev.y, from.x - prev.x)
+      const swept = (v: Point) => {
+        const delta = Math.atan2(v.y, v.x) - heading
+        const s = turn === 'port' ? -delta : delta
+        return ((s % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
+      }
+      startTack = swept(port) < swept(stbd) ? port : stbd
+    }
     // Signed distance onto the course side of the start line (when the beat starts there).
     let courseSide: ((q: Point) => number) | null = null
     if (startLine && i === 1) {
@@ -135,7 +150,7 @@ export function firstBeat(
       const v = rotate(down, a)
       return [mark, { x: mark.x + v.x * length, y: mark.y + v.y * length }]
     })
-    return { laylines, path }
+    found.push({ laylines, path })
   }
-  return null
+  return found
 }
