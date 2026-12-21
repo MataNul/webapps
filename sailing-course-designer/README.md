@@ -64,10 +64,11 @@ It opens in your browser and works offline. Your course is saved in that browser
   A mark you rename keeps your name; clear the name to go back to automatic.
 - **Gybes**: a circled **G** sits on the course line exactly where a rounding swings through
   dead downwind (by more than 15° either side), and next to that mark in the Order list.
-- **Angle diagram**: tap a mark (or the pin end when lapping) to see dead downwind with the
-  ±15° run zone shaded, the headings in and out with their angle off dead downwind, and the
-  turn between them (red when it is a gybe). The bar at the bottom says **Gybe**, how many
-  degrees more turn would make it one (e.g. "12° to gybe"), or **No gybe**.
+- **Gybe angles**: a faint diagram on each mark (and the pin end when lapping) shows dead downwind
+  with the ±15° run zone shaded and the headings in and out with their angle off dead downwind.
+  The third button on the left edge turns them off for all marks (the selected mark still shows
+  its own). The bar at the bottom says **Gybe**, how many degrees more turn would make it one
+  (e.g. "12° to gybe"), or **No gybe**.
 - **Legend** (top left): explains the G, laylines and estimated beat when they are on the map.
 - **Order** (side panel; always visible on wide screens): drag the ⋮⋮ handle to reorder
   marks, tap a name to rename it.

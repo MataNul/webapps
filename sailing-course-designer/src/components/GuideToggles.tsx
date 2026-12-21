@@ -5,7 +5,8 @@ import { useCourse } from '../store'
 export function GuideToggles() {
   const showBeat = useCourse((s) => s.showBeat)
   const showLaylines = useCourse((s) => s.showLaylines)
-  const { toggleBeat, toggleLaylines } = useCourse.getState()
+  const showAngles = useCourse((s) => s.showAngles)
+  const { toggleBeat, toggleLaylines, toggleAngles } = useCourse.getState()
   return (
     <div className="pointer-events-auto flex flex-col gap-2">
       <Toggle label="Estimated beat" on={showBeat} onClick={toggleBeat}>
@@ -17,6 +18,13 @@ export function GuideToggles() {
         {/* Two lines opening downwind from a mark */}
         <circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none" />
         <path d="M12 6.5 L4 20 M12 6.5 L20 20" strokeDasharray="3 2.5" />
+      </Toggle>
+      <Toggle label="Gybe angles" on={showAngles} onClick={toggleAngles}>
+        {/* Run zone below a mark, with the headings in and out */}
+        <path d="M12 12 L9 21 L15 21 Z" fill="currentColor" stroke="none" opacity="0.35" />
+        <path d="M12 12 L12 21" strokeDasharray="2 2" />
+        <path d="M12 12 L4 6 M12 12 L21 9" />
+        <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none" />
       </Toggle>
     </div>
   )

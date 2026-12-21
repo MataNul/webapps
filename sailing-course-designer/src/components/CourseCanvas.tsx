@@ -75,6 +75,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const selectedId = useCourse((s) => s.selectedId)
   const showBeat = useCourse((s) => s.showBeat)
   const showLaylines = useCourse((s) => s.showLaylines)
+  const showAngles = useCourse((s) => s.showAngles)
   const { select, checkpoint, moveMark, setLine, addMark, movePavilion, deleteMark } = useCourse.getState()
 
   useLayoutEffect(() => {
@@ -464,11 +465,12 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           return <GybeBadge key={m.id} at={at} />
         })}
 
-      {/* Angle diagram on the selected mark: how close the rounding is to a gybe */}
-      {selectedId && (() => {
-        const m = selectedId === PIN_ID ? pin : marks.find((x) => x.id === selectedId)
-        const a = m && roundingAngles(course)[m.id]
-        return m && a ? <GybeProtractor at={m} angles={a} /> : null
+      {/* Angle diagrams (all marks, or just the selected one): how close each rounding is to a gybe */}
+      {(() => {
+        const angles = roundingAngles(course)
+        return [...marks, ...(pin ? [pin] : [])]
+          .filter((m) => angles[m.id] && (showAngles || m.id === selectedId))
+          .map((m) => <GybeProtractor key={m.id} at={m} angles={angles[m.id]} />)
       })()}
 
       {/* Alignment guides while dragging a snapped mark */}
@@ -636,11 +638,11 @@ const PROTRACTOR_R = 80
 
 /**
  * Around a mark: dead downwind with the run zone (±margin) shaded, the headings in and out
- * with their angle off dead downwind, and the turn between them in the rounding direction
- * (red when it is a gybe). The selected-mark bar says how far it is from becoming one.
+ * with their angle off dead downwind. The selected-mark bar says whether it is a gybe, or how
+ * far it is from becoming one.
  */
 function GybeProtractor({ at, angles }: { at: Point; angles: RoundingAngles }) {
-  const { into, out, port, downwind, turn, margin, gybe } = angles
+  const { into, out, downwind, margin } = angles
   const R = PROTRACTOR_R
   const ray = (theta: number, r: number) => ({ x: at.x + Math.cos(theta) * r, y: at.y + Math.sin(theta) * r })
   const pt = (p: Point) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`
@@ -648,21 +650,6 @@ function GybeProtractor({ at, angles }: { at: Point; angles: RoundingAngles }) {
   const angleOf = (v: Point) => Math.atan2(v.y, v.x)
   const down = { x: Math.cos(downwind), y: Math.sin(downwind) }
   const offDownwind = (v: Point) => deg(Math.acos(Math.max(-1, Math.min(1, v.x * down.x + v.y * down.y))))
-  const tone = gybe ? COLORS.course : COLORS.ink
-
-  // Turn arc from the heading in to the heading out (port: anticlockwise on screen = sweep 0).
-  const r = R * 0.55
-  const arcFrom = ray(angleOf(into), r)
-  const arcTo = ray(angleOf(out), r)
-  const turnArc = `M ${pt(arcFrom)} A ${r} ${r} 0 ${turn > Math.PI ? 1 : 0} ${port ? 0 : 1} ${pt(arcTo)}`
-  const end = angleOf(out)
-  const tip = ray(end, r)
-  // Arrowhead along the arc at its end, pointing in the turning direction.
-  const tangent = end + (port ? -Math.PI / 2 : Math.PI / 2)
-  const head = (side: number) => {
-    const back = tangent + Math.PI + side * 0.5
-    return { x: tip.x + Math.cos(back) * 5, y: tip.y + Math.sin(back) * 5 }
-  }
 
   const label = (v: Point, text: string) => {
     const p = ray(angleOf(v), R + 14)
@@ -689,9 +676,6 @@ function GybeProtractor({ at, angles }: { at: Point; angles: RoundingAngles }) {
       })}
       {label(into, `in ${offDownwind(into)}°`)}
       {label(out, `out ${offDownwind(out)}°`)}
-      {/* The turn */}
-      <path d={turnArc} fill="none" stroke={tone} strokeWidth={1.25} opacity={0.8} />
-      <path d={`M ${pt(head(1))} L ${pt(tip)} L ${pt(head(-1))}`} fill="none" stroke={tone} strokeWidth={1.25} opacity={0.8} />
     </g>
   )
 }
