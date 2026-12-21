@@ -19,7 +19,9 @@ It opens in your browser and works offline. Your course is saved in that browser
   in 15° steps (default: from the north, blowing down the screen). The committee boat lies head to wind,
   and new start lines are placed square to the wind.
 - **First beat**: the first leg too close to the wind to sail directly gets faint laylines
-  (45° either side of downwind from its mark) and an estimated tacking course from the start.
+  (45° either side of downwind from its mark) and an estimated tacking course from the start:
+  short central boards, then the last stretch up the layline on the tack that suits the
+  rounding (starboard tack for a port rounding).
 - **Start line**: places a start line. Drag the committee boat (right) or the pin (left)
   to angle it (any angle; snaps onto the grid when within 6° of horizontal or vertical), or drag the line itself to move it.
 - **Finish**: by default the start line is also the finish line (labelled START / FINISH) and

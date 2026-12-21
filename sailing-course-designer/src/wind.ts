@@ -1,4 +1,4 @@
-import type { Line, Point } from './model'
+import type { Line, Point, Rounding } from './model'
 
 /** Close-hauled angle to the true wind (degrees). */
 export const TACK_ANGLE = 45
@@ -22,14 +22,30 @@ export type Beat = {
   path: Point[]
 }
 
+/** Share of the final-tack distance sailed as the last stretch up the layline. */
+const LAYLINE_SHARE = 0.4
+/** Rough length of one tacking board in the central part of the beat (world units). */
+const BOARD = 90
+const MAX_BOARDS = 6
+
 /**
- * Finds the first leg too close to the wind to sail directly (a beat) and returns
- * faint guides for it: laylines from its mark and an estimated tacking course.
- * When the beat starts at the start line (`startLine`, with stops[0] its middle), the
- * first tack is the one heading into the course side, so the course never crosses
- * back over the line; otherwise (or when both tacks are equal) it starts on starboard.
+ * Finds the first leg too close to the wind to sail directly (a beat) and returns faint
+ * guides for it: laylines from its mark and an estimated tacking course.
+ *
+ * The course zig-zags in short boards around the middle of the beat, then tacks onto the
+ * layline for the last stretch, on the tack that suits the rounding: starboard tack for a
+ * mark rounded to port (the usual windward approach), port tack for a starboard rounding.
+ * It starts on starboard tack, unless the beat starts at an angled start line, where it
+ * starts on the tack heading into the course side, so it never crosses back over the line.
+ *
+ * `roundings[i]` is the side stops[i] is rounded on (undefined for the start).
  */
-export function firstBeat(stops: Point[], windFrom: number, startLine: Line | null = null): Beat | null {
+export function firstBeat(
+  stops: Point[],
+  windFrom: number,
+  startLine: Line | null = null,
+  roundings: (Rounding | undefined)[] = [],
+): Beat | null {
   const up = upwindVector(windFrom)
   const cosTack = Math.cos(rad(TACK_ANGLE))
   for (let i = 1; i < stops.length; i++) {
@@ -42,7 +58,12 @@ export function firstBeat(stops: Point[], windFrom: number, startLine: Line | nu
     // Starboard tack heads to the left of the wind, port tack to the right.
     const stbd = rotate(up, -TACK_ANGLE)
     const port = rotate(up, TACK_ANGLE)
-    let [first, second] = [stbd, port]
+    const final = roundings[i] === 'starboard' ? port : stbd
+    const other = final === stbd ? port : stbd
+
+    let startTack = stbd
+    // Signed distance onto the course side of the start line (when the beat starts there).
+    let courseSide: ((q: Point) => number) | null = null
     if (startLine && i === 1) {
       // Normal of the start line pointing to the course side (towards this mark).
       const lx = startLine.boat.x - startLine.pin.x
@@ -50,23 +71,63 @@ export function firstBeat(stops: Point[], windFrom: number, startLine: Line | nu
       let n = { x: -ly, y: lx }
       if (n.x * d.x + n.y * d.y < 0) n = { x: ly, y: -lx }
       const into = (v: Point) => v.x * n.x + v.y * n.y
-      if (into(port) - into(stbd) > 1e-3 * Math.hypot(lx, ly)) [first, second] = [port, stbd]
+      if (into(port) - into(stbd) > 1e-3 * Math.hypot(lx, ly)) startTack = port
+      courseSide = (q) => into({ x: q.x - from.x, y: q.y - from.y })
     }
-    // Solve from + s*first + t*second = mark (s, t >= 0 inside the beat cone). Every
-    // second board ends back on the straight line from→mark, so with a first tack into
-    // the course side the zig-zag stays between the start line and the mark.
-    const det = first.x * second.y - first.y * second.x
-    const s = (d.x * second.y - d.y * second.x) / det
-    const t = (first.x * d.y - first.y * d.x) / det
-    const boards = Math.max(1, Math.min(3, Math.round(dist / 160)))
-    const path: Point[] = [from]
-    let p = from
-    for (let b = 0; b < boards; b++) {
-      p = { x: p.x + (first.x * s) / boards, y: p.y + (first.y * s) / boards }
-      path.push(p)
-      p = { x: p.x + (second.x * t) / boards, y: p.y + (second.y * t) / boards }
-      path.push(p)
+    const solve = (a: Point, b: Point, v: Point) => {
+      const det = a.x * b.y - a.y * b.x
+      return [Math.max(0, (v.x * b.y - v.y * b.x) / det), Math.max(0, (a.x * v.y - a.y * v.x) / det)]
     }
+
+    // Central boards, then the last stretch up the layline on the final tack.
+    const centralThenLayline = (share: number): Point[] => {
+      // Split from→mark into distance on the final tack (sF) and the other tack (sO).
+      const [sF, sO] = solve(final, other, d)
+      const onLayline = sF * share
+      const toJ = { x: d.x - final.x * onLayline, y: d.y - final.y * onLayline }
+      const restF = sF - onLayline
+      // Boards before J (where we tack onto the layline) alternate, starting on
+      // startTack and ending on the other tack.
+      const startsOther = startTack === other
+      let m = Math.round(Math.hypot(toJ.x, toJ.y) / BOARD)
+      const minBoards = startsOther ? (restF > 1e-6 ? 3 : 1) : 2
+      m = Math.max(minBoards, Math.min(MAX_BOARDS, m))
+      if (startsOther !== (m % 2 === 1)) m += m < MAX_BOARDS ? 1 : -1
+      const nOther = startsOther ? (m + 1) / 2 : m / 2
+      const nFinal = m - nOther
+      const pts: Point[] = [from]
+      let p = from
+      let tack = startTack
+      for (let b = 0; b < m; b++) {
+        const length = tack === final ? restF / nFinal : sO / nOther
+        p = { x: p.x + tack.x * length, y: p.y + tack.y * length }
+        pts.push(p)
+        tack = tack === final ? other : final
+      }
+      pts.push(mark)
+      return pts
+    }
+
+    // Simple zig-zag in pairs from the start tack; every pair ends back on the straight
+    // line to the mark, so it always stays on the course side of the start line.
+    const pairs = (): Point[] => {
+      const second = startTack === stbd ? port : stbd
+      const [s, t] = solve(startTack, second, d)
+      const boards = Math.max(1, Math.min(3, Math.round(dist / 160)))
+      const pts: Point[] = [from]
+      let p = from
+      for (let b = 0; b < boards; b++) {
+        p = { x: p.x + (startTack.x * s) / boards, y: p.y + (startTack.y * s) / boards }
+        pts.push(p)
+        p = { x: p.x + (second.x * t) / boards, y: p.y + (second.y * t) / boards }
+        pts.push(p)
+      }
+      return pts
+    }
+
+    const inFront = (pts: Point[]) => !courseSide || pts.every((q) => courseSide!(q) >= -1e-6)
+    const path =
+      [LAYLINE_SHARE, 0.3, 0.2, 0.1].map(centralThenLayline).find(inFront) ?? pairs()
 
     const down = { x: -up.x, y: -up.y }
     const length = Math.max(150, dist * 1.15)
