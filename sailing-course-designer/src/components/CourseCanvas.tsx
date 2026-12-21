@@ -18,6 +18,8 @@ const DOUBLE_TAP_MS = 350
 const DOUBLE_TAP_PX = 24
 /** A tap this close to a leg (screen pixels) counts as on it. */
 const LEG_TAP_PX = 14
+/** Boards of the estimated beat shorter than this (world units) get no direction arrow. */
+const BEAT_ARROW_MIN = 30
 /** Holding a mark this long deletes it, unless the finger moves further than the slop. */
 const HOLD_MS = 600
 const HOLD_SLOP_PX = 10
@@ -346,6 +348,21 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
             strokeDasharray="6 5"
             opacity={0.8}
           />
+          {/* Small arrowheads on each board show the direction of sailing */}
+          {beat.path.slice(1).map((q, i) => {
+            const p0 = beat.path[i]
+            if (Math.hypot(q.x - p0.x, q.y - p0.y) < BEAT_ARROW_MIN) return null
+            const angle = (Math.atan2(q.y - p0.y, q.x - p0.x) * 180) / Math.PI
+            return (
+              <path
+                key={`arrow-${i}`}
+                d="M -3 -3 L 1.5 0 L -3 3"
+                strokeWidth={1.5}
+                opacity={0.9}
+                transform={`translate(${(p0.x + q.x) / 2} ${(p0.y + q.y) / 2}) rotate(${angle})`}
+              />
+            )
+          })}
         </g>
       ))}
 
