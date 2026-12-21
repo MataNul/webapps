@@ -52,87 +52,152 @@ export function resolveRoundings(course: Course): Record<string, Rounding> {
 /** Unit vector per mark id pointing to free space for its label (away from the route). */
 export type Route = { d: string; arrows: Arrow[]; labelDir: Record<string, Point> }
 
+/** Where and which way the route crosses a start or finish line (dir is a unit vector). */
+export type Crossing = { at: Point; dir: Point }
+
+/** Length of the straight run-in before the start line and run-out after the finish line. */
+export const LINE_RUN = 24
+
 /**
- * Builds the sailed route: straight legs joined by arcs of radius `offset` around each
- * mark, turning in the mark's rounding direction (string rule). Each leg is the exact
- * tangent between the circles around its two marks (crossing between them when the
- * roundings differ), so legs always flow smoothly into the arcs. With a finish point the
- * route ends there; otherwise it ends with a quarter turn around the last mark.
+ * The crossing at the middle of a line, square to it. `side` picks the direction:
+ * 'towards' points at `ref` (start: towards the first mark), 'away' points away from
+ * it (finish: away from the last mark).
+ */
+export function crossing(line: { boat: Point; pin: Point }, ref: Point, side: 'towards' | 'away'): Crossing {
+  const at = midpoint(line.boat, line.pin)
+  const along = sub(line.boat, line.pin)
+  const l = len(along) || 1
+  let dir = { x: -along.y / l, y: along.x / l }
+  const toRef = sub(ref, at)
+  const dot = dir.x * toRef.x + dir.y * toRef.y
+  if ((side === 'towards' && dot < 0) || (side === 'away' && dot > 0)) dir = mul(dir, -1)
+  return { at, dir }
+}
+
+/** A turning circle: the path point for direction `dir` is c + k * rightOf(dir). */
+type Stop = { c: Point; k: number }
+
+const angleOf = (v: Point) => (Math.atan2(v.y, v.x) * 180) / Math.PI
+
+/**
+ * Builds the sailed route: straight legs joined by arcs of radius `offset`. Each mark is
+ * rounded in its direction (string rule). The start line is crossed square-on and the
+ * route curves away towards the first mark; the finish is approached on a curve that
+ * crosses the line square-on. Every leg is the exact tangent between neighbouring
+ * turning circles, so legs flow smoothly into every curve. Without a finish the route
+ * ends with a quarter turn around the last mark.
  */
 export function buildRoute(
-  start: Point | null,
+  start: Crossing | null,
   marks: RouteMark[],
-  finish: Point | null = null,
+  finish: Crossing | null = null,
   offset = LEG_OFFSET,
 ): Route {
-  const stops: Point[] = [...(start ? [start] : []), ...marks, ...(finish ? [finish] : [])]
-  if (marks.length === 0 || stops.length < 2) return { d: '', arrows: [], labelDir: {} }
+  if (marks.length === 0) return { d: '', arrows: [], labelDir: {} }
+  if (!start && !finish && marks.length < 2) return { d: '', arrows: [], labelDir: {} }
 
-  // Signed offset: the path point is stop + k * rightOf(direction).
-  // Port: we sail on the mark's right side (+offset); starboard: its left (-offset); start: on it.
-  const k = (stop: Point) =>
-    'rounding' in stop ? ((stop as RouteMark).rounding === 'port' ? offset : -offset) : 0
-
-  // Direction of each leg's tangent line.
-  const legDirs: Point[] = []
-  for (let j = 0; j < stops.length - 1; j++) {
-    const a = stops[j]
-    const b = stops[j + 1]
-    const diff = sub(b, a)
+  // Direction of the tangent leg from circle a to circle b.
+  const legDir = (a: Stop, b: Stop): Point => {
+    const diff = sub(b.c, a.c)
     const dist = len(diff)
-    const ratio = dist < 1e-6 ? 0 : Math.max(-1, Math.min(1, (k(b) - k(a)) / dist))
+    const ratio = dist < 1e-6 ? 0 : Math.max(-1, Math.min(1, (b.k - a.k) / dist))
     const angle = Math.atan2(diff.y, diff.x) + Math.asin(ratio)
-    legDirs.push({ x: Math.cos(angle), y: Math.sin(angle) })
+    return { x: Math.cos(angle), y: Math.sin(angle) }
   }
-  const onCircle = (stop: Point, dir: Point) => add(stop, mul(rightOf(dir), k(stop)))
+  const onCircle = (stop: Stop, dir: Point) => add(stop.c, mul(rightOf(dir), stop.k))
+  /** Angle travelled around a stop from p to q (anticlockwise for k > 0). */
+  const sweptAround = (stop: Stop, p: Point, q: Point) => {
+    const a1 = Math.atan2(p.y - stop.c.y, p.x - stop.c.x)
+    const a2 = Math.atan2(q.y - stop.c.y, q.x - stop.c.x)
+    return mod(stop.k > 0 ? a1 - a2 : a2 - a1, 2 * Math.PI)
+  }
+  // The two turning circles tangent to a line crossing (left turn: +k, right turn: -k).
+  const lineStops = (cr: Crossing): Stop[] => [
+    { c: add(cr.at, mul(leftOf(cr.dir), offset)), k: offset },
+    { c: add(cr.at, mul(rightOf(cr.dir), offset)), k: -offset },
+  ]
+  const markStop = (m: RouteMark): Stop => ({ c: m, k: m.rounding === 'port' ? offset : -offset })
+  const first = markStop(marks[0])
+  const last = markStop(marks[marks.length - 1])
+  // Curve the way that needs the least turning to join the first / last leg.
+  const pick = (options: Stop[], swept: (s: Stop) => number) =>
+    options.reduce((best, o) => (swept(o) < swept(best) ? o : best))
+  const startStop = start
+    ? pick(lineStops(start), (o) => sweptAround(o, start.at, onCircle(o, legDir(o, first))))
+    : null
+  const finishStop = finish
+    ? pick(lineStops(finish), (o) => sweptAround(o, onCircle(o, legDir(last, o)), finish.at))
+    : null
 
-  const markOffset = start ? 1 : 0
+  const stops: Stop[] = [...(startStop ? [startStop] : []), ...marks.map(markStop), ...(finishStop ? [finishStop] : [])]
+  const legDirs: Point[] = stops.slice(1).map((b, j) => legDir(stops[j], b))
+
   const arrows: Arrow[] = []
   const labelDir: Record<string, Point> = {}
-  let pos = start ?? onCircle(stops[0], legDirs[0])
-  let d = `M ${f(pos.x)} ${f(pos.y)}`
+  let d = ''
+  let pos: Point
 
+  /** Arc around a stop from `pos` to `to`: anticlockwise for k > 0, clockwise for k < 0. */
+  const arcTo = (stop: Stop, to: Point) => {
+    if (stop.k === 0) return 0
+    const aFrom = Math.atan2(pos.y - stop.c.y, pos.x - stop.c.x)
+    const aTo = Math.atan2(to.y - stop.c.y, to.x - stop.c.x)
+    const anticlockwise = stop.k > 0
+    const swept = mod(anticlockwise ? aFrom - aTo : aTo - aFrom, 2 * Math.PI)
+    if (swept > 1e-3) {
+      d += ` A ${offset} ${offset} 0 ${swept > Math.PI ? 1 : 0} ${anticlockwise ? 0 : 1} ${f(to.x)} ${f(to.y)}`
+    }
+    pos = to
+    return anticlockwise ? aFrom - swept / 2 : aFrom + swept / 2
+  }
+
+  if (start && startStop) {
+    const lead = add(start.at, mul(start.dir, -LINE_RUN))
+    d = `M ${f(lead.x)} ${f(lead.y)} L ${f(start.at.x)} ${f(start.at.y)}`
+    pos = start.at
+    arcTo(startStop, onCircle(startStop, legDirs[0]))
+  } else {
+    pos = onCircle(stops[0], legDirs[0])
+    d = `M ${f(pos.x)} ${f(pos.y)}`
+  }
+
+  const markOffset = startStop ? 1 : 0
   marks.forEach((mark, i) => {
     const s = i + markOffset
+    const stop = stops[s]
     const port = mark.rounding === 'port'
     const dIn: Point | null = s > 0 ? legDirs[s - 1] : null
-    // Last mark: show a quarter turn in the rounding direction.
+    // Last mark without a finish: show a quarter turn in the rounding direction.
     const dOut: Point | null = s < legDirs.length ? legDirs[s] : dIn && (port ? leftOf(dIn) : rightOf(dIn))
 
     if (dIn) {
-      const entry = onCircle(mark, dIn)
+      const entry = onCircle(stop, dIn)
       d += ` L ${f(entry.x)} ${f(entry.y)}`
-      arrows.push({ ...midpoint(pos, entry), angle: (Math.atan2(dIn.y, dIn.x) * 180) / Math.PI })
+      arrows.push({ ...midpoint(pos, entry), angle: angleOf(dIn) })
       pos = entry
     }
 
     if (dIn && dOut) {
-      const exit = onCircle(mark, dOut)
-      // Port rounding = anticlockwise around the mark, starboard = clockwise.
-      // On screen (y down) atan2 angles grow clockwise.
-      const aIn = Math.atan2(pos.y - mark.y, pos.x - mark.x)
-      const aOut = Math.atan2(exit.y - mark.y, exit.x - mark.x)
-      const swept = mod(port ? aIn - aOut : aOut - aIn, 2 * Math.PI)
       // Label goes opposite the middle of the rounding arc.
-      const mid = port ? aIn - swept / 2 : aIn + swept / 2
+      const mid = arcTo(stop, onCircle(stop, dOut))
       labelDir[mark.id] = { x: -Math.cos(mid), y: -Math.sin(mid) }
-      if (swept > 1e-3) {
-        d += ` A ${offset} ${offset} 0 ${swept > Math.PI ? 1 : 0} ${port ? 0 : 1} ${f(exit.x)} ${f(exit.y)}`
-      }
-      if (s >= legDirs.length) {
-        arrows.push({ ...exit, angle: (Math.atan2(dOut.y, dOut.x) * 180) / Math.PI })
-      }
-      pos = exit
+      if (s >= legDirs.length) arrows.push({ ...pos, angle: angleOf(dOut) })
     } else if (dOut) {
       // First mark with no start line: label on the side away from the path.
       labelDir[mark.id] = mul(rightOf(dOut), port ? -1 : 1)
     }
   })
 
-  if (finish) {
-    const dir = legDirs[legDirs.length - 1]
-    d += ` L ${f(finish.x)} ${f(finish.y)}`
-    arrows.push({ ...midpoint(pos, finish), angle: (Math.atan2(dir.y, dir.x) * 180) / Math.PI })
+  if (finish && finishStop) {
+    const dIn = legDirs[legDirs.length - 1]
+    const entry = onCircle(finishStop, dIn)
+    d += ` L ${f(entry.x)} ${f(entry.y)}`
+    arrows.push({ ...midpoint(pos, entry), angle: angleOf(dIn) })
+    pos = entry
+    arcTo(finishStop, finish.at)
+    const out = add(finish.at, mul(finish.dir, LINE_RUN))
+    d += ` L ${f(out.x)} ${f(out.y)}`
+    arrows.push({ ...out, angle: angleOf(finish.dir) })
   }
 
   return { d, arrows, labelDir }

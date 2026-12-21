@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
-import { buildRoute, midpoint, resolveRoundings } from '../geometry'
+import { buildRoute, crossing, midpoint, resolveRoundings } from '../geometry'
 import { firstBeat, upwindVector } from '../wind'
 import { finishOf, type Line, type LineKind, type Point } from '../model'
 import { useCourse } from '../store'
@@ -68,10 +68,11 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const finishLine = finishOf(course)
   const center = (l: Line | null) => (l ? midpoint(l.boat, l.pin) : null)
   const sides = resolveRoundings(course)
+  const marks = course.marks
   const route = buildRoute(
-    center(course.startLine),
-    course.marks.map((m) => ({ ...m, rounding: sides[m.id] })),
-    center(finishLine),
+    course.startLine && marks.length ? crossing(course.startLine, marks[0], 'towards') : null,
+    marks.map((m) => ({ ...m, rounding: sides[m.id] })),
+    finishLine && marks.length ? crossing(finishLine, marks[marks.length - 1], 'away') : null,
   )
   const startPoint = center(course.startLine)
   const beat = firstBeat([...(startPoint ? [startPoint] : []), ...course.marks], course.windFrom, course.startLine)
