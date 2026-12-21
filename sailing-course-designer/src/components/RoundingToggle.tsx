@@ -8,7 +8,7 @@ const OPTIONS: { value: RoundingSetting; short: string; long: string }[] = [
   { value: 'starboard', short: 'S', long: 'Starboard' },
 ]
 
-export function RoundingToggle({ mark, compact = false }: { mark: Mark; compact?: boolean }) {
+export function RoundingToggle({ mark, compact = false, small = false }: { mark: Mark; compact?: boolean; small?: boolean }) {
   const setRounding = useCourse((s) => s.setRounding)
   // Side actually used; for Auto it is shown as a light highlight on Port or Starboard.
   const resolved = useCourse((s) => resolveRoundings(s.course)[mark.id])
@@ -33,7 +33,7 @@ export function RoundingToggle({ mark, compact = false }: { mark: Mark; compact?
               e.stopPropagation()
               if (!on) setRounding(mark.id, o.value)
             }}
-            className={`${compact ? 'h-9 w-8' : 'h-10 px-2.5'} text-sm font-medium ${
+            className={`${compact ? 'h-9 w-8' : small ? 'h-8 px-1.5' : 'h-10 px-2.5'} text-sm font-medium ${
               on ? 'bg-neutral-900 text-white' : autoPick ? 'bg-neutral-200 text-neutral-900' : 'bg-white text-neutral-500'
             }`}
           >

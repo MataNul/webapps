@@ -93,16 +93,19 @@ export default function App() {
           )}
 
           {selected && (
-            <div className="absolute inset-x-3 bottom-3 flex items-center gap-2 rounded-lg border border-neutral-200 bg-white p-2 shadow-sm md:inset-x-auto md:left-3 md:w-96">
-              <span className="min-w-0 flex-1 truncate px-2 text-sm font-medium">{/^\d+$/.test(displayNames(course)[selected.id]) ? 'Mark ' : ''}
+            <div className="absolute inset-x-3 bottom-2 flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white p-1 shadow-sm md:inset-x-auto md:left-3 md:w-96">
+              <span className="min-w-0 flex-1 truncate px-1.5 text-sm font-medium">{/^\d+$/.test(displayNames(course)[selected.id]) ? 'Mark ' : ''}
                 {displayNames(course)[selected.id]}
               </span>
-              <RoundingToggle mark={selected} />
+              <RoundingToggle mark={selected} small />
               <button
                 onClick={() => deleteMark(selected.id)}
-                className="h-10 rounded-md px-3 text-sm text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+                aria-label="Delete mark"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
               >
-                Delete
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
+                  <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                </svg>
               </button>
             </div>
           )}
@@ -148,7 +151,7 @@ function ToolButton({
   return (
     <button
       onClick={onClick}
-      className={`min-h-11 flex-1 rounded-md border px-2 text-sm font-medium whitespace-nowrap ${
+      className={`min-h-10 flex-1 rounded-md border px-2 text-sm font-medium whitespace-nowrap ${
         active ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 bg-white text-neutral-800'
       } ${className}`}
     >
