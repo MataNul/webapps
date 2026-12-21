@@ -1,5 +1,6 @@
 import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS } from '../constants'
+import { screenNorthOffset } from '../beach'
 import { useCourse } from '../store'
 
 const STEP = 15
@@ -8,6 +9,9 @@ const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 /** Compass dial: drag around it to point at where the wind comes from. */
 export function WindControl() {
   const windFrom = useCourse((s) => s.course.windFrom)
+  // windFrom is relative to the top of the screen; the label shows the true compass bearing.
+  const north = useCourse((s) => screenNorthOffset(s.course))
+  const bearing = (windFrom + north) % 360
   const { setWind, checkpoint } = useCourse.getState()
   const ref = useRef<HTMLDivElement>(null)
   const dragging = useRef<{ id: number; changed: boolean } | null>(null)
@@ -32,7 +36,7 @@ export function WindControl() {
     setWind(next)
   }
 
-  const label = POINTS[Math.round(windFrom / 45) % 8]
+  const label = POINTS[Math.round(bearing / 45) % 8]
 
   return (
     // Fixed width so the dial never shifts under the finger when the label text changes.
@@ -44,7 +48,7 @@ export function WindControl() {
         aria-valuemin={0}
         aria-valuemax={359}
         aria-valuenow={windFrom}
-        aria-valuetext={`From ${label}, ${windFrom} degrees`}
+        aria-valuetext={`From ${label}, ${bearing} degrees`}
         tabIndex={0}
         className="h-16 w-16 cursor-grab touch-none rounded-full border border-neutral-300 bg-white/90"
         onPointerDown={(e) => {
@@ -64,7 +68,7 @@ export function WindControl() {
         }}
       >
         <svg viewBox="-32 -32 64 64" className="h-full w-full" aria-hidden>
-          <text x={0} y={-25} textAnchor="middle" dy="0.35em" fontSize={7} fill={COLORS.muted}>
+          <text x={0} y={north ? 25 : -25} textAnchor="middle" dy="0.35em" fontSize={7} fill={COLORS.muted}>
             N
           </text>
           {/* Arrow flows downwind: tail at the wind's source */}
@@ -76,7 +80,7 @@ export function WindControl() {
         </svg>
       </div>
       <span className="rounded bg-white/90 px-1.5 text-[11px] font-medium whitespace-nowrap text-neutral-700 tabular-nums">
-        Wind {label} {windFrom}°
+        Wind {label} {bearing}°
       </span>
     </div>
   )

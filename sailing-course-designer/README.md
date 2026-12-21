@@ -16,15 +16,17 @@ It opens in your browser and works offline. Your course is saved in that browser
 ## How to use
 
 - **Wind** (dial, top right): drag around it to point at where the wind comes from
-  in 15° steps (default: from the north, blowing down the screen). The committee boat lies head to wind,
+  in 15° steps (default: from the top of the screen, blowing down it). The label gives the
+  true compass direction: with the beach on, the top of the screen faces south. The committee boat lies head to wind,
   and new start lines are placed square to the wind.
 - **Beats**: every leg too close to the wind to sail directly gets faint laylines
   (45° either side of downwind from its mark) and an estimated tacking course:
   short central boards, then the last stretch up the layline on the tack that suits the
   rounding (starboard tack for a port rounding). After a mark it starts on the tack the
   boat reaches first while turning round that mark.
-- **Beach**: dark sand along one side of the water (default east, about 15% of a phone
-  screen). Choose the side, or turn it off, under Beach in the Order panel.
+- **Beach**: dark sand along the bottom of the screen (about 15% of it), as seen looking out
+  to sea from Brighton beach, so the top of the screen faces south and the dial's N points
+  down. Switch to **Open water** in the Order panel for a plain, north-up view.
 - **Safety pavilion**: the small building on the beach. Drag it to slide it along the shore.
   In the Order panel, set a line's end to **Pavilion** to use it instead of the committee boat:
   the line then runs from the pavilion, and dragging the line swings it about the pavilion.
@@ -39,6 +41,10 @@ It opens in your browser and works offline. Your course is saved in that browser
 - **Drag** any mark to move it. Tap a mark to set its rounding or delete it:
   **Auto** (default) follows the turn the course makes there, so the line never loops around
   the mark — the side it picked is shaded; **Port** / **Starboard** force a side.
+- **One mark**: with a single mark and the start line also the finish, the course is sailed
+  in laps round the pin end. The pin counts as a mark: the course comes down outside the line's
+  end, rounds the pin and crosses the line heading back up; the final lap finishes while
+  rounding it.
 - **Order** (side panel; always visible on wide screens): drag the ⋮⋮ handle to reorder
   marks, tap a name to rename it.
 - The course crosses the start line square-on (with a short run-in) and curves smoothly

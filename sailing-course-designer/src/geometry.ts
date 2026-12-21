@@ -19,6 +19,25 @@ export type Arrow = Point & { angle: number }
 /** A mark with its side already decided (see resolveRoundings). */
 export type RouteMark = Point & { id: string; rounding: Rounding }
 
+/** Id used for the pin end when it acts as a mark. */
+export const PIN_ID = 'pin'
+
+/**
+ * With a single mark and the start line also the finish, the course is sailed in laps
+ * round the pin end: start, mark, round the pin, back to the mark... The final lap
+ * finishes while rounding the pin. The pin is rounded with the leg down from the mark
+ * passing outside the line's end, so the way back up crosses the line.
+ */
+export function lapPin(course: Course): RouteMark | null {
+  const line = course.startLine
+  if (!line || course.separateFinish || course.marks.length !== 1) return null
+  const m = course.marks[0]
+  const a = sub(line.pin, m)
+  const outside = sub(line.pin, line.boat)
+  const r = rightOf(a)
+  return { ...line.pin, id: PIN_ID, rounding: r.x * outside.x + r.y * outside.y > 0 ? 'port' : 'starboard' }
+}
+
 /**
  * The side each mark is actually rounded on. 'auto' marks follow the turn the course makes
  * there (turning left → port, right → starboard), so the route never loops around them.
@@ -27,7 +46,8 @@ export type RouteMark = Point & { id: string; rounding: Rounding }
 export function resolveRoundings(course: Course): Record<string, Rounding> {
   const center = (l: { boat: Point; pin: Point } | null) => (l ? midpoint(l.boat, l.pin) : null)
   const start = center(course.startLine)
-  const finish = center(finishOf(course))
+  const pin = lapPin(course)
+  const finish = pin ?? center(finishOf(course))
   const { marks } = course
   const out: Record<string, Rounding> = {}
   marks.forEach((m, i) => {
@@ -47,6 +67,7 @@ export function resolveRoundings(course: Course): Record<string, Rounding> {
     const turn = a.x * b.y - a.y * b.x
     out[m.id] = turn > 0 ? 'starboard' : 'port'
   })
+  if (pin) out[PIN_ID] = pin.rounding
   return out
 }
 /** Unit vector per mark id pointing to free space for its label (away from the route). */
@@ -85,13 +106,15 @@ const angleOf = (v: Point) => (Math.atan2(v.y, v.x) * 180) / Math.PI
  * route curves away towards the first mark; the finish is approached on a curve that
  * crosses the line square-on. Every leg is the exact tangent between neighbouring
  * turning circles, so legs flow smoothly into every curve. Without a finish the route
- * ends with a quarter turn around the last mark.
+ * ends with a quarter turn around the last mark, or, given `lapTo`, rounds the last mark
+ * and heads off a little way towards `lapTo` (the next lap).
  */
 export function buildRoute(
   start: Crossing | null,
   marks: RouteMark[],
   finish: Crossing | null = null,
   offset = LEG_OFFSET,
+  lapTo: Point | null = null,
 ): Route {
   if (marks.length === 0) return { d: '', arrows: [], labelDir: {} }
   if (!start && !finish && marks.length < 2) return { d: '', arrows: [], labelDir: {} }
@@ -167,8 +190,13 @@ export function buildRoute(
     const stop = stops[s]
     const port = mark.rounding === 'port'
     const dIn: Point | null = s > 0 ? legDirs[s - 1] : null
-    // Last mark without a finish: show a quarter turn in the rounding direction.
-    const dOut: Point | null = s < legDirs.length ? legDirs[s] : dIn && (port ? leftOf(dIn) : rightOf(dIn))
+    // Last mark without a finish: towards the next lap, or a quarter turn in the rounding direction.
+    const dOut: Point | null =
+      s < legDirs.length
+        ? legDirs[s]
+        : lapTo
+          ? legDir(stop, { c: lapTo, k: 0 })
+          : dIn && (port ? leftOf(dIn) : rightOf(dIn))
 
     if (dIn) {
       const entry = onCircle(stop, dIn)
@@ -181,7 +209,15 @@ export function buildRoute(
       // Label goes opposite the middle of the rounding arc.
       const mid = arcTo(stop, onCircle(stop, dOut))
       labelDir[mark.id] = { x: -Math.cos(mid), y: -Math.sin(mid) }
-      if (s >= legDirs.length) arrows.push({ ...pos, angle: angleOf(dOut) })
+      if (s >= legDirs.length) {
+        if (lapTo) {
+          // A short way up the next lap's leg, ending in an arrow.
+          const tail = add(pos, mul(dOut, Math.min(70, len(sub(lapTo, pos)) / 3)))
+          d += ` L ${f(tail.x)} ${f(tail.y)}`
+          pos = tail
+        }
+        arrows.push({ ...pos, angle: angleOf(dOut) })
+      }
     } else if (dOut) {
       // First mark with no start line: label on the side away from the path.
       labelDir[mark.id] = mul(rightOf(dOut), port ? -1 : 1)

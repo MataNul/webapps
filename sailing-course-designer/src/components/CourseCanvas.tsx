@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
-import { buildRoute, crossing, midpoint, resolveRoundings } from '../geometry'
-import { beachFrame, pavilionPoint, SHORE } from '../beach'
+import { buildRoute, crossing, lapPin, midpoint, resolveRoundings } from '../geometry'
+import { BEACH_SHARE, BEACH_VIEW_HEIGHT, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, upwindVector } from '../wind'
 import { finishOf, type Line, type LineKind, type Point } from '../model'
 import { useCourse } from '../store'
@@ -63,33 +63,41 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     return () => ro.disconnect()
   }, [])
 
-  const scale = Math.min(size.w, size.h) / WORLD_MIN
+  // Open water: the view is centred. With the beach: it sits along the bottom, taking a
+  // fixed share of the height, and enough height is shown to fit a whole course.
+  const scale = course.beach
+    ? Math.min(size.w / WORLD_MIN, size.h / BEACH_VIEW_HEIGHT)
+    : Math.min(size.w, size.h) / WORLD_MIN
   const vw = size.w / scale
   const vh = size.h / scale
+  const top = course.beach ? SHORE_Y + vh * BEACH_SHARE - vh : -vh / 2
 
   const finishLine = finishOf(course)
   const center = (l: Line | null) => (l ? midpoint(l.boat, l.pin) : null)
   const sides = resolveRoundings(course)
   const marks = course.marks
+  // One mark, same start and finish: laps round the pin end, which counts as a mark.
+  const pin = lapPin(course)
+  const routeMarks = [...marks.map((m) => ({ ...m, rounding: sides[m.id] })), ...(pin ? [pin] : [])]
   const route = buildRoute(
     course.startLine && marks.length ? crossing(course.startLine, marks[0], 'towards') : null,
-    marks.map((m) => ({ ...m, rounding: sides[m.id] })),
-    finishLine && marks.length ? crossing(finishLine, marks[marks.length - 1], 'away') : null,
+    routeMarks,
+    finishLine && marks.length && !pin ? crossing(finishLine, marks[marks.length - 1], 'away') : null,
+    undefined,
+    pin ? marks[0] : null,
   )
   const startPoint = center(course.startLine)
   const beatGuides = beats(
-    [...(startPoint ? [startPoint] : []), ...marks],
+    [...(startPoint ? [startPoint] : []), ...routeMarks],
     course.windFrom,
     course.startLine,
-    [...(startPoint ? [undefined] : []), ...marks.map((m) => sides[m.id])],
+    [...(startPoint ? [undefined] : []), ...routeMarks.map((m) => m.rounding)],
   )
   const up = upwindVector(course.windFrom)
   // Committee boat lies head to wind.
   const boatAngle = (Math.atan2(up.y, up.x) * 180) / Math.PI
 
-  const frame = course.beach === 'off' ? null : beachFrame(course.beach)
   const pavilion = pavilionPoint(course)
-  const along = (p: Point) => (frame ? p.x * frame.t.x + p.y * frame.t.y : 0)
 
   const toWorld = (clientX: number, clientY: number): Point => {
     const svg = svgRef.current!
@@ -124,7 +132,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       const target = { x: p.x - d.grab.x, y: p.y - d.grab.y }
       setLine(d.which, { ...d.line, [d.end]: snapEnd(fixed, target) })
     } else if (d.kind === 'pavilion') {
-      movePavilion(along(p) - d.grab)
+      movePavilion(p.x - d.grab)
     } else if (d.kind === 'line') {
       const dx = p.x - d.grab.x
       const dy = p.y - d.grab.y
@@ -158,8 +166,15 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const renderLine = (which: LineKind, line: Line, label: string) => {
     // Label just beyond the pin end, where legs (which meet the line's middle) never pass.
     const len = Math.hypot(line.pin.x - line.boat.x, line.pin.y - line.boat.y) || 1
-    const out = { x: (line.pin.x - line.boat.x) / len, y: (line.pin.y - line.boat.y) / len }
-    const labelAt = { x: line.pin.x + out.x * 14, y: line.pin.y + out.y * 14 }
+    let out = { x: (line.pin.x - line.boat.x) / len, y: (line.pin.y - line.boat.y) / len }
+    let labelAt = { x: line.pin.x + out.x * 14, y: line.pin.y + out.y * 14 }
+    if (pin && which === 'start') {
+      // Laps round the pin pass beyond it: label the course side, near the boat end.
+      const c = crossing(line, marks[0], 'towards')
+      const p = { x: line.pin.x + (line.boat.x - line.pin.x) * 0.85, y: line.pin.y + (line.boat.y - line.pin.y) * 0.85 }
+      out = c.dir
+      labelAt = { x: p.x + out.x * 14, y: p.y + out.y * 14 }
+    }
     const anchor = out.x > 0.3 ? 'start' : out.x < -0.3 ? 'end' : 'middle'
     return (
       <g key={which}>
@@ -219,7 +234,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     <svg
       ref={svgRef}
       className={`h-full w-full touch-none select-none ${addMode ? 'cursor-crosshair' : ''}`}
-      viewBox={`${-vw / 2} ${-vh / 2} ${vw} ${vh}`}
+      viewBox={`${-vw / 2} ${top} ${vw} ${vh}`}
       onPointerDown={(e) => begin(e, { kind: 'background' })}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -234,8 +249,8 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           <path d={`M ${GRID * 4} 0 L 0 0 0 ${GRID * 4}`} fill="none" stroke={COLORS.gridMajor} strokeWidth={1} />
         </pattern>
       </defs>
-      <rect x={-vw / 2} y={-vh / 2} width={vw} height={vh} fill={COLORS.water} />
-      <rect x={-vw / 2} y={-vh / 2} width={vw} height={vh} fill="url(#grid)" />
+      <rect x={-vw / 2} y={top} width={vw} height={vh} fill={COLORS.water} />
+      <rect x={-vw / 2} y={top} width={vw} height={vh} fill="url(#grid)" />
 
       {/* Beats: laylines and an estimated tacking course (faint guides) */}
       {beatGuides.map((beat, b) => (
@@ -253,10 +268,10 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       ))}
 
       {/* Beach: sand from the waterline to beyond the edge of the view */}
-      {frame && (
+      {course.beach && (
         <g pointerEvents="none">
-          <polygon points={band(frame, SHORE, 5000)} fill={COLORS.sand} />
-          <polygon points={band(frame, SHORE, SHORE + 5)} fill={COLORS.wetSand} />
+          <rect x={-vw / 2} y={SHORE_Y} width={vw} height={vh} fill={COLORS.sand} />
+          <rect x={-vw / 2} y={SHORE_Y} width={vw} height={5} fill={COLORS.wetSand} />
         </g>
       )}
 
@@ -280,14 +295,14 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       {course.separateFinish && course.finishLine && renderLine('finish', course.finishLine, 'FINISH')}
 
       {/* Safety pavilion on the beach: slides along the shore */}
-      {frame && pavilion && (
+      {pavilion && (
         <g
           className="cursor-grab"
-          onPointerDown={(e) => begin(e, { kind: 'pavilion', grab: along(toWorld(e.clientX, e.clientY)) - course.pavilionAt })}
+          onPointerDown={(e) => begin(e, { kind: 'pavilion', grab: toWorld(e.clientX, e.clientY).x - course.pavilionAt })}
         >
           <circle cx={pavilion.x} cy={pavilion.y} r={HIT_RADIUS} fill="transparent" />
           {/* Hipped roof seen from above */}
-          <g transform={`translate(${pavilion.x} ${pavilion.y}) rotate(${(Math.atan2(frame.t.y, frame.t.x) * 180) / Math.PI})`}>
+          <g transform={`translate(${pavilion.x} ${pavilion.y})`}>
             <rect x={-11} y={-7} width={22} height={14} fill="#f6f3ec" stroke={COLORS.ink} strokeWidth={1.5} strokeLinejoin="round" />
             <path d="M -11 -7 L -4 0 L 4 0 L 11 -7 M -11 7 L -4 0 M 4 0 L 11 7" fill="none" stroke={COLORS.ink} strokeWidth={1} />
           </g>
@@ -329,15 +344,3 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   )
 }
 
-/** Polygon for the strip of a beach between two distances from the centre. */
-function band({ n, t }: { n: Point; t: Point }, from: number, to: number): string {
-  const L = 5000
-  return [
-    [from, -L],
-    [from, L],
-    [to, L],
-    [to, -L],
-  ]
-    .map(([d, s]) => `${n.x * d + t.x * s},${n.y * d + t.y * s}`)
-    .join(' ')
-}

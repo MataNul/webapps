@@ -3,10 +3,10 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import { WORLD_MIN } from './constants'
 import { upwindVector } from './wind'
 import { pavilionPoint, syncPavilion } from './beach'
-import type { BeachSide, Course, Line, LineKind, Mark, Point, RoundingSetting } from './model'
+import type { Course, Line, LineKind, Mark, Point, RoundingSetting } from './model'
 
 const HISTORY_LIMIT = 100
-const emptyCourse: Course = { startLine: null, marks: [], separateFinish: false, finishLine: null, windFrom: 0, beach: 'east', pavilionAt: 0 }
+const emptyCourse: Course = { startLine: null, marks: [], separateFinish: false, finishLine: null, windFrom: 0, beach: true, pavilionAt: 0 }
 
 /** A line square to the wind, committee boat on the starboard end (right, looking upwind). */
 const lineAt = (c: Point, windFrom: number): Line => {
@@ -71,7 +71,7 @@ type State = {
   /** Live update without history; pair with checkpoint(). */
   setWind: (windFrom: number) => void
 
-  setBeach: (side: BeachSide) => void
+  setBeach: (on: boolean) => void
   /** Use the safety pavilion (or the committee boat) as the non-pin end of a line. */
   setPavilionEnd: (kind: LineKind, on: boolean) => void
   /** Live update without history; pair with checkpoint(). */
@@ -188,13 +188,19 @@ export const useCourse = create<State>()(
     },
     {
       name: 'sailing-course-designer',
-      version: 4,
+      version: 5,
       storage: createJSONStorage(() => safeStorage),
       partialize: (s) => ({ course: s.course }),
-      // Older courses lack newer fields: fill in defaults (finish on start line, wind from north, beach east).
-      migrate: (persisted) => {
+      // Older courses lack newer fields: fill in defaults (finish on start line, wind from the top, beach along the bottom).
+      migrate: (persisted, version) => {
         const old = (persisted as { course?: Partial<Course> } | undefined)?.course
-        return { course: { ...emptyCourse, ...old } }
+        const course = { ...emptyCourse, ...old }
+        // Version 4 had a beach side ('off' | 'north' | ...): now the beach is always at the bottom.
+        if (version === 4) {
+          const side = (old as { beach?: unknown } | undefined)?.beach
+          return { course: syncPavilion({ ...course, beach: side !== 'off', pavilionAt: 0 }) }
+        }
+        return { course }
       },
     },
   ),

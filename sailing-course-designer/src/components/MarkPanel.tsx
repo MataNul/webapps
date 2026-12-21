@@ -9,7 +9,7 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import type { BeachSide, LineKind, Mark } from '../model'
+import type { LineKind, Mark } from '../model'
 import { useCourse } from '../store'
 import { RoundingToggle } from './RoundingToggle'
 
@@ -48,7 +48,7 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
         {hasStart && (
           <div className="mb-3 space-y-2 px-1">
             <div className="px-2 text-xs tracking-widest text-neutral-500">START</div>
-            {beach !== 'off' && <EndToggle kind="start" pavilion={startPavilion} />}
+            {beach && <EndToggle kind="start" pavilion={startPavilion} />}
           </div>
         )}
         {marks.length === 0 ? (
@@ -86,21 +86,18 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
               )
             })}
           </div>
-          {separateFinish && hasFinish && beach !== 'off' && <EndToggle kind="finish" pavilion={finishPavilion} />}
+          {separateFinish && hasFinish && beach && <EndToggle kind="finish" pavilion={finishPavilion} />}
         </div>
 
         <div className="mt-6 space-y-2 px-1">
           <div className="px-2 text-xs tracking-widest text-neutral-500">BEACH</div>
           <Segmented
-            label="Beach side"
-            value={beach}
-            onChange={(v) => setBeach(v as BeachSide)}
+            label="Beach"
+            value={beach ? 'on' : 'off'}
+            onChange={(v) => setBeach(v === 'on')}
             options={[
-              { value: 'off', label: 'Off' },
-              { value: 'north', label: 'N' },
-              { value: 'east', label: 'E' },
-              { value: 'south', label: 'S' },
-              { value: 'west', label: 'W' },
+              { value: 'on', label: 'Beach' },
+              { value: 'off', label: 'Open water' },
             ]}
           />
         </div>

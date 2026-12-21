@@ -1,22 +1,21 @@
-import { WORLD_MIN } from './constants'
-import type { BeachSide, Course, Line, Point } from './model'
+import type { Course, Line, Point } from './model'
 
-/** Distance from the centre of the view to the waterline: on a phone, the beach takes ~15% of the view. */
-export const SHORE = WORLD_MIN * 0.35
+/**
+ * The beach runs along the bottom of the screen; we look out to sea from it, so the top of
+ * the screen faces south (like Brighton). y of the waterline in world units.
+ */
+export const SHORE_Y = 315
+/** Share of the view's height taken by the beach. */
+export const BEACH_SHARE = 0.15
+/** With the beach on, at least this much height is always in view (world units). */
+export const BEACH_VIEW_HEIGHT = 900
 /** The pavilion sits this far up the beach from the waterline. */
 export const PAVILION_INLAND = 16
-
-/** Unit vector from the water towards the beach, and the direction along the shore. */
-export function beachFrame(side: Exclude<BeachSide, 'off'>): { n: Point; t: Point } {
-  const n = { north: { x: 0, y: -1 }, east: { x: 1, y: 0 }, south: { x: 0, y: 1 }, west: { x: -1, y: 0 } }[side]
-  return { n, t: { x: -n.y, y: n.x } }
-}
+/** Compass bearing of the top of the screen: south when looking out to sea from the beach. */
+export const screenNorthOffset = (c: Pick<Course, 'beach'>) => (c.beach ? 180 : 0)
 
 export function pavilionPoint(c: Course): Point | null {
-  if (c.beach === 'off') return null
-  const { n, t } = beachFrame(c.beach)
-  const d = SHORE + PAVILION_INLAND
-  return { x: n.x * d + t.x * c.pavilionAt, y: n.y * d + t.y * c.pavilionAt }
+  return c.beach ? { x: c.pavilionAt, y: SHORE_Y + PAVILION_INLAND } : null
 }
 
 /** Keep pavilion-ended lines attached to the pavilion (or release them when the beach is off). */
