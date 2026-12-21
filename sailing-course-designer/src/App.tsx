@@ -124,7 +124,7 @@ function ToolButton({
   return (
     <button
       onClick={onClick}
-      className={`min-h-11 flex-1 rounded-md border px-3 text-sm font-medium ${
+      className={`min-h-11 flex-1 rounded-md border px-2 text-sm font-medium whitespace-nowrap ${
         active ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 bg-white text-neutral-800'
       } ${className}`}
     >
