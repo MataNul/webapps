@@ -637,15 +637,14 @@ const SAND_DOTS: [number, number, number][] = [
 const PROTRACTOR_R = 80
 
 /**
- * Around a mark: dead downwind with the run zone (±margin) shaded, the headings in and out
+ * Around a mark: dead downwind, the headings in and out
  * with their angle off dead downwind. The selected-mark bar says whether it is a gybe, or how
  * far it is from becoming one.
  */
 function GybeProtractor({ at, angles }: { at: Point; angles: RoundingAngles }) {
-  const { into, out, downwind, margin } = angles
+  const { into, out, downwind } = angles
   const R = PROTRACTOR_R
   const ray = (theta: number, r: number) => ({ x: at.x + Math.cos(theta) * r, y: at.y + Math.sin(theta) * r })
-  const pt = (p: Point) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`
   const deg = (rad: number) => Math.round((rad * 180) / Math.PI)
   const angleOf = (v: Point) => Math.atan2(v.y, v.x)
   const down = { x: Math.cos(downwind), y: Math.sin(downwind) }
@@ -662,12 +661,6 @@ function GybeProtractor({ at, angles }: { at: Point; angles: RoundingAngles }) {
 
   return (
     <g pointerEvents="none">
-      {/* Run zone either side of dead downwind */}
-      <path
-        d={`M ${pt(at)} L ${pt(ray(downwind - margin, R))} A ${R} ${R} 0 0 1 ${pt(ray(downwind + margin, R))} Z`}
-        fill={COLORS.ink}
-        opacity={0.07}
-      />
       <line x1={at.x} y1={at.y} x2={ray(downwind, R).x} y2={ray(downwind, R).y} stroke={COLORS.ink} strokeWidth={1} strokeDasharray="3 3" opacity={0.6} />
       {/* Headings in and out */}
       {[into, out].map((v, i) => {

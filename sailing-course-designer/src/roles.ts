@@ -6,8 +6,8 @@ import { upwindVector } from './wind'
 const BEAT = 0.5
 /** A leg after a windward mark shorter than this share of the beat makes a spreader. */
 const SPREADER_SHARE = 0.35
-/** A gybe only counts when both legs are at least this far from dead downwind (radians). */
-const GYBE_MARGIN = (15 * Math.PI) / 180
+/** Hard rule: any turn that passes dead downwind is a gybe (no either-gybe run zone). */
+const GYBE_MARGIN = 0
 
 /** A mark keeps an automatic name until the user renames it to something other than a number. */
 export const hasDefaultName = (m: Mark) => /^\d+$/.test(m.name.trim())
@@ -133,7 +133,7 @@ export function roundingAngles(course: Course): Record<string, RoundingAngles> {
     const port = sides[m.id] === 'port'
     const turn = port ? mod(angle(into) - angle(leave)) : mod(angle(leave) - angle(into))
     const toDownwind = port ? mod(angle(into) - downwind) : mod(downwind - angle(into))
-    // Legs within the margin of dead downwind can be sailed on either gybe: a gybe needs a clear crossing.
+    // A gybe when the bow passes dead downwind during the rounding.
     const gybe = toDownwind > GYBE_MARGIN && toDownwind < turn - GYBE_MARGIN
     const toGybe = !gybe && toDownwind > GYBE_MARGIN ? toDownwind + GYBE_MARGIN - turn : null
     out[m.id] = { into, out: leave, port, downwind, turn, toDownwind, margin: GYBE_MARGIN, gybe, toGybe }

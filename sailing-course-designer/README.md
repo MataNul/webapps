@@ -63,9 +63,9 @@ It opens in your browser and works offline. Your course is saved in that browser
   (any other). Repeated roles are numbered (Windward 1, Windward 2). **Numbers** gives 1, 2, 3…
   A mark you rename keeps your name; clear the name to go back to automatic.
 - **Gybes**: a circled **G** sits on the course line exactly where a rounding swings through
-  dead downwind (by more than 15° either side), and next to that mark in the Order list.
+  dead downwind (a hard rule: even 1° past counts), and next to that mark in the Order list.
 - **Gybe angles**: a faint diagram on each mark (and the pin end when lapping) shows dead downwind
-  with the ±15° run zone shaded and the headings in and out with their angle off dead downwind.
+  and the headings in and out with their angle off dead downwind.
   The third button on the left edge turns them off for all marks (the selected mark still shows
   its own). The bar at the bottom says **Gybe**, how many degrees more turn would make it one
   (e.g. "12° to gybe"), or **No gybe**.
