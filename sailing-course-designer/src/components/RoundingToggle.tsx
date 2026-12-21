@@ -2,10 +2,10 @@ import { resolveRoundings } from '../geometry'
 import type { Mark, RoundingSetting } from '../model'
 import { useCourse } from '../store'
 
-const OPTIONS: { value: RoundingSetting; short: string; long: string }[] = [
-  { value: 'auto', short: 'A', long: 'Auto' },
-  { value: 'port', short: 'P', long: 'Port' },
-  { value: 'starboard', short: 'S', long: 'Starboard' },
+const OPTIONS: { value: RoundingSetting; short: string; mid: string; long: string }[] = [
+  { value: 'auto', short: 'A', mid: 'Auto', long: 'Auto' },
+  { value: 'port', short: 'P', mid: 'Port', long: 'Port' },
+  { value: 'starboard', short: 'S', mid: 'Stbd', long: 'Starboard' },
 ]
 
 export function RoundingToggle({ mark, compact = false, small = false }: { mark: Mark; compact?: boolean; small?: boolean }) {
@@ -37,7 +37,7 @@ export function RoundingToggle({ mark, compact = false, small = false }: { mark:
               on ? 'bg-neutral-900 text-white' : autoPick ? 'bg-neutral-200 text-neutral-900' : 'bg-white text-neutral-500'
             }`}
           >
-            {compact ? o.short : o.long}
+            {compact ? o.short : small ? o.mid : o.long}
           </button>
         )
       })}

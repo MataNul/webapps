@@ -1,4 +1,4 @@
-import { lapPin, lineCrossingPoint, resolveRoundings } from './geometry'
+import { lapPin, lineCrossingPoint, PIN_ID, resolveRoundings } from './geometry'
 import { finishOf, type Course, type Mark, type Point } from './model'
 import { upwindVector } from './wind'
 
@@ -25,7 +25,6 @@ function analyse(course: Course): { roles: Record<string, string>; gybes: Set<st
   const up = upwindVector(course.windFrom)
   const center = (l: { boat: Point; pin: Point; pavilion?: boolean } | null) => (l ? lineCrossingPoint(l) : null)
   const { marks } = course
-  const sides = resolveRoundings(course)
   const start = center(course.startLine)
   const finish = lapPin(course) ?? center(finishOf(course))
   const dir = (a: Point | null, b: Point | null) => {
@@ -35,17 +34,7 @@ function analyse(course: Course): { roles: Record<string, string>; gybes: Set<st
     return l < 1 ? null : { x: v.x / l, y: v.y / l, l }
   }
   const upness = (v: Point) => v.x * up.x + v.y * up.y
-  const angle = (v: Point) => Math.atan2(v.y, v.x)
-  const downwind = angle({ x: -up.x, y: -up.y })
-  const TAU = 2 * Math.PI
-  const mod = (a: number) => ((a % TAU) + TAU) % TAU
-  /** Does turning from heading a to heading b (port rounding: anticlockwise on screen) pass dead downwind? */
-  const gybes = (a: Point, b: Point, port: boolean) => {
-    const turn = port ? mod(angle(a) - angle(b)) : mod(angle(b) - angle(a))
-    const toDownwind = port ? mod(angle(a) - downwind) : mod(downwind - angle(a))
-    // Legs within 15° of dead downwind can be sailed on either gybe: they need a clear crossing.
-    return toDownwind > GYBE_MARGIN && toDownwind < turn - GYBE_MARGIN
-  }
+  const angles = roundingAngles(course)
 
   // The mark furthest downwind.
   const lowest = marks.reduce<Mark | null>((lo, m) => (!lo || upness(m) < upness(lo) ? m : lo), null)
@@ -65,7 +54,7 @@ function analyse(course: Course): { roles: Record<string, string>; gybes: Set<st
     else if (m === lowest && into && upness(into) < 0 && marks.length > 1) role = 'Leeward'
     else if (into && out) role = 'Reach mark'
     roles.push(role)
-    gybe.push(!!(into && out && gybes(into, out, sides[m.id] === 'port')))
+    gybe.push(!!angles[m.id]?.gybe)
   })
 
   // Number roles that appear more than once: Windward 1, Windward 2...
@@ -79,7 +68,9 @@ function analyse(course: Course): { roles: Record<string, string>; gybes: Set<st
     seen[r] = (seen[r] ?? 0) + 1
     out[m.id] = total[r] > 1 ? `${r} ${seen[r]}` : r
   })
-  return { roles: out, gybes: new Set(marks.filter((_, i) => gybe[i]).map((m) => m.id)) }
+  const gybes = new Set(marks.filter((_, i) => gybe[i]).map((m) => m.id))
+  if (angles[PIN_ID]?.gybe) gybes.add(PIN_ID)
+  return { roles: out, gybes }
 }
 
 export const markRoles = (course: Course) => analyse(course).roles
@@ -90,4 +81,60 @@ export const gybeMarks = (course: Course) => analyse(course).gybes
 export function displayNames(course: Course): Record<string, string> {
   const roles = course.nameByRole ? markRoles(course) : {}
   return Object.fromEntries(course.marks.map((m) => [m.id, (hasDefaultName(m) && roles[m.id]) || m.name]))
+}
+
+/** How a mark is rounded relative to the wind (angles in radians, screen coordinates). */
+export type RoundingAngles = {
+  /** Unit headings arriving at and leaving the mark (between stop centres). */
+  into: Point
+  out: Point
+  port: boolean
+  /** Heading of dead downwind. */
+  downwind: number
+  /** Turn from `into` to `out` in the rounding direction (0..2π). */
+  turn: number
+  /** Turn from `into` until the bow points dead downwind, in the rounding direction (0..2π). */
+  toDownwind: number
+  /** The run zone either side of dead downwind that does not count as a gybe. */
+  margin: number
+  gybe: boolean
+  /** When not a gybe: extra turn (radians) before it would become one, or null if it cannot. */
+  toGybe: number | null
+}
+
+/** Rounding geometry per mark id, for marks with a leg both in and out. */
+export function roundingAngles(course: Course): Record<string, RoundingAngles> {
+  const up = upwindVector(course.windFrom)
+  const center = (l: { boat: Point; pin: Point; pavilion?: boolean } | null) => (l ? lineCrossingPoint(l) : null)
+  const { marks } = course
+  const sides = resolveRoundings(course)
+  const start = center(course.startLine)
+  const finish = lapPin(course) ?? center(finishOf(course))
+  const unit = (a: Point | null, b: Point | null) => {
+    if (!a || !b) return null
+    const v = { x: b.x - a.x, y: b.y - a.y }
+    const l = Math.hypot(v.x, v.y)
+    return l < 1 ? null : { x: v.x / l, y: v.y / l }
+  }
+  const TAU = 2 * Math.PI
+  const mod = (a: number) => ((a % TAU) + TAU) % TAU
+  const angle = (v: Point) => Math.atan2(v.y, v.x)
+  const downwind = angle({ x: -up.x, y: -up.y })
+  const out: Record<string, RoundingAngles> = {}
+  // Laps round the pin: the pin is rounded too, from the mark and back up to it.
+  const pin = lapPin(course)
+  const stops = pin ? [...marks, pin] : marks
+  stops.forEach((m, i) => {
+    const into = unit(i > 0 ? stops[i - 1] : start, m)
+    const leave = pin && m === pin ? unit(m, marks[0]) : unit(m, i < marks.length - 1 ? marks[i + 1] : finish)
+    if (!into || !leave) return
+    const port = sides[m.id] === 'port'
+    const turn = port ? mod(angle(into) - angle(leave)) : mod(angle(leave) - angle(into))
+    const toDownwind = port ? mod(angle(into) - downwind) : mod(downwind - angle(into))
+    // Legs within the margin of dead downwind can be sailed on either gybe: a gybe needs a clear crossing.
+    const gybe = toDownwind > GYBE_MARGIN && toDownwind < turn - GYBE_MARGIN
+    const toGybe = !gybe && toDownwind > GYBE_MARGIN ? toDownwind + GYBE_MARGIN - turn : null
+    out[m.id] = { into, out: leave, port, downwind, turn, toDownwind, margin: GYBE_MARGIN, gybe, toGybe }
+  })
+  return out
 }

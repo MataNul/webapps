@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
-import { buildLapRoute, buildRoute, crossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, resolveRoundings } from '../geometry'
+import { buildLapRoute, buildRoute, crossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, resolveRoundings } from '../geometry'
 import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, upwindVector } from '../wind'
 import { finishOf, type Line, type LineKind, type Point } from '../model'
-import { displayNames, gybeMarks } from '../roles'
+import { displayNames, gybeMarks, roundingAngles, type RoundingAngles } from '../roles'
 import { useCourse } from '../store'
 
 const MARK_RADIUS = 7
@@ -284,9 +284,16 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
         {/* Pin end */}
         <g
           className="cursor-grab"
-          onPointerDown={(e) => begin(e, { kind: 'lineEnd', which, end: 'pin', grab: grabOffset(e, line.pin), line })}
+          onPointerDown={(e) => {
+            // Laps round the pin: it is rounded like a mark, so tapping it selects it.
+            if (pin && which === 'start') select(PIN_ID)
+            begin(e, { kind: 'lineEnd', which, end: 'pin', grab: grabOffset(e, line.pin), line })
+          }}
         >
           <circle cx={line.pin.x} cy={line.pin.y} r={HIT_RADIUS} fill="transparent" />
+          {pin && which === 'start' && selectedId === PIN_ID && (
+            <circle cx={line.pin.x} cy={line.pin.y} r={MARK_RADIUS + 6} fill="none" stroke={COLORS.ink} strokeWidth={1} />
+          )}
           <circle cx={line.pin.x} cy={line.pin.y} r={5} fill={COLORS.water} stroke={COLORS.ink} strokeWidth={1.5} />
         </g>
         {/* Committee boat end (a pavilion end is drawn with the beach) */}
@@ -454,7 +461,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       )}
 
       {/* Gybes: a circled G where the rounding swings through dead downwind */}
-      {marks
+      {[...marks, ...(pin ? [pin] : [])]
         .filter((m) => gybes.has(m.id))
         .map((m) => {
           const down = { x: -up.x, y: -up.y }
@@ -463,6 +470,13 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           const at = { x: m.x - down.y * k, y: m.y + down.x * k }
           return <GybeBadge key={m.id} at={at} />
         })}
+
+      {/* Angle diagram on the selected mark: how close the rounding is to a gybe */}
+      {selectedId && (() => {
+        const m = selectedId === PIN_ID ? pin : marks.find((x) => x.id === selectedId)
+        const a = m && roundingAngles(course)[m.id]
+        return m && a ? <GybeProtractor at={m} angles={a} /> : null
+      })()}
 
       {/* Alignment guides while dragging a snapped mark */}
       <g pointerEvents="none" stroke={COLORS.ink} strokeWidth={0.75} strokeDasharray="3 4" opacity={0.35}>
@@ -624,3 +638,67 @@ const SAND_DOTS: [number, number, number][] = [
   [43.0, 39.6, 0.7],
   [15.2, 8.2, 1.0],
 ]
+
+const PROTRACTOR_R = 80
+
+/**
+ * Around a mark: dead downwind with the run zone (±margin) shaded, the headings in and out
+ * with their angle off dead downwind, and the turn between them in the rounding direction
+ * (red when it is a gybe). The selected-mark bar says how far it is from becoming one.
+ */
+function GybeProtractor({ at, angles }: { at: Point; angles: RoundingAngles }) {
+  const { into, out, port, downwind, turn, margin, gybe } = angles
+  const R = PROTRACTOR_R
+  const ray = (theta: number, r: number) => ({ x: at.x + Math.cos(theta) * r, y: at.y + Math.sin(theta) * r })
+  const pt = (p: Point) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`
+  const deg = (rad: number) => Math.round((rad * 180) / Math.PI)
+  const angleOf = (v: Point) => Math.atan2(v.y, v.x)
+  const down = { x: Math.cos(downwind), y: Math.sin(downwind) }
+  const offDownwind = (v: Point) => deg(Math.acos(Math.max(-1, Math.min(1, v.x * down.x + v.y * down.y))))
+  const tone = gybe ? COLORS.course : COLORS.ink
+
+  // Turn arc from the heading in to the heading out (port: anticlockwise on screen = sweep 0).
+  const r = R * 0.55
+  const arcFrom = ray(angleOf(into), r)
+  const arcTo = ray(angleOf(out), r)
+  const turnArc = `M ${pt(arcFrom)} A ${r} ${r} 0 ${turn > Math.PI ? 1 : 0} ${port ? 0 : 1} ${pt(arcTo)}`
+  const end = angleOf(out)
+  const tip = ray(end, r)
+  // Arrowhead along the arc at its end, pointing in the turning direction.
+  const tangent = end + (port ? -Math.PI / 2 : Math.PI / 2)
+  const head = (side: number) => {
+    const back = tangent + Math.PI + side * 0.5
+    return { x: tip.x + Math.cos(back) * 5, y: tip.y + Math.sin(back) * 5 }
+  }
+
+  const label = (v: Point, text: string) => {
+    const p = ray(angleOf(v), R + 14)
+    return (
+      <text x={p.x} y={p.y} dy="0.35em" textAnchor="middle" fontSize={11} fontWeight={500} fill={COLORS.muted}>
+        {text}
+      </text>
+    )
+  }
+
+  return (
+    <g pointerEvents="none">
+      {/* Run zone either side of dead downwind */}
+      <path
+        d={`M ${pt(at)} L ${pt(ray(downwind - margin, R))} A ${R} ${R} 0 0 1 ${pt(ray(downwind + margin, R))} Z`}
+        fill={COLORS.ink}
+        opacity={0.07}
+      />
+      <line x1={at.x} y1={at.y} x2={ray(downwind, R).x} y2={ray(downwind, R).y} stroke={COLORS.ink} strokeWidth={1} strokeDasharray="3 3" opacity={0.6} />
+      {/* Headings in and out */}
+      {[into, out].map((v, i) => {
+        const p = ray(angleOf(v), R)
+        return <line key={i} x1={at.x} y1={at.y} x2={p.x} y2={p.y} stroke={COLORS.ink} strokeWidth={1} opacity={0.45} />
+      })}
+      {label(into, `in ${offDownwind(into)}°`)}
+      {label(out, `out ${offDownwind(out)}°`)}
+      {/* The turn */}
+      <path d={turnArc} fill="none" stroke={tone} strokeWidth={1.25} opacity={0.8} />
+      <path d={`M ${pt(head(1))} L ${pt(tip)} L ${pt(head(-1))}`} fill="none" stroke={tone} strokeWidth={1.25} opacity={0.8} />
+    </g>
+  )
+}

@@ -54,7 +54,7 @@ It opens in your browser and works offline. Your course is saved in that browser
   end, rounds the pin and crosses the line heading back up: the lap is drawn as one clean
   loop, and the start crosses the line square-on near the pin and curves onto the leg up
   from the pin with the same radius as a mark rounding. The final lap finishes while
-  rounding the pin.
+  rounding the pin. Tap the pin to select it and set its rounding (Auto / Port / Starboard).
 - **Clear** (bin icon, top right): removes the start/finish lines and all marks in one tap;
   wind, beach and pavilion stay as they are. Undo brings the course back.
 - **Mark names** (Order panel): **By role** (default) names marks from the course shape and
@@ -64,6 +64,10 @@ It opens in your browser and works offline. Your course is saved in that browser
   A mark you rename keeps your name; clear the name to go back to automatic.
 - **Gybes**: a circled **G** sits on the course line exactly where a rounding swings through
   dead downwind (by more than 15° either side), and next to that mark in the Order list.
+- **Angle diagram**: tap a mark (or the pin end when lapping) to see dead downwind with the
+  ±15° run zone shaded, the headings in and out with their angle off dead downwind, and the
+  turn between them (red when it is a gybe). The bar at the bottom says **Gybe**, how many
+  degrees more turn would make it one (e.g. "12° to gybe"), or **No gybe**.
 - **Legend** (top left): explains the G, laylines and estimated beat when they are on the map.
 - **Order** (side panel; always visible on wide screens): drag the ⋮⋮ handle to reorder
   marks, tap a name to rename it.

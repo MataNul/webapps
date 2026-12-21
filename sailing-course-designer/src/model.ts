@@ -41,6 +41,8 @@ export type Course = {
   pavilionAt: number
   /** Name numbered marks by their role (Windward, Spreader, Gybe mark, Leeward). */
   nameByRole: boolean
+  /** How the pin end is rounded when the course laps round it (single mark). */
+  pinRounding: RoundingSetting
 }
 
 /** The line boats finish on, or null when there is none. */

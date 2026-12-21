@@ -46,7 +46,8 @@ export function lapPin(course: Course): RouteMark | null {
   const a = sub(line.pin, m)
   const outside = sub(line.pin, line.boat)
   const r = rightOf(a)
-  return { ...line.pin, id: PIN_ID, rounding: r.x * outside.x + r.y * outside.y > 0 ? 'port' : 'starboard' }
+  const auto: Rounding = r.x * outside.x + r.y * outside.y > 0 ? 'port' : 'starboard'
+  return { ...line.pin, id: PIN_ID, rounding: course.pinRounding && course.pinRounding !== 'auto' ? course.pinRounding : auto }
 }
 
 /**

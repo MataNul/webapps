@@ -6,7 +6,9 @@ import { RoundingToggle } from './components/RoundingToggle'
 import { WindControl } from './components/WindControl'
 import { Legend } from './components/Legend'
 import { GuideToggles } from './components/GuideToggles'
-import { displayNames } from './roles'
+import { displayNames, roundingAngles } from './roles'
+import { lapPin, PIN_ID } from './geometry'
+import type { Mark } from './model'
 import { useCourse } from './store'
 
 export default function App() {
@@ -16,7 +18,21 @@ export default function App() {
   const course = useCourse((s) => s.course)
   const canUndo = useCourse((s) => s.past.length > 0)
   const canRedo = useCourse((s) => s.future.length > 0)
-  const selected = useCourse((s) => s.course.marks.find((m) => m.id === s.selectedId) ?? null)
+  const selectedId = useCourse((s) => s.selectedId)
+  const pin = lapPin(course)
+  // The pin end acts as a mark when the course laps round it.
+  const selected: Mark | null =
+    selectedId === PIN_ID && pin
+      ? { id: PIN_ID, name: 'Pin end', rounding: course.pinRounding ?? 'auto', x: pin.x, y: pin.y }
+      : (course.marks.find((m) => m.id === selectedId) ?? null)
+  const angles = selected ? roundingAngles(course)[selected.id] : undefined
+  const gybeStatus = !angles
+    ? null
+    : angles.gybe
+      ? 'Gybe'
+      : angles.toGybe !== null && angles.toGybe < Math.PI / 2
+        ? `${Math.round((angles.toGybe * 180) / Math.PI)}° to gybe`
+        : 'No gybe'
   const { undo, redo, placeStartLine, removeStartLine, deleteMark, select, clearCourse } = useCourse.getState()
 
   // Keyboard shortcuts for desktop use.
@@ -99,10 +115,20 @@ export default function App() {
 
           {selected && (
             <div className="absolute inset-x-3 bottom-2 flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white p-1 shadow-sm md:inset-x-auto md:left-3 md:w-96">
-              <span className="min-w-0 flex-1 truncate px-1.5 text-sm font-medium">{/^\d+$/.test(displayNames(course)[selected.id]) ? 'Mark ' : ''}
-                {displayNames(course)[selected.id]}
+              <span className="min-w-0 flex-1 px-1.5 leading-tight">
+                <span className="block truncate text-sm font-medium">
+                  {selected.id === PIN_ID
+                    ? 'Pin end'
+                    : `${/^\d+$/.test(displayNames(course)[selected.id]) ? 'Mark ' : ''}${displayNames(course)[selected.id]}`}
+                </span>
+                {gybeStatus && (
+                  <span className={`block truncate text-[11px] ${angles?.gybe ? 'font-semibold text-[#8b1a1a]' : 'text-neutral-500'}`}>
+                    {gybeStatus}
+                  </span>
+                )}
               </span>
               <RoundingToggle mark={selected} small />
+              {selected.id !== PIN_ID && (
               <button
                 onClick={() => deleteMark(selected.id)}
                 aria-label="Delete mark"
@@ -112,6 +138,7 @@ export default function App() {
                   <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
                 </svg>
               </button>
+              )}
             </div>
           )}
         </main>
