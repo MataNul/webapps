@@ -3,7 +3,7 @@ import type { Point } from './model'
 export type Tack = 'Port tack' | 'Starboard tack' | 'Head to wind' | 'Dead run'
 
 /** Heading within this of dead upwind or downwind has no clear tack (radians). */
-const DEAD_ZONE = (2 * Math.PI) / 180
+export const DEAD_ZONE = (2 * Math.PI) / 180
 
 /**
  * Tack for a boat heading along `heading` with the wind blowing from `up`.

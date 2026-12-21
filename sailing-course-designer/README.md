@@ -64,6 +64,8 @@ It opens in your browser and works offline. Your course is saved in that browser
   A mark you rename keeps your name; clear the name to go back to automatic.
 - **Gybes**: a circled **G** sits on the course line exactly where a rounding swings through
   dead downwind (a hard rule: even 1° past counts), and next to that mark in the Order list.
+  A dead run (within 2° of downwind) can be sailed on either tack: boats keep the tack they had
+  before bearing away, so the next mark is a gybe if its outgoing leg needs the other tack.
 - **Tack under the mouse** (desktop, test): hover near the course to see the estimated tack
   there, **Port tack** or **Starboard tack** (wind over the starboard side = starboard tack).
   Reaches and runs use the legs as drawn; beats use the estimated zig-zag (even when hidden).

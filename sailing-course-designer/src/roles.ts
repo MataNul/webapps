@@ -1,6 +1,7 @@
 import { courseRoute, lapPin, lineCrossingPoint, PIN_ID, resolveRoundings, type Leg } from './geometry'
 import { finishOf, type Course, type Mark, type Point } from './model'
 import { upwindVector } from './wind'
+import { DEAD_ZONE, tackFor, type Tack } from './tack'
 
 /** Within this angle of straight upwind a leg counts as a beat (cos 60°). */
 const BEAT = 0.5
@@ -8,6 +9,8 @@ const BEAT = 0.5
 const SPREADER_SHARE = 0.35
 /** Hard rule: any turn that passes dead downwind is a gybe (no either-gybe run zone). */
 const GYBE_MARGIN = 0
+/** A leg this close to dead downwind is a dead run, sailable on either tack. */
+const DEAD_RUN = DEAD_ZONE
 
 /** A mark keeps an automatic name until the user renames it to something other than a number. */
 export const hasDefaultName = (m: Mark) => /^\d+$/.test(m.name.trim())
@@ -126,11 +129,30 @@ export function roundingAngles(course: Course): Record<string, RoundingAngles> {
   // Laps round the pin: the pin (stop 1) is rounded too, from the mark and back up to it.
   const pin = lapPin(course)
   const stops = pin ? [...marks, pin] : marks
+  const offRun = (v: Point) => Math.abs(Math.atan2(Math.sin(angle(v) - downwind), Math.cos(angle(v) - downwind)))
+  // A dead run can be sailed on either tack: the boat keeps the tack it had before bearing away,
+  // so it only gybes when the next leg needs the other one.
+  const intos = stops.map((_, i) => along(leg(i)))
+  const runTack = (i: number): Tack | null => {
+    for (let j = i; j >= 0; j--) {
+      const v = intos[j]
+      if (!v) return null
+      if (offRun(v) >= DEAD_RUN) return tackFor(v, up)
+    }
+    return null
+  }
   stops.forEach((m, i) => {
-    const into = along(leg(i))
+    let into = intos[i]
     const leave = pin && m === pin ? along(leg(0)) : along(leg(i + 1))
     if (!into || !leave) return
     const port = sides[m.id] === 'port'
+    // Arriving on a dead run: treat the heading as just on the tack carried down the run.
+    const carried = offRun(into) < DEAD_RUN && i > 0 ? runTack(i - 1) : null
+    if (carried) {
+      const nudge = (s: number, by: number) => ({ x: Math.cos(downwind + s * by), y: Math.sin(downwind + s * by) })
+      const s = tackFor(nudge(1, 4 * DEAD_RUN), up) === carried ? 1 : -1
+      into = nudge(s, 1e-3)
+    }
     const turn = port ? mod(angle(into) - angle(leave)) : mod(angle(leave) - angle(into))
     const toDownwind = port ? mod(angle(into) - downwind) : mod(downwind - angle(into))
     // A gybe when the bow passes dead downwind during the rounding.
