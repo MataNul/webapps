@@ -256,15 +256,15 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
 
       {/* Beats: laylines and an estimated tacking course (faint guides) */}
       {beatGuides.map((beat, b) => (
-        <g key={b} pointerEvents="none" stroke={COLORS.course} fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <g key={b} pointerEvents="none" stroke={COLORS.guide} fill="none" strokeLinecap="round" strokeLinejoin="round">
           {beat.laylines.map(([a, b], i) => (
-            <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} strokeWidth={1} strokeDasharray="2 5" opacity={0.35} />
+            <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} strokeWidth={1.25} strokeDasharray="2 5" opacity={0.85} />
           ))}
           <polyline
             points={beat.path.map((p) => `${p.x},${p.y}`).join(' ')}
-            strokeWidth={1.25}
+            strokeWidth={1.5}
             strokeDasharray="6 5"
-            opacity={0.3}
+            opacity={0.8}
           />
         </g>
       ))}
@@ -321,11 +321,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           onPointerDown={(e) => begin(e, { kind: 'pavilion', grab: toWorld(e.clientX, e.clientY).x - course.pavilionAt })}
         >
           <circle cx={pavilion.x} cy={pavilion.y} r={HIT_RADIUS} fill="transparent" />
-          {/* Hipped roof seen from above */}
-          <g transform={`translate(${pavilion.x} ${pavilion.y})`}>
-            <rect x={-11} y={-7} width={22} height={14} fill="#f6f3ec" stroke={COLORS.ink} strokeWidth={1.5} strokeLinejoin="round" />
-            <path d="M -11 -7 L -4 0 L 4 0 L 11 -7 M -11 7 L -4 0 M 4 0 L 11 7" fill="none" stroke={COLORS.ink} strokeWidth={1} />
-          </g>
+          <rect x={pavilion.x - 11} y={pavilion.y - 7} width={22} height={14} fill="#f6f3ec" stroke={COLORS.ink} strokeWidth={1.5} />
         </g>
       )}
 
