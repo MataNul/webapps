@@ -9,7 +9,7 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import type { LineKind, Mark } from '../model'
+import type { Mark } from '../model'
 import { displayNames } from '../roles'
 import { useCourse } from '../store'
 import { RoundingToggle } from './RoundingToggle'
@@ -19,9 +19,6 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
   const hasStart = useCourse((s) => s.course.startLine !== null)
   const separateFinish = useCourse((s) => s.course.separateFinish)
   const beach = useCourse((s) => s.course.beach)
-  const startPavilion = useCourse((s) => !!s.course.startLine?.pavilion)
-  const hasFinish = useCourse((s) => s.course.finishLine !== null)
-  const finishPavilion = useCourse((s) => !!s.course.finishLine?.pavilion)
   const nameByRole = useCourse((s) => s.course.nameByRole)
   const course = useCourse((s) => s.course)
   const names = displayNames(course)
@@ -49,12 +46,7 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="flex-1 overflow-y-auto p-3">
-        {hasStart && (
-          <div className="mb-3 space-y-2 px-1">
-            <div className="px-2 text-xs tracking-widest text-neutral-500">START</div>
-            {beach && <EndToggle kind="start" pavilion={startPavilion} />}
-          </div>
-        )}
+        {hasStart && <div className="mb-2 px-3 py-1 text-xs tracking-widest text-neutral-500">START</div>}
         {marks.length === 0 ? (
           <p className="px-1 py-4 text-sm text-neutral-500">No marks yet. Tap “+ Mark”, then tap the water to place marks.</p>
         ) : (
@@ -90,7 +82,6 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
               )
             })}
           </div>
-          {separateFinish && hasFinish && beach && <EndToggle kind="finish" pavilion={finishPavilion} />}
         </div>
 
         <div className="mt-6 space-y-2 px-1">
@@ -231,18 +222,3 @@ function Segmented({
   )
 }
 
-/** Choose what forms the non-pin end of a line: the committee boat or the beach pavilion. */
-function EndToggle({ kind, pavilion }: { kind: LineKind; pavilion: boolean }) {
-  const { setPavilionEnd } = useCourse.getState()
-  return (
-    <Segmented
-      label={`${kind === 'start' ? 'Start' : 'Finish'} line end`}
-      value={pavilion ? 'pavilion' : 'boat'}
-      onChange={(v) => setPavilionEnd(kind, v === 'pavilion')}
-      options={[
-        { value: 'boat', label: 'Committee boat' },
-        { value: 'pavilion', label: 'Pavilion' },
-      ]}
-    />
-  )
-}

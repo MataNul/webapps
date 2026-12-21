@@ -29,10 +29,10 @@ It opens in your browser and works offline. Your course is saved in that browser
   down. Switch to **Open water** in the Order panel for a plain, north-up view.
   Simple outlines of the Palace Pier (left, east) and the West Pier ruin (right, west) sit at
   either side for orientation; they are decoration only, not to scale.
-- **Safety pavilion**: the small building on the beach. Drag it to slide it along the shore.
-  In the Order panel, set a line's end to **Pavilion** to use it instead of the committee boat:
-  the line then runs from the pavilion, and dragging the line swings it about the pavilion.
-  Set it back to **Committee boat** whenever you start from the water.
+- **Safety pavilion**: the small building on the beach. Drag a line's committee boat onto the
+  sand and that end becomes the pavilion, which then slides left and right along the beach as
+  you drag; drag it back onto the water and it is the committee boat again. While a line ends
+  at the pavilion, dragging the line swings it about the pavilion.
 - **Start line**: places a start line. Drag the committee boat (right) or the pin (left)
   to angle it (any angle; snaps onto the grid when within 6° of horizontal or vertical), or drag the line itself to move it.
 - **Finish**: by default the start line is also the finish line (labelled START / FINISH) and

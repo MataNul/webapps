@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
 import { buildLapRoute, buildRoute, crossing, lapPin, midpoint, resolveRoundings } from '../geometry'
-import { BEACH_SHARE, BEACH_VIEW_HEIGHT, pavilionPoint, SHORE_Y } from '../beach'
+import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, upwindVector } from '../wind'
 import { finishOf, type Line, type LineKind, type Point } from '../model'
 import { displayNames } from '../roles'
@@ -13,6 +13,8 @@ const HIT_RADIUS = 34
 const DRAG_THRESHOLD_PX = 4
 /** A dragged mark snaps level with / in line with another mark within this many screen pixels. */
 const MARK_SNAP_PX = 6
+/** The committee boat end snaps to the pavilion once dragged within this distance of the sand. */
+const BEACH_SNAP = 6
 
 type Drag =
   | { kind: 'background' }
@@ -148,10 +150,18 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       const snapY = nearest('y')
       setGuides({ x: snapX, y: snapY })
       moveMark(d.id, { x: snapX ?? target.x, y: snapY ?? target.y })
-    } else if (d.kind === 'lineEnd') {
-      const fixed = d.end === 'boat' ? d.line.pin : d.line.boat
+    } else if (d.kind === 'lineEnd' && d.end === 'boat') {
       const target = { x: p.x - d.grab.x, y: p.y - d.grab.y }
-      setLine(d.which, { ...d.line, [d.end]: snapEnd(fixed, target) })
+      if (course.beach && target.y > SHORE_Y - BEACH_SNAP) {
+        // On the sand the committee boat end becomes the pavilion, sliding along the beach.
+        movePavilion(target.x)
+        setLine(d.which, { pin: d.line.pin, pavilion: true, boat: { x: Math.round(target.x), y: SHORE_Y + PAVILION_INLAND } })
+      } else {
+        // Back on the water it is the committee boat again.
+        setLine(d.which, { pin: d.line.pin, boat: snapEnd(d.line.pin, target) })
+      }
+    } else if (d.kind === 'lineEnd') {
+      setLine(d.which, { ...d.line, pin: snapEnd(d.line.boat, { x: p.x - d.grab.x, y: p.y - d.grab.y }) })
     } else if (d.kind === 'pavilion') {
       movePavilion(p.x - d.grab)
     } else if (d.kind === 'line') {
@@ -349,7 +359,17 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       {pavilion && (
         <g
           className="cursor-grab"
-          onPointerDown={(e) => begin(e, { kind: 'pavilion', grab: toWorld(e.clientX, e.clientY).x - course.pavilionAt })}
+          onPointerDown={(e) => {
+            // A line ending at the pavilion: drag its end (off the beach turns it back into a boat).
+            const which: LineKind | null = course.startLine?.pavilion
+              ? 'start'
+              : course.separateFinish && course.finishLine?.pavilion
+                ? 'finish'
+                : null
+            const line = which === 'start' ? course.startLine : which === 'finish' ? course.finishLine : null
+            if (which && line) begin(e, { kind: 'lineEnd', which, end: 'boat', grab: grabOffset(e, line.boat), line })
+            else begin(e, { kind: 'pavilion', grab: toWorld(e.clientX, e.clientY).x - course.pavilionAt })
+          }}
         >
           <circle cx={pavilion.x} cy={pavilion.y} r={HIT_RADIUS} fill="transparent" />
           <rect x={pavilion.x - 11} y={pavilion.y - 7} width={22} height={14} fill="#f6f3ec" stroke={COLORS.ink} strokeWidth={1.5} />

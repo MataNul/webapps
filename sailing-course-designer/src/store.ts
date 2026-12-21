@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
 import { WORLD_MIN } from './constants'
 import { upwindVector } from './wind'
-import { pavilionPoint, syncPavilion } from './beach'
+import { syncPavilion } from './beach'
 import type { Course, Line, LineKind, Mark, Point, RoundingSetting } from './model'
 
 const HISTORY_LIMIT = 100
@@ -73,8 +73,6 @@ type State = {
 
   setBeach: (on: boolean) => void
   setNameByRole: (on: boolean) => void
-  /** Use the safety pavilion (or the committee boat) as the non-pin end of a line. */
-  setPavilionEnd: (kind: LineKind, on: boolean) => void
   /** Live update without history; pair with checkpoint(). */
   movePavilion: (along: number) => void
 
@@ -140,21 +138,6 @@ export const useCourse = create<State>()(
 
         setNameByRole: (nameByRole) => commit((c) => ({ ...c, nameByRole })),
         setBeach: (beach) => commit((c) => syncPavilion({ ...c, beach })),
-        setPavilionEnd: (kind, on) =>
-          commit((c) => {
-            const key = kind === 'start' ? 'startLine' : 'finishLine'
-            const line = c[key]
-            const at = pavilionPoint(c)
-            if (!line || !at) return c
-            if (!on) {
-              // Back to a committee boat where the pavilion was, nudged out onto the water.
-              const { boat, pin } = line
-              const len = Math.hypot(pin.x - boat.x, pin.y - boat.y) || 1
-              const k = Math.min(40, len / 3) / len
-              return { ...c, [key]: { boat: { x: boat.x + (pin.x - boat.x) * k, y: boat.y + (pin.y - boat.y) * k }, pin } }
-            }
-            return { ...c, [key]: { ...line, pavilion: true, boat: at } }
-          }),
         movePavilion: (along) => set((s) => ({ course: syncPavilion({ ...s.course, pavilionAt: Math.round(along) }) })),
 
         addMark: (p) => {
