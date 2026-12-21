@@ -1,20 +1,43 @@
 # Sailing Course Designer
 
-Mobile-first web app (installable PWA) for designing sailing race and training courses.
+Mobile-first web app for drawing sailing courses from above: place a start line,
+drop marks, choose port or starboard rounding, and set the order the marks are sailed.
 
-## Stack
-- TypeScript + React + Vite
-- Tailwind CSS
-- SVG for the course drawing
-- vite-plugin-pwa (offline + add to home screen)
+## Try it without installing anything
 
-## Develop
+Download [`standalone/sailing-course-designer.html`](standalone/sailing-course-designer.html)
+(on GitHub: open the file, then the **Download raw file** button) and double-click it.
+It opens in your browser and works offline. Your course is saved in that browser.
+
+## How to use
+
+- **Start line**: places a start line. Drag the committee boat (right) or the pin (left)
+  to angle it, or drag the line itself to move it.
+- **+ Mark**: while on, every tap on the water drops a new mark (named 1, 2, 3…).
+  Tap **Done adding** to stop.
+- **Drag** any mark to move it. Tap a mark to choose **Port / Starboard** or delete it.
+- **Order** (side panel; always visible on wide screens): drag the ⋮⋮ handle to reorder
+  marks, tap a name to rename it.
+- Leg lines are drawn automatically, offset from each mark and wrapping around it
+  in the rounding direction (port = anticlockwise, red; starboard = clockwise, green).
+- Undo / redo top right (Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z on desktop).
+
+## Develop (needs Node.js 22+)
+
 ```bash
 npm install
-npm run dev -- --host   # --host lets you open it on your phone over the local network
-npm run build
+npm run dev -- --host      # --host lets you open it on your phone over the local network
+npm run build              # installable PWA → dist/
+npm run build:standalone   # single offline HTML file → standalone/
 npm run lint
 ```
+
+Run `npm run build:standalone` and commit the result whenever you want the
+downloadable file to include new changes.
+
+## Stack
+TypeScript, React, Vite, Tailwind CSS, Zustand (state, undo, auto-save), dnd-kit (reordering),
+SVG drawing, vite-plugin-pwa.
 
 ## Deploy
 Pushes to `main` that touch this folder deploy to GitHub Pages via

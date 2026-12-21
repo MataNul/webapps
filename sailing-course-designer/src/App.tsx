@@ -1,22 +1,159 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { CourseCanvas } from './components/CourseCanvas'
+import { WORLD_MIN } from './constants'
+import { MarkPanel } from './components/MarkPanel'
+import { RoundingToggle } from './components/RoundingToggle'
+import { useCourse } from './store'
+
 export default function App() {
+  const [addMode, setAddMode] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(false)
+
+  const course = useCourse((s) => s.course)
+  const canUndo = useCourse((s) => s.past.length > 0)
+  const canRedo = useCourse((s) => s.future.length > 0)
+  const selected = useCourse((s) => s.course.marks.find((m) => m.id === s.selectedId) ?? null)
+  const { undo, redo, placeStartLine, removeStartLine, deleteMark, select } = useCourse.getState()
+
+  // Keyboard shortcuts for desktop use.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        if (e.shiftKey) redo()
+        else undo()
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && useCourse.getState().selectedId) {
+        deleteMark(useCourse.getState().selectedId!)
+      } else if (e.key === 'Escape') {
+        setAddMode(false)
+        select(null)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [undo, redo, deleteMark, select])
+
+  const toggleStart = () => {
+    if (course.startLine) removeStartLine()
+    else placeStartLine({ x: 0, y: WORLD_MIN / 2 - 70 })
+  }
+
+  const empty = !course.startLine && course.marks.length === 0
+
   return (
-    <div className="flex h-dvh flex-col bg-sky-900 text-white">
-      <header className="flex items-center justify-between px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
-        <h1 className="text-lg font-semibold">Sailing Course Designer</h1>
+    <div className="flex h-dvh flex-col bg-sky-950 text-white">
+      <header className="flex items-center justify-between px-4 pt-[max(0.6rem,env(safe-area-inset-top))] pb-2">
+        <h1 className="text-base font-semibold">Sailing Course Designer</h1>
+        <div className="flex gap-1">
+          <IconButton label="Undo" disabled={!canUndo} onClick={undo}>
+            <path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" />
+          </IconButton>
+          <IconButton label="Redo" disabled={!canRedo} onClick={redo}>
+            <path d="m15 14 5-5-5-5M20 9H9a5 5 0 0 0 0 10h3" />
+          </IconButton>
+        </div>
       </header>
 
-      <main className="relative flex-1 overflow-hidden bg-sky-700">
-        <svg className="h-full w-full" viewBox="-500 -500 1000 1000" preserveAspectRatio="xMidYMid meet">
-          {/* Course canvas — editor comes in the next phase */}
-          <text x="0" y="0" textAnchor="middle" fill="white" fontSize="40" opacity="0.7">
-            Course canvas
-          </text>
-        </svg>
-      </main>
+      <div className="relative flex min-h-0 flex-1">
+        <main className="relative min-w-0 flex-1">
+          <CourseCanvas addMode={addMode} />
 
-      <nav className="flex justify-around border-t border-sky-800 bg-sky-950 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <span className="py-2 text-sm opacity-60">Toolbar</span>
+          {empty && (
+            <div className="pointer-events-none absolute inset-x-4 top-4 rounded-xl bg-white/90 p-3 text-center text-sm text-slate-700 shadow">
+              Tap <b>Start line</b> to place the start, then <b>+ Mark</b> and tap the water to drop marks.
+            </div>
+          )}
+          {addMode && !empty && (
+            <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
+              <span className="rounded-full bg-sky-700 px-3 py-1 text-xs font-medium shadow">Tap to place a mark</span>
+            </div>
+          )}
+
+          {selected && (
+            <div className="absolute inset-x-3 bottom-3 flex items-center gap-2 rounded-xl bg-white p-2 text-slate-900 shadow-lg md:inset-x-auto md:left-3 md:w-96">
+              <span className="min-w-0 flex-1 truncate px-2 font-semibold">Mark {selected.name}</span>
+              <RoundingToggle mark={selected} />
+              <button
+                onClick={() => deleteMark(selected.id)}
+                className="h-10 rounded-md px-3 text-sm font-medium text-red-600 hover:bg-red-50"
+              >
+                Delete
+              </button>
+            </div>
+          )}
+        </main>
+
+        {/* Side panel: overlay on phones, fixed column on larger screens */}
+        {panelOpen && <div className="absolute inset-0 z-10 bg-black/30 md:hidden" onClick={() => setPanelOpen(false)} />}
+        <aside
+          className={`absolute inset-y-0 right-0 z-20 w-[85%] max-w-sm shadow-xl transition-transform md:static md:w-80 md:translate-x-0 md:shadow-none ${
+            panelOpen ? 'translate-x-0' : 'translate-x-full'
+          }`}
+        >
+          <MarkPanel onClose={() => setPanelOpen(false)} />
+        </aside>
+      </div>
+
+      <nav className="flex justify-around gap-1 border-t border-sky-900 bg-sky-950 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <ToolButton active={!!course.startLine} onClick={toggleStart}>
+          {course.startLine ? 'Remove start' : 'Start line'}
+        </ToolButton>
+        <ToolButton active={addMode} onClick={() => setAddMode((v) => !v)}>
+          {addMode ? 'Done adding' : '+ Mark'}
+        </ToolButton>
+        <ToolButton className="md:hidden" onClick={() => setPanelOpen(true)}>
+          Order ({course.marks.length})
+        </ToolButton>
       </nav>
     </div>
+  )
+}
+
+function ToolButton({
+  active = false,
+  className = '',
+  onClick,
+  children,
+}: {
+  active?: boolean
+  className?: string
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`min-h-11 flex-1 rounded-lg px-3 text-sm font-medium ${
+        active ? 'bg-sky-600 text-white' : 'bg-sky-900 text-sky-100'
+      } ${className}`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function IconButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string
+  disabled: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="flex h-10 w-10 items-center justify-center rounded-lg text-sky-100 disabled:opacity-30"
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        {children}
+      </svg>
+    </button>
   )
 }

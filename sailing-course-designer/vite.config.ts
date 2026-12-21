@@ -2,29 +2,36 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { viteSingleFile } from 'vite-plugin-singlefile'
 
-// Relative base so the build works on GitHub Pages (served from /<repo>/) and locally.
-export default defineConfig({
-  base: './',
-  plugins: [
-    react(),
-    tailwindcss(),
-    VitePWA({
-      registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg'],
-      manifest: {
-        name: 'Sailing Course Designer',
-        short_name: 'Courses',
-        description: 'Design sailing race and training courses on your phone.',
-        theme_color: '#0b3d5c',
-        background_color: '#0b3d5c',
-        display: 'standalone',
-        orientation: 'any',
-        start_url: '.',
-        icons: [
-          { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-        ],
-      },
-    }),
-  ],
+// `vite build --mode standalone` makes one self-contained HTML file that opens
+// by double-click (no server, no tools). The normal build is the installable PWA.
+export default defineConfig(({ mode }) => {
+  const standalone = mode === 'standalone'
+  return {
+    // Relative base so the build works on GitHub Pages (served from /<repo>/) and locally.
+    base: './',
+    build: standalone ? { outDir: 'standalone', emptyOutDir: true, copyPublicDir: false } : {},
+    plugins: [
+      react(),
+      tailwindcss(),
+      standalone
+        ? viteSingleFile()
+        : VitePWA({
+            registerType: 'autoUpdate',
+            includeAssets: ['favicon.svg'],
+            manifest: {
+              name: 'Sailing Course Designer',
+              short_name: 'Courses',
+              description: 'Design sailing race and training courses on your phone.',
+              theme_color: '#0b3d5c',
+              background_color: '#0b3d5c',
+              display: 'standalone',
+              orientation: 'any',
+              start_url: '.',
+              icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+            },
+          }),
+    ],
+  }
 })
