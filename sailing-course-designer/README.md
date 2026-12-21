@@ -15,6 +15,11 @@ It opens in your browser and works offline. Your course is saved in that browser
 
 ## How to use
 
+- **Wind** (dial, top right): drag around it to point at where the wind comes from
+  (default: from the north, blowing down the screen). The committee boat lies head to wind,
+  new start lines are placed square to the wind, and line snapping is relative to the wind.
+- **First beat**: the first leg too close to the wind to sail directly gets faint laylines
+  (45° either side of downwind from its mark) and an estimated tacking course from the start.
 - **Start line**: places a start line. Drag the committee boat (right) or the pin (left)
   to angle it (snaps to 45° steps), or drag the line itself to move it.
 - **Finish**: by default the start line is also the finish line (labelled START / FINISH) and

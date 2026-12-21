@@ -27,6 +27,8 @@ export type Course = {
   separateFinish: boolean
   /** Separate finish line; kept while separateFinish is off so toggling back restores it. */
   finishLine: Line | null
+  /** Direction the wind blows from, degrees clockwise from north (screen up). */
+  windFrom: number
 }
 
 /** The line boats finish on, or null when there is none. */

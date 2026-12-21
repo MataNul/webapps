@@ -3,6 +3,7 @@ import { CourseCanvas } from './components/CourseCanvas'
 import { WORLD_MIN } from './constants'
 import { MarkPanel } from './components/MarkPanel'
 import { RoundingToggle } from './components/RoundingToggle'
+import { WindControl } from './components/WindControl'
 import { useCourse } from './store'
 
 export default function App() {
@@ -59,8 +60,12 @@ export default function App() {
         <main className="relative min-w-0 flex-1">
           <CourseCanvas addMode={addMode} />
 
+          <div className="pointer-events-none absolute top-3 right-3">
+            <WindControl />
+          </div>
+
           {empty && (
-            <div className="pointer-events-none absolute inset-x-4 top-4 rounded-lg border border-neutral-200 bg-white/95 p-3 text-center text-sm text-neutral-600">
+            <div className="pointer-events-none absolute top-4 right-24 left-4 rounded-lg border border-neutral-200 bg-white/95 p-3 text-center text-sm text-neutral-600">
               Tap <b>Start line</b> to place the start, then <b>+ Mark</b> and tap the water to drop marks.
             </div>
           )}

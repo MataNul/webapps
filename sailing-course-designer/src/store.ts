@@ -1,13 +1,21 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
 import { WORLD_MIN } from './constants'
+import { upwindVector } from './wind'
 import type { Course, Line, LineKind, Mark, Point, RoundingSetting } from './model'
 
 const HISTORY_LIMIT = 100
-const emptyCourse: Course = { startLine: null, marks: [], separateFinish: false, finishLine: null }
+const emptyCourse: Course = { startLine: null, marks: [], separateFinish: false, finishLine: null, windFrom: 0 }
 
-// Committee boat on the right (starboard) end, pin on the left.
-const lineAt = (c: Point): Line => ({ boat: { x: c.x + 80, y: c.y }, pin: { x: c.x - 80, y: c.y } })
+/** A line square to the wind, committee boat on the starboard end (right, looking upwind). */
+const lineAt = (c: Point, windFrom: number): Line => {
+  const up = upwindVector(windFrom)
+  const right = { x: -up.y, y: up.x }
+  return {
+    boat: { x: c.x + right.x * 80, y: c.y + right.y * 80 },
+    pin: { x: c.x - right.x * 80, y: c.y - right.y * 80 },
+  }
+}
 
 const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
 
@@ -59,6 +67,8 @@ type State = {
   /** Live update without history; pair with checkpoint(). */
   setLine: (kind: LineKind, line: Line) => void
   setSeparateFinish: (on: boolean) => void
+  /** Live update without history; pair with checkpoint(). */
+  setWind: (windFrom: number) => void
 
   addMark: (p: Point) => void
   /** Live update without history; pair with checkpoint(). */
@@ -99,7 +109,7 @@ export const useCourse = create<State>()(
         },
         select: (selectedId) => set({ selectedId }),
 
-        placeStartLine: (c) => commit((course) => ({ ...course, startLine: lineAt(c) })),
+        placeStartLine: (c) => commit((course) => ({ ...course, startLine: lineAt(c, course.windFrom) })),
         removeStartLine: () => commit((c) => ({ ...c, startLine: null })),
         setLine: (kind, line) =>
           set((s) => ({ course: { ...s.course, [kind === 'start' ? 'startLine' : 'finishLine']: line } })),
@@ -110,13 +120,15 @@ export const useCourse = create<State>()(
             const finishLine =
               c.finishLine ??
               (c.startLine
-                ? {
-                    boat: { x: c.startLine.boat.x, y: c.startLine.boat.y - 90 },
-                    pin: { x: c.startLine.pin.x, y: c.startLine.pin.y - 90 },
-                  }
-                : lineAt({ x: 0, y: WORLD_MIN / 2 - 160 }))
+                ? (() => {
+                    const up = upwindVector(c.windFrom)
+                    const shift = (q: Point) => ({ x: q.x + up.x * 90, y: q.y + up.y * 90 })
+                    return { boat: shift(c.startLine.boat), pin: shift(c.startLine.pin) }
+                  })()
+                : lineAt({ x: 0, y: WORLD_MIN / 2 - 160 }, c.windFrom))
             return { ...c, separateFinish: true, finishLine }
           }),
+        setWind: (windFrom) => set((s) => ({ course: { ...s.course, windFrom: ((Math.round(windFrom) % 360) + 360) % 360 } })),
 
         addMark: (p) => {
           const id = newId()
@@ -151,10 +163,10 @@ export const useCourse = create<State>()(
     },
     {
       name: 'sailing-course-designer',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => safeStorage),
       partialize: (s) => ({ course: s.course }),
-      // v1 courses had no finish settings: finish on the start line.
+      // Older courses lack newer fields: fill in defaults (finish on start line, wind from north).
       migrate: (persisted) => {
         const old = (persisted as { course?: Partial<Course> } | undefined)?.course
         return { course: { ...emptyCourse, ...old } }
