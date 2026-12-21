@@ -64,6 +64,9 @@ It opens in your browser and works offline. Your course is saved in that browser
   A mark you rename keeps your name; clear the name to go back to automatic.
 - **Gybes**: a circled **G** sits on the course line exactly where a rounding swings through
   dead downwind (a hard rule: even 1° past counts), and next to that mark in the Order list.
+- **Tack under the mouse** (desktop, test): hover near the course to see the estimated tack
+  there, **Port tack** or **Starboard tack** (wind over the starboard side = starboard tack).
+  Reaches and runs use the legs as drawn; beats use the estimated zig-zag (even when hidden).
 - **Gybe angles**: a faint diagram on each mark (and the pin end when lapping) shows the gybe
   threshold: the wind line through the mark (dashed, arrow pointing downwind) and the incoming
   heading carried on through the mark. It is labelled **gybe**, or "N° to gybe" when the

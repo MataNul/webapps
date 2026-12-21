@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEve
 import { COLORS, GRID, WORLD_MIN } from '../constants'
 import { courseRoute, crossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, resolveRoundings } from '../geometry'
 import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y } from '../beach'
-import { beats, upwindVector } from '../wind'
+import { beats, TACK_ANGLE, upwindVector } from '../wind'
+import { tackNear, type Segment } from '../tack'
 import { type Line, type LineKind, type Point } from '../model'
 import { displayNames, gybeMarks, roundingAngles, type RoundingAngles } from '../roles'
 import { useCourse } from '../store'
@@ -18,6 +19,8 @@ const DOUBLE_TAP_MS = 350
 const DOUBLE_TAP_PX = 24
 /** A tap this close to a leg (screen pixels) counts as on it. */
 const LEG_TAP_PX = 14
+/** Mouse within this of the course (screen px) shows the estimated tack there. */
+const TACK_HOVER_PX = 40
 /** Boards of the estimated beat shorter than this (world units) get no direction arrow. */
 const BEAT_ARROW_MIN = 30
 /** Holding a mark this long deletes it, unless the finger moves further than the slop. */
@@ -69,6 +72,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   }
   const [size, setSize] = useState({ w: 1, h: 1 })
   // Alignment guides shown while a dragged mark is snapped level with / above another mark.
+  const [hover, setHover] = useState<Point | null>(null)
   const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null })
 
   const course = useCourse((s) => s.course)
@@ -115,6 +119,19 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     [...(startPoint ? [undefined] : []), ...routeMarks.map((m) => m.rounding)],
   )
   const up = upwindVector(course.windFrom)
+  // Where the boats sail: reaching and running legs as drawn, beats as the estimated zig-zag.
+  const cosTack = Math.cos((TACK_ANGLE * Math.PI) / 180)
+  const sailed: Segment[] = [
+    ...(route.lead ? [{ a: route.lead.from, b: route.lead.to }] : []),
+    ...route.legs.filter((l) => {
+      const dx = l.b.x - l.a.x
+      const dy = l.b.y - l.a.y
+      const len = Math.hypot(dx, dy)
+      return len >= 1 && (dx * up.x + dy * up.y) / len <= cosTack
+    }),
+    ...beatGuides.flatMap((b) => b.path.slice(1).map((q, i) => ({ a: b.path[i], b: q }))),
+  ]
+  const hoverTack = hover ? tackNear(hover, sailed, up, TACK_HOVER_PX / scale) : null
   // Committee boat lies head to wind.
   const boatAngle = (Math.atan2(up.y, up.x) * 180) / Math.PI
 
@@ -152,6 +169,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
 
   const onPointerMove = (e: ReactPointerEvent) => {
     const g = gesture.current
+    if (e.pointerType === 'mouse') setHover(g ? null : toWorld(e.clientX, e.clientY))
     if (!g || g.pointerId !== e.pointerId) return
     if (holdTimer.current !== null && Math.hypot(e.clientX - g.startX, e.clientY - g.startY) > HOLD_SLOP_PX) cancelHold()
     if (!g.moved) {
@@ -319,6 +337,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       onPointerDown={(e) => begin(e, { kind: 'background' })}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      onPointerLeave={() => setHover(null)}
       // No long-press menu: a long press on a mark deletes it.
       onContextMenu={(e) => e.preventDefault()}
       onPointerCancel={() => {
@@ -510,6 +529,24 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           </g>
         )
       })}
+      {/* Estimated tack on the course under the mouse */}
+      {hover && hoverTack && (
+        <g pointerEvents="none">
+          <circle cx={hoverTack.on.x} cy={hoverTack.on.y} r={3 / scale} fill={COLORS.ink} />
+          <text
+            x={hover.x + 12 / scale}
+            y={hover.y - 12 / scale}
+            fontSize={13 / scale}
+            fontWeight={600}
+            fill={COLORS.ink}
+            stroke={COLORS.water}
+            strokeWidth={4 / scale}
+            paintOrder="stroke"
+          >
+            {hoverTack.tack}
+          </text>
+        </g>
+      )}
     </svg>
   )
 }
