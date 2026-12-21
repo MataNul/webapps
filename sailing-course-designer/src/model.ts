@@ -39,6 +39,8 @@ export type Course = {
   beach: boolean
   /** Position of the safety pavilion along the shoreline (world x). */
   pavilionAt: number
+  /** Name numbered marks by their role (Windward, Spreader, Gybe mark, Leeward). */
+  nameByRole: boolean
 }
 
 /** The line boats finish on, or null when there is none. */

@@ -6,7 +6,7 @@ import { pavilionPoint, syncPavilion } from './beach'
 import type { Course, Line, LineKind, Mark, Point, RoundingSetting } from './model'
 
 const HISTORY_LIMIT = 100
-const emptyCourse: Course = { startLine: null, marks: [], separateFinish: false, finishLine: null, windFrom: 0, beach: true, pavilionAt: 0 }
+const emptyCourse: Course = { startLine: null, marks: [], separateFinish: false, finishLine: null, windFrom: 0, beach: true, pavilionAt: 0, nameByRole: false }
 
 /** A line square to the wind, committee boat on the starboard end (right, looking upwind). */
 const lineAt = (c: Point, windFrom: number): Line => {
@@ -72,6 +72,7 @@ type State = {
   setWind: (windFrom: number) => void
 
   setBeach: (on: boolean) => void
+  setNameByRole: (on: boolean) => void
   /** Use the safety pavilion (or the committee boat) as the non-pin end of a line. */
   setPavilionEnd: (kind: LineKind, on: boolean) => void
   /** Live update without history; pair with checkpoint(). */
@@ -137,6 +138,7 @@ export const useCourse = create<State>()(
           }),
         setWind: (windFrom) => set((s) => ({ course: { ...s.course, windFrom: ((Math.round(windFrom) % 360) + 360) % 360 } })),
 
+        setNameByRole: (nameByRole) => commit((c) => ({ ...c, nameByRole })),
         setBeach: (beach) => commit((c) => syncPavilion({ ...c, beach })),
         setPavilionEnd: (kind, on) =>
           commit((c) => {
@@ -181,15 +183,15 @@ export const useCourse = create<State>()(
             return { ...c, marks }
           }),
         clearCourse: () => {
-          // Keep the setting: wind, beach and pavilion stay where they are.
-          commit((c) => ({ ...emptyCourse, windFrom: c.windFrom, beach: c.beach, pavilionAt: c.pavilionAt }))
+          // Keep the setting: wind, beach, pavilion and naming stay as they are.
+          commit((c) => ({ ...emptyCourse, windFrom: c.windFrom, beach: c.beach, pavilionAt: c.pavilionAt, nameByRole: c.nameByRole }))
           set({ selectedId: null })
         },
       }
     },
     {
       name: 'sailing-course-designer',
-      version: 5,
+      version: 6,
       storage: createJSONStorage(() => safeStorage),
       partialize: (s) => ({ course: s.course }),
       // Older courses lack newer fields: fill in defaults (finish on start line, wind from the top, beach along the bottom).

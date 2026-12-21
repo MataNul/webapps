@@ -10,6 +10,7 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { LineKind, Mark } from '../model'
+import { displayNames } from '../roles'
 import { useCourse } from '../store'
 import { RoundingToggle } from './RoundingToggle'
 
@@ -21,7 +22,10 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
   const startPavilion = useCourse((s) => !!s.course.startLine?.pavilion)
   const hasFinish = useCourse((s) => s.course.finishLine !== null)
   const finishPavilion = useCourse((s) => !!s.course.finishLine?.pavilion)
-  const { reorderMarks, clearCourse, setSeparateFinish, setBeach } = useCourse.getState()
+  const nameByRole = useCourse((s) => s.course.nameByRole)
+  const course = useCourse((s) => s.course)
+  const names = displayNames(course)
+  const { reorderMarks, clearCourse, setSeparateFinish, setBeach, setNameByRole } = useCourse.getState()
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -58,7 +62,7 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
             <SortableContext items={marks.map((m) => m.id)} strategy={verticalListSortingStrategy}>
               <ol className="space-y-2">
                 {marks.map((m, i) => (
-                  <MarkRow key={m.id} mark={m} index={i} />
+                  <MarkRow key={m.id} mark={m} index={i} name={names[m.id]} />
                 ))}
               </ol>
             </SortableContext>
@@ -90,6 +94,19 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="mt-6 space-y-2 px-1">
+          <div className="px-2 text-xs tracking-widest text-neutral-500">MARK NAMES</div>
+          <Segmented
+            label="Mark names"
+            value={nameByRole ? 'role' : 'number'}
+            onChange={(v) => setNameByRole(v === 'role')}
+            options={[
+              { value: 'number', label: 'Numbers' },
+              { value: 'role', label: 'By role' },
+            ]}
+          />
+        </div>
+
+        <div className="mt-6 space-y-2 px-1">
           <div className="px-2 text-xs tracking-widest text-neutral-500">BEACH</div>
           <Segmented
             label="Beach"
@@ -117,7 +134,7 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
   )
 }
 
-function MarkRow({ mark, index }: { mark: Mark; index: number }) {
+function MarkRow({ mark, index, name }: { mark: Mark; index: number; name: string }) {
   const selected = useCourse((s) => s.selectedId === mark.id)
   const { select, renameMark, deleteMark } = useCourse.getState()
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
@@ -125,8 +142,11 @@ function MarkRow({ mark, index }: { mark: Mark; index: number }) {
   })
   const commitName = (input: HTMLInputElement) => {
     const trimmed = input.value.trim()
-    if (trimmed && trimmed !== mark.name) renameMark(mark.id, trimmed)
-    else input.value = mark.name
+    // Emptying the name gives the mark back its automatic (numbered / role) name.
+    if (!trimmed) {
+      if (!/^\d+$/.test(mark.name)) renameMark(mark.id, String(index + 1))
+      input.value = name
+    } else if (trimmed !== name) renameMark(mark.id, trimmed)
   }
 
   return (
@@ -156,8 +176,8 @@ function MarkRow({ mark, index }: { mark: Mark; index: number }) {
       </button>
       <span className="w-5 shrink-0 text-right text-xs text-neutral-500">{index + 1}.</span>
       <input
-        key={mark.name}
-        defaultValue={mark.name}
+        key={name}
+        defaultValue={name}
         onBlur={(e) => commitName(e.currentTarget)}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         aria-label="Mark name"

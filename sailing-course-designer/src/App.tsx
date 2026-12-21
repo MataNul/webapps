@@ -4,6 +4,7 @@ import { WORLD_MIN } from './constants'
 import { MarkPanel } from './components/MarkPanel'
 import { RoundingToggle } from './components/RoundingToggle'
 import { WindControl } from './components/WindControl'
+import { displayNames } from './roles'
 import { useCourse } from './store'
 
 export default function App() {
@@ -88,7 +89,9 @@ export default function App() {
 
           {selected && (
             <div className="absolute inset-x-3 bottom-3 flex items-center gap-2 rounded-lg border border-neutral-200 bg-white p-2 shadow-sm md:inset-x-auto md:left-3 md:w-96">
-              <span className="min-w-0 flex-1 truncate px-2 text-sm font-medium">Mark {selected.name}</span>
+              <span className="min-w-0 flex-1 truncate px-2 text-sm font-medium">{/^\d+$/.test(displayNames(course)[selected.id]) ? 'Mark ' : ''}
+                {displayNames(course)[selected.id]}
+              </span>
               <RoundingToggle mark={selected} />
               <button
                 onClick={() => deleteMark(selected.id)}

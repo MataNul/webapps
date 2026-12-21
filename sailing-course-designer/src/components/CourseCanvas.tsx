@@ -4,6 +4,7 @@ import { buildLapRoute, buildRoute, crossing, lapPin, midpoint, resolveRoundings
 import { BEACH_SHARE, BEACH_VIEW_HEIGHT, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, upwindVector } from '../wind'
 import { finishOf, type Line, type LineKind, type Point } from '../model'
+import { displayNames } from '../roles'
 import { useCourse } from '../store'
 
 const MARK_RADIUS = 7
@@ -75,6 +76,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const finishLine = finishOf(course)
   const center = (l: Line | null) => (l ? midpoint(l.boat, l.pin) : null)
   const sides = resolveRoundings(course)
+  const names = displayNames(course)
   const marks = course.marks
   // One mark, same start and finish: laps round the pin end, which counts as a mark.
   const pin = lapPin(course)
@@ -353,7 +355,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
               fill={COLORS.ink}
               pointerEvents="none"
             >
-              {m.name}
+              {names[m.id]}
             </text>
           </g>
         )
