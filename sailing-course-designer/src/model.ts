@@ -2,11 +2,13 @@ export type Point = { x: number; y: number }
 
 /** Port = keep the mark on your left (port) side; starboard = on your right. */
 export type Rounding = 'port' | 'starboard'
+/** What the user chose: a fixed side, or 'auto' (follow the turn so there is no loop). */
+export type RoundingSetting = Rounding | 'auto'
 
 export type Mark = Point & {
   id: string
   name: string
-  rounding: Rounding
+  rounding: RoundingSetting
 }
 
 /** A start or finish line between the committee boat end and the pin end. */

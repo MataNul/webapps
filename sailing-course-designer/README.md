@@ -22,7 +22,9 @@ It opens in your browser and works offline. Your course is saved in that browser
   draggable finish line.
 - **+ Mark**: while on, every tap on the water drops a new mark (named 1, 2, 3…).
   Tap **Done adding** to stop.
-- **Drag** any mark to move it. Tap a mark to choose **Port / Starboard** or delete it.
+- **Drag** any mark to move it. Tap a mark to set its rounding or delete it:
+  **Auto** (default) follows the turn the course makes there, so the line never loops around
+  the mark — the side it picked is shaded; **Port** / **Starboard** force a side.
 - **Order** (side panel; always visible on wide screens): drag the ⋮⋮ handle to reorder
   marks, tap a name to rename it.
 - Leg lines are drawn automatically, offset from each mark and wrapping around it

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
-import { buildRoute, midpoint } from '../geometry'
+import { buildRoute, midpoint, resolveRoundings } from '../geometry'
 import { finishOf, type Line, type LineKind, type Point } from '../model'
 import { useCourse } from '../store'
 
@@ -43,7 +43,12 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
 
   const finishLine = finishOf(course)
   const center = (l: Line | null) => (l ? midpoint(l.boat, l.pin) : null)
-  const route = buildRoute(center(course.startLine), course.marks, center(finishLine))
+  const sides = resolveRoundings(course)
+  const route = buildRoute(
+    center(course.startLine),
+    course.marks.map((m) => ({ ...m, rounding: sides[m.id] })),
+    center(finishLine),
+  )
 
   const toWorld = (clientX: number, clientY: number): Point => {
     const svg = svgRef.current!

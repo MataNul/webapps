@@ -1,4 +1,4 @@
-import type { Mark, Point } from './model'
+import { finishOf, type Course, type Point, type Rounding } from './model'
 
 /** Distance between a leg line and the mark it rounds (world units). */
 export const LEG_OFFSET = 36
@@ -16,6 +16,39 @@ const f = (n: number) => n.toFixed(1)
 export const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
 export type Arrow = Point & { angle: number }
+/** A mark with its side already decided (see resolveRoundings). */
+export type RouteMark = Point & { id: string; rounding: Rounding }
+
+/**
+ * The side each mark is actually rounded on. 'auto' marks follow the turn the course makes
+ * there (turning left → port, right → starboard), so the route never loops around them.
+ * Straight on, or with nothing before/after, auto defaults to port.
+ */
+export function resolveRoundings(course: Course): Record<string, Rounding> {
+  const center = (l: { boat: Point; pin: Point } | null) => (l ? midpoint(l.boat, l.pin) : null)
+  const start = center(course.startLine)
+  const finish = center(finishOf(course))
+  const { marks } = course
+  const out: Record<string, Rounding> = {}
+  marks.forEach((m, i) => {
+    if (m.rounding !== 'auto') {
+      out[m.id] = m.rounding
+      return
+    }
+    const before = i > 0 ? marks[i - 1] : start
+    const after = i < marks.length - 1 ? marks[i + 1] : finish
+    if (!before || !after) {
+      out[m.id] = 'port'
+      return
+    }
+    const a = sub(m, before)
+    const b = sub(after, m)
+    // Screen y points down: positive cross = turning right (clockwise).
+    const turn = a.x * b.y - a.y * b.x
+    out[m.id] = turn > 0 ? 'starboard' : 'port'
+  })
+  return out
+}
 /** Unit vector per mark id pointing to free space for its label (away from the route). */
 export type Route = { d: string; arrows: Arrow[]; labelDir: Record<string, Point> }
 
@@ -28,7 +61,7 @@ export type Route = { d: string; arrows: Arrow[]; labelDir: Record<string, Point
  */
 export function buildRoute(
   start: Point | null,
-  marks: Mark[],
+  marks: RouteMark[],
   finish: Point | null = null,
   offset = LEG_OFFSET,
 ): Route {
@@ -38,7 +71,7 @@ export function buildRoute(
   // Signed offset: the path point is stop + k * rightOf(direction).
   // Port: we sail on the mark's right side (+offset); starboard: its left (-offset); start: on it.
   const k = (stop: Point) =>
-    'rounding' in stop ? ((stop as Mark).rounding === 'port' ? offset : -offset) : 0
+    'rounding' in stop ? ((stop as RouteMark).rounding === 'port' ? offset : -offset) : 0
 
   // Direction of each leg's tangent line.
   const legDirs: Point[] = []

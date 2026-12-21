@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
 import { WORLD_MIN } from './constants'
-import type { Course, Line, LineKind, Mark, Point, Rounding } from './model'
+import type { Course, Line, LineKind, Mark, Point, RoundingSetting } from './model'
 
 const HISTORY_LIMIT = 100
 const emptyCourse: Course = { startLine: null, marks: [], separateFinish: false, finishLine: null }
@@ -63,7 +63,7 @@ type State = {
   addMark: (p: Point) => void
   /** Live update without history; pair with checkpoint(). */
   moveMark: (id: string, p: Point) => void
-  setRounding: (id: string, rounding: Rounding) => void
+  setRounding: (id: string, rounding: RoundingSetting) => void
   renameMark: (id: string, name: string) => void
   deleteMark: (id: string) => void
   reorderMarks: (fromIndex: number, toIndex: number) => void
@@ -122,7 +122,7 @@ export const useCourse = create<State>()(
           const id = newId()
           commit((c) => ({
             ...c,
-            marks: [...c.marks, { id, name: nextMarkName(c.marks), rounding: 'port', x: p.x, y: p.y }],
+            marks: [...c.marks, { id, name: nextMarkName(c.marks), rounding: 'auto', x: p.x, y: p.y }],
           }))
           set({ selectedId: id })
         },
