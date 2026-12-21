@@ -16,20 +16,25 @@ type Drag =
   | { kind: 'lineEnd'; which: LineKind; end: 'boat' | 'pin'; grab: Point; line: Line }
   | { kind: 'line'; which: LineKind; grab: Point; line: Line }
 
-const SNAP = Math.PI / 4
+const GRID_SNAP = (6 * Math.PI) / 180
 const MIN_LINE_LENGTH = 30
 
 /**
- * Place a dragged line end so the line sits at a multiple of 45° from the fixed end,
- * measured from square-to-the-wind (so "square to the wind" is always a snap position).
+ * Place a dragged line end. The angle is free, except within 6° of horizontal or
+ * vertical, where the line snaps exactly onto the grid. Length follows the finger.
  */
-function snapEnd(fixed: Point, target: Point, windFrom: number): Point {
+function snapEnd(fixed: Point, target: Point): Point {
   const vx = target.x - fixed.x
   const vy = target.y - fixed.y
-  const base = (windFrom * Math.PI) / 180
-  const angle = Math.round((Math.atan2(vy, vx) - base) / SNAP) * SNAP + base
-  const dir = { x: Math.cos(angle), y: Math.sin(angle) }
-  // Length follows the finger along the snapped direction.
+  const angle = Math.atan2(vy, vx)
+  const onGrid = Math.round(angle / (Math.PI / 2)) * (Math.PI / 2)
+  if (Math.abs(angle - onGrid) > GRID_SNAP) {
+    const length = Math.hypot(vx, vy)
+    if (length >= MIN_LINE_LENGTH) return target
+    const k = MIN_LINE_LENGTH / (length || 1)
+    return { x: fixed.x + vx * k, y: fixed.y + vy * k }
+  }
+  const dir = { x: Math.round(Math.cos(onGrid)), y: Math.round(Math.sin(onGrid)) }
   const length = Math.max(MIN_LINE_LENGTH, vx * dir.x + vy * dir.y)
   return { x: fixed.x + dir.x * length, y: fixed.y + dir.y * length }
 }
@@ -105,7 +110,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     } else if (d.kind === 'lineEnd') {
       const fixed = d.end === 'boat' ? d.line.pin : d.line.boat
       const target = { x: p.x - d.grab.x, y: p.y - d.grab.y }
-      setLine(d.which, { ...d.line, [d.end]: snapEnd(fixed, target, course.windFrom) })
+      setLine(d.which, { ...d.line, [d.end]: snapEnd(fixed, target) })
     } else if (d.kind === 'line') {
       const dx = p.x - d.grab.x
       const dy = p.y - d.grab.y
