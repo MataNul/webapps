@@ -9,14 +9,23 @@ export type Mark = Point & {
   rounding: Rounding
 }
 
-/** Start line between the committee boat end and the pin end. */
-export type StartLine = {
+/** A start or finish line between the committee boat end and the pin end. */
+export type Line = {
   boat: Point
   pin: Point
 }
 
+export type LineKind = 'start' | 'finish'
+
 export type Course = {
-  startLine: StartLine | null
+  startLine: Line | null
   /** Marks in sailing order. */
   marks: Mark[]
+  /** When false, the start line is also the finish line. */
+  separateFinish: boolean
+  /** Separate finish line; kept while separateFinish is off so toggling back restores it. */
+  finishLine: Line | null
 }
+
+/** The line boats finish on, or null when there is none. */
+export const finishOf = (c: Course): Line | null => (c.separateFinish ? c.finishLine : c.startLine)

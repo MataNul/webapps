@@ -17,6 +17,9 @@ It opens in your browser and works offline. Your course is saved in that browser
 
 - **Start line**: places a start line. Drag the committee boat (right) or the pin (left)
   to angle it, or drag the line itself to move it.
+- **Finish**: by default the start line is also the finish line (labelled START / FINISH) and
+  the course ends back there. In the Order panel, set Finish to **Separate** to get its own
+  draggable finish line.
 - **+ Mark**: while on, every tap on the water drops a new mark (named 1, 2, 3…).
   Tap **Done adding** to stop.
 - **Drag** any mark to move it. Tap a mark to choose **Port / Starboard** or delete it.

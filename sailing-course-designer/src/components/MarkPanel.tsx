@@ -16,7 +16,8 @@ import { RoundingToggle } from './RoundingToggle'
 export function MarkPanel({ onClose }: { onClose: () => void }) {
   const marks = useCourse((s) => s.course.marks)
   const hasStart = useCourse((s) => s.course.startLine !== null)
-  const { reorderMarks, clearCourse } = useCourse.getState()
+  const separateFinish = useCourse((s) => s.course.separateFinish)
+  const { reorderMarks, clearCourse, setSeparateFinish } = useCourse.getState()
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -54,6 +55,29 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
             </SortableContext>
           </DndContext>
         )}
+
+        <div className="mt-4 space-y-2 px-1">
+          <div className="px-2 text-xs tracking-widest text-neutral-500">FINISH</div>
+          <div role="radiogroup" aria-label="Finish line" className="flex overflow-hidden rounded-md border border-neutral-300">
+            {[
+              { on: false, label: 'Same as start' },
+              { on: true, label: 'Separate' },
+            ].map((o) => {
+              const active = separateFinish === o.on
+              return (
+                <button
+                  key={o.label}
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => !active && setSeparateFinish(o.on)}
+                  className={`h-10 flex-1 px-2 text-sm font-medium whitespace-nowrap ${active ? 'bg-neutral-900 text-white' : 'bg-white text-neutral-500'}`}
+                >
+                  {o.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
       </div>
 
       {(marks.length > 0 || hasStart) && (

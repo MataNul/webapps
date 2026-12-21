@@ -1,9 +1,13 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
-import type { Course, Mark, Point, Rounding, StartLine } from './model'
+import { WORLD_MIN } from './constants'
+import type { Course, Line, LineKind, Mark, Point, Rounding } from './model'
 
 const HISTORY_LIMIT = 100
-const emptyCourse: Course = { startLine: null, marks: [] }
+const emptyCourse: Course = { startLine: null, marks: [], separateFinish: false, finishLine: null }
+
+// Committee boat on the right (starboard) end, pin on the left.
+const lineAt = (c: Point): Line => ({ boat: { x: c.x + 80, y: c.y }, pin: { x: c.x - 80, y: c.y } })
 
 const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
 
@@ -53,7 +57,8 @@ type State = {
   placeStartLine: (center: Point) => void
   removeStartLine: () => void
   /** Live update without history; pair with checkpoint(). */
-  setStartLine: (line: StartLine) => void
+  setLine: (kind: LineKind, line: Line) => void
+  setSeparateFinish: (on: boolean) => void
 
   addMark: (p: Point) => void
   /** Live update without history; pair with checkpoint(). */
@@ -94,14 +99,24 @@ export const useCourse = create<State>()(
         },
         select: (selectedId) => set({ selectedId }),
 
-        placeStartLine: (c) =>
-          commit((course) => ({
-            ...course,
-            // Committee boat on the right (starboard) end, pin on the left.
-            startLine: { boat: { x: c.x + 80, y: c.y }, pin: { x: c.x - 80, y: c.y } },
-          })),
+        placeStartLine: (c) => commit((course) => ({ ...course, startLine: lineAt(c) })),
         removeStartLine: () => commit((c) => ({ ...c, startLine: null })),
-        setStartLine: (startLine) => set((s) => ({ course: { ...s.course, startLine } })),
+        setLine: (kind, line) =>
+          set((s) => ({ course: { ...s.course, [kind === 'start' ? 'startLine' : 'finishLine']: line } })),
+        setSeparateFinish: (on) =>
+          commit((c) => {
+            if (!on) return { ...c, separateFinish: false }
+            // New finish line: a little upwind of the start, or near the bottom if there is no start.
+            const finishLine =
+              c.finishLine ??
+              (c.startLine
+                ? {
+                    boat: { x: c.startLine.boat.x, y: c.startLine.boat.y - 90 },
+                    pin: { x: c.startLine.pin.x, y: c.startLine.pin.y - 90 },
+                  }
+                : lineAt({ x: 0, y: WORLD_MIN / 2 - 160 }))
+            return { ...c, separateFinish: true, finishLine }
+          }),
 
         addMark: (p) => {
           const id = newId()
@@ -136,9 +151,14 @@ export const useCourse = create<State>()(
     },
     {
       name: 'sailing-course-designer',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => safeStorage),
       partialize: (s) => ({ course: s.course }),
+      // v1 courses had no finish settings: finish on the start line.
+      migrate: (persisted) => {
+        const old = (persisted as { course?: Partial<Course> } | undefined)?.course
+        return { course: { ...emptyCourse, ...old } }
+      },
     },
   ),
 )

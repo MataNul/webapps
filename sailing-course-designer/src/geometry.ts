@@ -23,11 +23,17 @@ export type Route = { d: string; arrows: Arrow[]; labelDir: Record<string, Point
  * Builds the sailed route: straight legs joined by arcs of radius `offset` around each
  * mark, turning in the mark's rounding direction (string rule). Each leg is the exact
  * tangent between the circles around its two marks (crossing between them when the
- * roundings differ), so legs always flow smoothly into the arcs.
+ * roundings differ), so legs always flow smoothly into the arcs. With a finish point the
+ * route ends there; otherwise it ends with a quarter turn around the last mark.
  */
-export function buildRoute(start: Point | null, marks: Mark[], offset = LEG_OFFSET): Route {
-  const stops: Point[] = start ? [start, ...marks] : [...marks]
-  if (stops.length < 2) return { d: '', arrows: [], labelDir: {} }
+export function buildRoute(
+  start: Point | null,
+  marks: Mark[],
+  finish: Point | null = null,
+  offset = LEG_OFFSET,
+): Route {
+  const stops: Point[] = [...(start ? [start] : []), ...marks, ...(finish ? [finish] : [])]
+  if (marks.length === 0 || stops.length < 2) return { d: '', arrows: [], labelDir: {} }
 
   // Signed offset: the path point is stop + k * rightOf(direction).
   // Port: we sail on the mark's right side (+offset); starboard: its left (-offset); start: on it.
@@ -89,6 +95,12 @@ export function buildRoute(start: Point | null, marks: Mark[], offset = LEG_OFFS
       labelDir[mark.id] = mul(rightOf(dOut), port ? -1 : 1)
     }
   })
+
+  if (finish) {
+    const dir = legDirs[legDirs.length - 1]
+    d += ` L ${f(finish.x)} ${f(finish.y)}`
+    arrows.push({ ...midpoint(pos, finish), angle: (Math.atan2(dir.y, dir.x) * 180) / Math.PI })
+  }
 
   return { d, arrows, labelDir }
 }

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
 import { buildRoute, midpoint } from '../geometry'
-import type { Point, StartLine } from '../model'
+import { finishOf, type Line, type LineKind, type Point } from '../model'
 import { useCourse } from '../store'
 
 const MARK_RADIUS = 7
@@ -12,7 +12,8 @@ const DRAG_THRESHOLD_PX = 4
 type Drag =
   | { kind: 'background' }
   | { kind: 'mark'; id: string; grab: Point }
-  | { kind: 'boat' | 'pin' | 'line'; grab: Point; line: StartLine }
+  | { kind: 'lineEnd'; which: LineKind; end: 'boat' | 'pin'; grab: Point; line: Line }
+  | { kind: 'line'; which: LineKind; grab: Point; line: Line }
 
 type Gesture = { pointerId: number; startX: number; startY: number; moved: boolean; drag: Drag }
 
@@ -23,7 +24,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
 
   const course = useCourse((s) => s.course)
   const selectedId = useCourse((s) => s.selectedId)
-  const { select, checkpoint, moveMark, setStartLine, addMark } = useCourse.getState()
+  const { select, checkpoint, moveMark, setLine, addMark } = useCourse.getState()
 
   useLayoutEffect(() => {
     const el = svgRef.current
@@ -40,8 +41,9 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const vw = size.w / scale
   const vh = size.h / scale
 
-  const start = course.startLine ? midpoint(course.startLine.boat, course.startLine.pin) : null
-  const route = buildRoute(start, course.marks)
+  const finishLine = finishOf(course)
+  const center = (l: Line | null) => (l ? midpoint(l.boat, l.pin) : null)
+  const route = buildRoute(center(course.startLine), course.marks, center(finishLine))
 
   const toWorld = (clientX: number, clientY: number): Point => {
     const svg = svgRef.current!
@@ -71,14 +73,12 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     const d = g.drag
     if (d.kind === 'mark') {
       moveMark(d.id, { x: p.x - d.grab.x, y: p.y - d.grab.y })
-    } else if (d.kind === 'boat') {
-      setStartLine({ ...d.line, boat: { x: p.x - d.grab.x, y: p.y - d.grab.y } })
-    } else if (d.kind === 'pin') {
-      setStartLine({ ...d.line, pin: { x: p.x - d.grab.x, y: p.y - d.grab.y } })
+    } else if (d.kind === 'lineEnd') {
+      setLine(d.which, { ...d.line, [d.end]: { x: p.x - d.grab.x, y: p.y - d.grab.y } })
     } else if (d.kind === 'line') {
       const dx = p.x - d.grab.x
       const dy = p.y - d.grab.y
-      setStartLine({
+      setLine(d.which, {
         boat: { x: d.line.boat.x + dx, y: d.line.boat.y + dy },
         pin: { x: d.line.pin.x + dx, y: d.line.pin.y + dy },
       })
@@ -100,7 +100,63 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     return { x: p.x - anchor.x, y: p.y - anchor.y }
   }
 
-  const line = course.startLine
+  const renderLine = (which: LineKind, line: Line, label: string) => {
+    // Label just beyond the pin end, where legs (which meet the line's middle) never pass.
+    const len = Math.hypot(line.pin.x - line.boat.x, line.pin.y - line.boat.y) || 1
+    const out = { x: (line.pin.x - line.boat.x) / len, y: (line.pin.y - line.boat.y) / len }
+    const labelAt = { x: line.pin.x + out.x * 14, y: line.pin.y + out.y * 14 }
+    const anchor = out.x > 0.3 ? 'start' : out.x < -0.3 ? 'end' : 'middle'
+    return (
+      <g key={which}>
+        <line x1={line.pin.x} y1={line.pin.y} x2={line.boat.x} y2={line.boat.y} stroke={COLORS.ink} strokeWidth={1.5} />
+        <line
+          x1={line.pin.x}
+          y1={line.pin.y}
+          x2={line.boat.x}
+          y2={line.boat.y}
+          stroke="transparent"
+          strokeWidth={30}
+          className="cursor-move"
+          onPointerDown={(e) => begin(e, { kind: 'line', which, grab: toWorld(e.clientX, e.clientY), line })}
+        />
+        <text
+          x={labelAt.x}
+          y={labelAt.y + (anchor === 'middle' ? out.y * 8 : 0)}
+          dy="0.35em"
+          textAnchor={anchor}
+          fontSize={10}
+          letterSpacing={2}
+          fill={COLORS.muted}
+          pointerEvents="none"
+        >
+          {label}
+        </text>
+        {/* Pin end */}
+        <g
+          className="cursor-grab"
+          onPointerDown={(e) => begin(e, { kind: 'lineEnd', which, end: 'pin', grab: grabOffset(e, line.pin), line })}
+        >
+          <circle cx={line.pin.x} cy={line.pin.y} r={HIT_RADIUS} fill="transparent" />
+          <circle cx={line.pin.x} cy={line.pin.y} r={5} fill={COLORS.water} stroke={COLORS.ink} strokeWidth={1.5} />
+        </g>
+        {/* Committee boat end */}
+        <g
+          className="cursor-grab"
+          onPointerDown={(e) => begin(e, { kind: 'lineEnd', which, end: 'boat', grab: grabOffset(e, line.boat), line })}
+        >
+          <circle cx={line.boat.x} cy={line.boat.y} r={HIT_RADIUS} fill="transparent" />
+          <path
+            d="M -6 -5 L 8 -5 L 13 0 L 8 5 L -6 5 Z"
+            transform={`translate(${line.boat.x} ${line.boat.y})`}
+            fill={COLORS.water}
+            stroke={COLORS.ink}
+            strokeWidth={1.5}
+            strokeLinejoin="round"
+          />
+        </g>
+      </g>
+    )
+  }
 
   return (
     <svg
@@ -139,50 +195,9 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
         />
       ))}
 
-      {/* Start line */}
-      {line && (
-        <g>
-          <line x1={line.pin.x} y1={line.pin.y} x2={line.boat.x} y2={line.boat.y} stroke={COLORS.ink} strokeWidth={1.5} />
-          <line
-            x1={line.pin.x}
-            y1={line.pin.y}
-            x2={line.boat.x}
-            y2={line.boat.y}
-            stroke="transparent"
-            strokeWidth={30}
-            className="cursor-move"
-            onPointerDown={(e) => begin(e, { kind: 'line', grab: toWorld(e.clientX, e.clientY), line })}
-          />
-          <text
-            x={midpoint(line.pin, line.boat).x}
-            y={midpoint(line.pin, line.boat).y + 20}
-            textAnchor="middle"
-            fontSize={10}
-            letterSpacing={2}
-            fill={COLORS.muted}
-            pointerEvents="none"
-          >
-            START
-          </text>
-          {/* Pin end */}
-          <g className="cursor-grab" onPointerDown={(e) => begin(e, { kind: 'pin', grab: grabOffset(e, line.pin), line })}>
-            <circle cx={line.pin.x} cy={line.pin.y} r={HIT_RADIUS} fill="transparent" />
-            <circle cx={line.pin.x} cy={line.pin.y} r={5} fill={COLORS.water} stroke={COLORS.ink} strokeWidth={1.5} />
-          </g>
-          {/* Committee boat end */}
-          <g className="cursor-grab" onPointerDown={(e) => begin(e, { kind: 'boat', grab: grabOffset(e, line.boat), line })}>
-            <circle cx={line.boat.x} cy={line.boat.y} r={HIT_RADIUS} fill="transparent" />
-            <path
-              d="M -6 -5 L 8 -5 L 13 0 L 8 5 L -6 5 Z"
-              transform={`translate(${line.boat.x} ${line.boat.y})`}
-              fill={COLORS.water}
-              stroke={COLORS.ink}
-              strokeWidth={1.5}
-              strokeLinejoin="round"
-            />
-          </g>
-        </g>
-      )}
+      {/* Start and finish lines */}
+      {course.startLine && renderLine('start', course.startLine, course.separateFinish ? 'START' : 'START / FINISH')}
+      {course.separateFinish && course.finishLine && renderLine('finish', course.finishLine, 'FINISH')}
 
       {/* Marks */}
       {course.marks.map((m) => {
