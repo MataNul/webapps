@@ -69,7 +69,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     center(finishLine),
   )
   const startPoint = center(course.startLine)
-  const beat = firstBeat([...(startPoint ? [startPoint] : []), ...course.marks], course.windFrom)
+  const beat = firstBeat([...(startPoint ? [startPoint] : []), ...course.marks], course.windFrom, course.startLine)
   const up = upwindVector(course.windFrom)
   // Committee boat lies head to wind.
   const boatAngle = (Math.atan2(up.y, up.x) * 180) / Math.PI
