@@ -1,4 +1,4 @@
-import { lapPin, lineCrossingPoint, PIN_ID, resolveRoundings } from './geometry'
+import { courseRoute, lapPin, lineCrossingPoint, PIN_ID, resolveRoundings, type Leg } from './geometry'
 import { finishOf, type Course, type Mark, type Point } from './model'
 import { upwindVector } from './wind'
 
@@ -105,11 +105,8 @@ export type RoundingAngles = {
 /** Rounding geometry per mark id, for marks with a leg both in and out. */
 export function roundingAngles(course: Course): Record<string, RoundingAngles> {
   const up = upwindVector(course.windFrom)
-  const center = (l: { boat: Point; pin: Point; pavilion?: boolean } | null) => (l ? lineCrossingPoint(l) : null)
   const { marks } = course
   const sides = resolveRoundings(course)
-  const start = center(course.startLine)
-  const finish = lapPin(course) ?? center(finishOf(course))
   const unit = (a: Point | null, b: Point | null) => {
     if (!a || !b) return null
     const v = { x: b.x - a.x, y: b.y - a.y }
@@ -121,12 +118,17 @@ export function roundingAngles(course: Course): Record<string, RoundingAngles> {
   const angle = (v: Point) => Math.atan2(v.y, v.x)
   const downwind = angle({ x: -up.x, y: -up.y })
   const out: Record<string, RoundingAngles> = {}
-  // Laps round the pin: the pin is rounded too, from the mark and back up to it.
+  // Headings come from the legs as drawn (tangents round each mark), so the verdict always
+  // matches the curve on the map. legs[index i] runs into mark i, index i + 1 out of it.
+  const route = courseRoute(course)
+  const leg = (index: number) => route.legs.find((l) => l.index === index) ?? null
+  const along = (l: Leg | null) => (l ? unit(l.a, l.b) : null)
+  // Laps round the pin: the pin (stop 1) is rounded too, from the mark and back up to it.
   const pin = lapPin(course)
   const stops = pin ? [...marks, pin] : marks
   stops.forEach((m, i) => {
-    const into = unit(i > 0 ? stops[i - 1] : start, m)
-    const leave = pin && m === pin ? unit(m, marks[0]) : unit(m, i < marks.length - 1 ? marks[i + 1] : finish)
+    const into = along(leg(i))
+    const leave = pin && m === pin ? along(leg(0)) : along(leg(i + 1))
     if (!into || !leave) return
     const port = sides[m.id] === 'port'
     const turn = port ? mod(angle(into) - angle(leave)) : mod(angle(leave) - angle(into))

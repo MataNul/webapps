@@ -411,3 +411,22 @@ export function buildLapRoute(
   ]
   return { d, arrows, labelDir, lead: { d: leadD, from, to: E }, legs }
 }
+
+/** The route as drawn for a course: laps round the pin with one mark, else start, marks, finish. */
+export function courseRoute(course: Course): Route {
+  const sides = resolveRoundings(course)
+  const { marks } = course
+  const pin = lapPin(course)
+  const routeMarks: RouteMark[] = [...marks.map((m) => ({ ...m, rounding: sides[m.id] })), ...(pin ? [pin] : [])]
+  const finishLine = finishOf(course)
+  return (
+    (pin && course.startLine && buildLapRoute(course.startLine, routeMarks[0], pin)) ||
+    buildRoute(
+      course.startLine && marks.length ? crossing(course.startLine, marks[0], 'towards') : null,
+      routeMarks,
+      finishLine && marks.length && !pin ? crossing(finishLine, marks[marks.length - 1], 'away') : null,
+      undefined,
+      pin ? marks[0] : null,
+    )
+  )
+}

@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
-import { buildLapRoute, buildRoute, crossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, resolveRoundings } from '../geometry'
+import { courseRoute, crossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, resolveRoundings } from '../geometry'
 import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, upwindVector } from '../wind'
-import { finishOf, type Line, type LineKind, type Point } from '../model'
+import { type Line, type LineKind, type Point } from '../model'
 import { displayNames, gybeMarks, roundingAngles, type RoundingAngles } from '../roles'
 import { useCourse } from '../store'
 
@@ -97,7 +97,6 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const vh = size.h / scale
   const top = course.beach ? SHORE_Y + vh * BEACH_SHARE - vh : -vh / 2
 
-  const finishLine = finishOf(course)
   const center = (l: Line | null) => (l ? lineCrossingPoint(l) : null)
   const sides = resolveRoundings(course)
   const names = displayNames(course)
@@ -106,13 +105,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   // One mark, same start and finish: laps round the pin end, which counts as a mark.
   const pin = lapPin(course)
   const routeMarks = [...marks.map((m) => ({ ...m, rounding: sides[m.id] })), ...(pin ? [pin] : [])]
-  const route = (pin && course.startLine && buildLapRoute(course.startLine, routeMarks[0], pin)) || buildRoute(
-    course.startLine && marks.length ? crossing(course.startLine, marks[0], 'towards') : null,
-    routeMarks,
-    finishLine && marks.length && !pin ? crossing(finishLine, marks[marks.length - 1], 'away') : null,
-    undefined,
-    pin ? marks[0] : null,
-  )
+  const route = courseRoute(course)
   const startPoint = center(course.startLine)
   const beatGuides = beats(
     [...(startPoint ? [startPoint] : []), ...routeMarks],
