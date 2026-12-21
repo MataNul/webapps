@@ -38,7 +38,8 @@ It opens in your browser and works offline. Your course is saved in that browser
   draggable finish line.
 - **+ Mark**: while on, every tap on the water drops a new mark (named 1, 2, 3…).
   Tap **Done adding** to stop.
-- **Drag** any mark to move it. Tap a mark to set its rounding or delete it:
+- **Drag** any mark to move it. It snaps gently into line (level with, or straight above/below)
+  another mark when within a few pixels, with a faint guide line while snapped. Tap a mark to set its rounding or delete it:
   **Auto** (default) follows the turn the course makes there, so the line never loops around
   the mark — the side it picked is shaded; **Port** / **Starboard** force a side.
 - **One mark**: with a single mark and the start line also the finish, the course is sailed

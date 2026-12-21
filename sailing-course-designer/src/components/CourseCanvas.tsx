@@ -11,6 +11,8 @@ const MARK_RADIUS = 7
 const LABEL_DISTANCE = 22
 const HIT_RADIUS = 34
 const DRAG_THRESHOLD_PX = 4
+/** A dragged mark snaps level with / in line with another mark within this many screen pixels. */
+const MARK_SNAP_PX = 6
 
 type Drag =
   | { kind: 'background' }
@@ -48,6 +50,8 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const [size, setSize] = useState({ w: 1, h: 1 })
+  // Alignment guides shown while a dragged mark is snapped level with / above another mark.
+  const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null })
 
   const course = useCourse((s) => s.course)
   const selectedId = useCourse((s) => s.selectedId)
@@ -128,7 +132,22 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     const p = toWorld(e.clientX, e.clientY)
     const d = g.drag
     if (d.kind === 'mark') {
-      moveMark(d.id, { x: p.x - d.grab.x, y: p.y - d.grab.y })
+      // Subtle snap: line up exactly with another mark when within a few pixels.
+      const target = { x: p.x - d.grab.x, y: p.y - d.grab.y }
+      const reach = MARK_SNAP_PX / scale
+      const nearest = (axis: 'x' | 'y') => {
+        let best: number | null = null
+        for (const m of marks) {
+          if (m.id === d.id) continue
+          const gap = Math.abs(m[axis] - target[axis])
+          if (gap <= reach && (best === null || gap < Math.abs(best - target[axis]))) best = m[axis]
+        }
+        return best
+      }
+      const snapX = nearest('x')
+      const snapY = nearest('y')
+      setGuides({ x: snapX, y: snapY })
+      moveMark(d.id, { x: snapX ?? target.x, y: snapY ?? target.y })
     } else if (d.kind === 'lineEnd') {
       const fixed = d.end === 'boat' ? d.line.pin : d.line.boat
       const target = { x: p.x - d.grab.x, y: p.y - d.grab.y }
@@ -154,6 +173,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     const g = gesture.current
     if (!g || g.pointerId !== e.pointerId) return
     gesture.current = null
+    setGuides({ x: null, y: null })
     if (g.drag.kind === 'background' && !g.moved) {
       if (addMode) addMark(toWorld(e.clientX, e.clientY))
       else select(null)
@@ -240,7 +260,10 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       onPointerDown={(e) => begin(e, { kind: 'background' })}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerCancel={() => (gesture.current = null)}
+      onPointerCancel={() => {
+        gesture.current = null
+        setGuides({ x: null, y: null })
+      }}
     >
       <defs>
         <pattern id="grid-minor" width={GRID} height={GRID} patternUnits="userSpaceOnUse">
@@ -324,6 +347,12 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           <rect x={pavilion.x - 11} y={pavilion.y - 7} width={22} height={14} fill="#f6f3ec" stroke={COLORS.ink} strokeWidth={1.5} />
         </g>
       )}
+
+      {/* Alignment guides while dragging a snapped mark */}
+      <g pointerEvents="none" stroke={COLORS.ink} strokeWidth={0.75} strokeDasharray="3 4" opacity={0.35}>
+        {guides.x !== null && <line x1={guides.x} y1={top} x2={guides.x} y2={top + vh} />}
+        {guides.y !== null && <line x1={-vw / 2} y1={guides.y} x2={vw / 2} y2={guides.y} />}
+      </g>
 
       {/* Marks */}
       {course.marks.map((m) => {
