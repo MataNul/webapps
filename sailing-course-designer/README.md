@@ -64,8 +64,10 @@ It opens in your browser and works offline. Your course is saved in that browser
   A mark you rename keeps your name; clear the name to go back to automatic.
 - **Gybes**: a circled **G** sits on the course line exactly where a rounding swings through
   dead downwind (a hard rule: even 1° past counts), and next to that mark in the Order list.
-- **Gybe angles**: a faint diagram on each mark (and the pin end when lapping) shows dead downwind
-  and the headings in and out with their angle off dead downwind.
+- **Gybe angles**: a faint diagram on each mark (and the pin end when lapping) shows the gybe
+  threshold: the wind line through the mark (dashed, arrow pointing downwind) and the incoming
+  heading carried on through the mark. It is labelled **gybe**, or "N° to gybe" when the
+  outgoing leg is within 90° of crossing the wind line.
   The third button on the left edge turns them off for all marks (the selected mark still shows
   its own). The bar at the bottom says **Gybe**, how many degrees more turn would make it one
   (e.g. "12° to gybe"), or **No gybe**.

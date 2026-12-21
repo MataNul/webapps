@@ -642,33 +642,30 @@ const PROTRACTOR_R = 80
  * far it is from becoming one.
  */
 function GybeProtractor({ at, angles }: { at: Point; angles: RoundingAngles }) {
-  const { into, out, downwind } = angles
+  const { into, downwind, gybe, toGybe } = angles
   const R = PROTRACTOR_R
   const ray = (theta: number, r: number) => ({ x: at.x + Math.cos(theta) * r, y: at.y + Math.sin(theta) * r })
   const deg = (rad: number) => Math.round((rad * 180) / Math.PI)
-  const angleOf = (v: Point) => Math.atan2(v.y, v.x)
-  const down = { x: Math.cos(downwind), y: Math.sin(downwind) }
-  const offDownwind = (v: Point) => deg(Math.acos(Math.max(-1, Math.min(1, v.x * down.x + v.y * down.y))))
-
-  const label = (v: Point, text: string) => {
-    const p = ray(angleOf(v), R + 14)
-    return (
-      <text x={p.x} y={p.y} dy="0.35em" textAnchor="middle" fontSize={11} fontWeight={500} fill={COLORS.muted}>
-        {text}
-      </text>
-    )
-  }
-
+  const inHeading = Math.atan2(into.y, into.x)
+  // Threshold: the wind line through the mark. Turning the bow past it is a gybe.
+  const end = ray(downwind, R)
+  const tip = ray(downwind, R + 8)
+  const side = (s: number) => ray(downwind + s * 0.09, R - 2)
+  const inEnd = ray(inHeading, R * 0.8)
+  const labelAt = ray(downwind, R + 22)
+  const text = gybe ? 'gybe' : toGybe !== null && toGybe < Math.PI / 2 ? `${deg(toGybe)}° to gybe` : null
   return (
     <g pointerEvents="none">
-      <line x1={at.x} y1={at.y} x2={ray(downwind, R).x} y2={ray(downwind, R).y} stroke={COLORS.ink} strokeWidth={1} strokeDasharray="3 3" opacity={0.6} />
-      {/* Headings in and out */}
-      {[into, out].map((v, i) => {
-        const p = ray(angleOf(v), R)
-        return <line key={i} x1={at.x} y1={at.y} x2={p.x} y2={p.y} stroke={COLORS.ink} strokeWidth={1} opacity={0.45} />
-      })}
-      {label(into, `in ${offDownwind(into)}°`)}
-      {label(out, `out ${offDownwind(out)}°`)}
+      {/* Wind line (threshold) with an arrow pointing downwind */}
+      <line x1={at.x} y1={at.y} x2={end.x} y2={end.y} stroke={COLORS.ink} strokeWidth={1} strokeDasharray="3 3" opacity={0.6} />
+      <path d={`M ${tip.x} ${tip.y} L ${side(1).x} ${side(1).y} L ${side(-1).x} ${side(-1).y} Z`} fill={COLORS.ink} opacity={0.6} />
+      {/* Incoming heading carried on through the mark */}
+      <line x1={at.x} y1={at.y} x2={inEnd.x} y2={inEnd.y} stroke={COLORS.ink} strokeWidth={1} opacity={0.45} />
+      {text && (
+        <text x={labelAt.x} y={labelAt.y} dy="0.35em" textAnchor="middle" fontSize={11} fontWeight={gybe ? 600 : 500} fill={gybe ? COLORS.course : COLORS.muted}>
+          {text}
+        </text>
+      )}
     </g>
   )
 }
