@@ -52,7 +52,7 @@ It opens in your browser and works offline. Your course is saved in that browser
 - **Mark names** (Order panel): **Numbers** (1, 2, 3…) or **By role**, which names marks from
   the course shape and the wind: **Windward** (reached on a beat), **Spreader** (a short leg on
   from a windward mark), **Gybe mark** (offwind in and out, wind on the other side after it) and
-  **Leeward** (the next leg is a beat, or the most downwind mark). Repeated roles are numbered
+  **Leeward** (the next leg is a beat, or the most downwind mark), **Reach mark** (offwind in and out, no gybe). Repeated roles are numbered
   (Windward 1, Windward 2). A mark you rename keeps your name; clear the name to go back to automatic.
 - **Order** (side panel; always visible on wide screens): drag the ⋮⋮ handle to reorder
   marks, tap a name to rename it.

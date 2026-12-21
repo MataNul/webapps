@@ -16,8 +16,10 @@ export const hasDefaultName = (m: Mark) => /^\d+$/.test(m.name.trim())
  * The role of each mark from the shape of the course and the wind:
  * - Windward: reached on a beat.
  * - Spreader: a short leg on from a windward mark.
- * - Leeward: the next leg is a beat, or it is the course's most downwind mark, reached offwind.
+ * - Leeward: the next leg is a beat.
  * - Gybe mark: offwind in and out, with the wind on the other side after it.
+ * - Leeward also: otherwise, the course's most downwind mark, reached offwind.
+ * - Reach mark: any other mark between two offwind legs, no gybe.
  * Marks with no clear role get no entry.
  */
 export function markRoles(course: Course): Record<string, string> {
@@ -53,8 +55,9 @@ export function markRoles(course: Course): Record<string, string> {
     if (into && upness(into) > BEAT) role = 'Windward'
     else if (into && roles[i - 1] === 'Windward' && prevLeg && into.l < prevLeg.l * SPREADER_SHARE) role = 'Spreader'
     else if (out && upness(out) > BEAT) role = 'Leeward'
-    else if (m === lowest && into && upness(into) < 0 && marks.length > 1) role = 'Leeward'
     else if (into && out && side(into) !== 0 && side(out) !== 0 && side(into) !== side(out)) role = 'Gybe mark'
+    else if (m === lowest && into && upness(into) < 0 && marks.length > 1) role = 'Leeward'
+    else if (into && out) role = 'Reach mark'
     roles.push(role)
   })
 
