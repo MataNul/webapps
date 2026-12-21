@@ -16,7 +16,7 @@ It opens in your browser and works offline. Your course is saved in that browser
 ## How to use
 
 - **Start line**: places a start line. Drag the committee boat (right) or the pin (left)
-  to angle it, or drag the line itself to move it.
+  to angle it (snaps to 45° steps), or drag the line itself to move it.
 - **Finish**: by default the start line is also the finish line (labelled START / FINISH) and
   the course ends back there. In the Order panel, set Finish to **Separate** to get its own
   draggable finish line.

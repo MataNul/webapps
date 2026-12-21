@@ -15,6 +15,20 @@ type Drag =
   | { kind: 'lineEnd'; which: LineKind; end: 'boat' | 'pin'; grab: Point; line: Line }
   | { kind: 'line'; which: LineKind; grab: Point; line: Line }
 
+const SNAP = Math.PI / 4
+const MIN_LINE_LENGTH = 30
+
+/** Place a dragged line end so the line sits at a multiple of 45° from the fixed end. */
+function snapEnd(fixed: Point, target: Point): Point {
+  const vx = target.x - fixed.x
+  const vy = target.y - fixed.y
+  const angle = Math.round(Math.atan2(vy, vx) / SNAP) * SNAP
+  const dir = { x: Math.cos(angle), y: Math.sin(angle) }
+  // Length follows the finger along the snapped direction.
+  const length = Math.max(MIN_LINE_LENGTH, vx * dir.x + vy * dir.y)
+  return { x: fixed.x + dir.x * length, y: fixed.y + dir.y * length }
+}
+
 type Gesture = { pointerId: number; startX: number; startY: number; moved: boolean; drag: Drag }
 
 export function CourseCanvas({ addMode }: { addMode: boolean }) {
@@ -79,7 +93,9 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     if (d.kind === 'mark') {
       moveMark(d.id, { x: p.x - d.grab.x, y: p.y - d.grab.y })
     } else if (d.kind === 'lineEnd') {
-      setLine(d.which, { ...d.line, [d.end]: { x: p.x - d.grab.x, y: p.y - d.grab.y } })
+      const fixed = d.end === 'boat' ? d.line.pin : d.line.boat
+      const target = { x: p.x - d.grab.x, y: p.y - d.grab.y }
+      setLine(d.which, { ...d.line, [d.end]: snapEnd(fixed, target) })
     } else if (d.kind === 'line') {
       const dx = p.x - d.grab.x
       const dy = p.y - d.grab.y
@@ -152,7 +168,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           <circle cx={line.boat.x} cy={line.boat.y} r={HIT_RADIUS} fill="transparent" />
           <path
             d="M -6 -5 L 8 -5 L 13 0 L 8 5 L -6 5 Z"
-            transform={`translate(${line.boat.x} ${line.boat.y})`}
+            transform={`translate(${line.boat.x} ${line.boat.y}) rotate(${(Math.atan2(-out.y, -out.x) * 180) / Math.PI})`}
             fill={COLORS.water}
             stroke={COLORS.ink}
             strokeWidth={1.5}
