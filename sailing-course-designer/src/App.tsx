@@ -42,9 +42,9 @@ export default function App() {
   const empty = !course.startLine && course.marks.length === 0
 
   return (
-    <div className="flex h-dvh flex-col bg-sky-950 text-white">
-      <header className="flex items-center justify-between px-4 pt-[max(0.6rem,env(safe-area-inset-top))] pb-2">
-        <h1 className="text-base font-semibold">Sailing Course Designer</h1>
+    <div className="flex h-dvh flex-col bg-white text-neutral-900">
+      <header className="flex items-center justify-between border-b border-neutral-200 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+        <h1 className="text-sm font-semibold tracking-tight">Sailing Course Designer</h1>
         <div className="flex gap-1">
           <IconButton label="Undo" disabled={!canUndo} onClick={undo}>
             <path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" />
@@ -60,23 +60,23 @@ export default function App() {
           <CourseCanvas addMode={addMode} />
 
           {empty && (
-            <div className="pointer-events-none absolute inset-x-4 top-4 rounded-xl bg-white/90 p-3 text-center text-sm text-slate-700 shadow">
+            <div className="pointer-events-none absolute inset-x-4 top-4 rounded-lg border border-neutral-200 bg-white/95 p-3 text-center text-sm text-neutral-600">
               Tap <b>Start line</b> to place the start, then <b>+ Mark</b> and tap the water to drop marks.
             </div>
           )}
           {addMode && !empty && (
             <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
-              <span className="rounded-full bg-sky-700 px-3 py-1 text-xs font-medium shadow">Tap to place a mark</span>
+              <span className="rounded-full bg-neutral-900 px-3 py-1 text-xs font-medium text-white">Tap to place a mark</span>
             </div>
           )}
 
           {selected && (
-            <div className="absolute inset-x-3 bottom-3 flex items-center gap-2 rounded-xl bg-white p-2 text-slate-900 shadow-lg md:inset-x-auto md:left-3 md:w-96">
-              <span className="min-w-0 flex-1 truncate px-2 font-semibold">Mark {selected.name}</span>
+            <div className="absolute inset-x-3 bottom-3 flex items-center gap-2 rounded-lg border border-neutral-200 bg-white p-2 shadow-sm md:inset-x-auto md:left-3 md:w-96">
+              <span className="min-w-0 flex-1 truncate px-2 text-sm font-medium">Mark {selected.name}</span>
               <RoundingToggle mark={selected} />
               <button
                 onClick={() => deleteMark(selected.id)}
-                className="h-10 rounded-md px-3 text-sm font-medium text-red-600 hover:bg-red-50"
+                className="h-10 rounded-md px-3 text-sm text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
               >
                 Delete
               </button>
@@ -85,9 +85,9 @@ export default function App() {
         </main>
 
         {/* Side panel: overlay on phones, fixed column on larger screens */}
-        {panelOpen && <div className="absolute inset-0 z-10 bg-black/30 md:hidden" onClick={() => setPanelOpen(false)} />}
+        {panelOpen && <div className="absolute inset-0 z-10 bg-black/20 md:hidden" onClick={() => setPanelOpen(false)} />}
         <aside
-          className={`absolute inset-y-0 right-0 z-20 w-[85%] max-w-sm shadow-xl transition-transform md:static md:w-80 md:translate-x-0 md:shadow-none ${
+          className={`absolute inset-y-0 right-0 z-20 w-[85%] max-w-sm border-l border-neutral-200 shadow-xl transition-transform md:static md:w-72 md:translate-x-0 md:shadow-none ${
             panelOpen ? 'translate-x-0' : 'translate-x-full'
           }`}
         >
@@ -95,8 +95,8 @@ export default function App() {
         </aside>
       </div>
 
-      <nav className="flex justify-around gap-1 border-t border-sky-900 bg-sky-950 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <ToolButton active={!!course.startLine} onClick={toggleStart}>
+      <nav className="flex justify-around gap-2 border-t border-neutral-200 bg-white px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <ToolButton onClick={toggleStart}>
           {course.startLine ? 'Remove start' : 'Start line'}
         </ToolButton>
         <ToolButton active={addMode} onClick={() => setAddMode((v) => !v)}>
@@ -124,8 +124,8 @@ function ToolButton({
   return (
     <button
       onClick={onClick}
-      className={`min-h-11 flex-1 rounded-lg px-3 text-sm font-medium ${
-        active ? 'bg-sky-600 text-white' : 'bg-sky-900 text-sky-100'
+      className={`min-h-11 flex-1 rounded-md border px-3 text-sm font-medium ${
+        active ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 bg-white text-neutral-800'
       } ${className}`}
     >
       {children}
@@ -149,9 +149,9 @@ function IconButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-10 w-10 items-center justify-center rounded-lg text-sky-100 disabled:opacity-30"
+      className="flex h-10 w-10 items-center justify-center rounded-md text-neutral-800 hover:bg-neutral-100 disabled:opacity-25 disabled:hover:bg-transparent"
     >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         {children}
       </svg>
     </button>

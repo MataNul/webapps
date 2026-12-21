@@ -19,7 +19,7 @@ It opens in your browser and works offline. Your course is saved in that browser
 - **Order** (side panel; always visible on wide screens): drag the ⋮⋮ handle to reorder
   marks, tap a name to rename it.
 - Leg lines are drawn automatically, offset from each mark and wrapping around it
-  in the rounding direction (port = anticlockwise, red; starboard = clockwise, green).
+  in the rounding direction (port = anticlockwise, starboard = clockwise).
 - Undo / redo top right (Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z on desktop).
 
 ## Develop (needs Node.js 22+)

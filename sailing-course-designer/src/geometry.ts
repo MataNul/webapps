@@ -20,7 +20,8 @@ const f = (n: number) => n.toFixed(1)
 export const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
 export type Arrow = Point & { angle: number }
-export type Route = { d: string; arrows: Arrow[] }
+/** Unit vector per mark id pointing to free space for its label (away from the route). */
+export type Route = { d: string; arrows: Arrow[]; labelDir: Record<string, Point> }
 
 /**
  * Builds the sailed route: straight legs between marks, offset to the side the
@@ -28,12 +29,13 @@ export type Route = { d: string; arrows: Arrow[] }
  */
 export function buildRoute(start: Point | null, marks: Mark[], offset = LEG_OFFSET): Route {
   const stops: Point[] = start ? [start, ...marks] : [...marks]
-  if (stops.length < 2) return { d: '', arrows: [] }
+  if (stops.length < 2) return { d: '', arrows: [], labelDir: {} }
 
   const markOffset = start ? 1 : 0
   let d = ''
   let prev: Point | null = start
   const arrows: Arrow[] = []
+  const labelDir: Record<string, Point> = {}
 
   const legTo = (from: Point, to: Point) => {
     d += d ? ` L ${f(to.x)} ${f(to.y)}` : `M ${f(from.x)} ${f(from.y)} L ${f(to.x)} ${f(to.y)}`
@@ -64,6 +66,9 @@ export function buildRoute(start: Point | null, marks: Mark[], offset = LEG_OFFS
       const aIn = Math.atan2(entry.y - mark.y, entry.x - mark.x)
       const aOut = Math.atan2(exit.y - mark.y, exit.x - mark.x)
       const swept = mod(port ? aIn - aOut : aOut - aIn, 2 * Math.PI)
+      // Label goes opposite the middle of the rounding arc.
+      const mid = port ? aIn - swept / 2 : aIn + swept / 2
+      labelDir[mark.id] = { x: -Math.cos(mid), y: -Math.sin(mid) }
       if (swept > 1e-3) {
         const large = swept > Math.PI ? 1 : 0
         const sweep = port ? 0 : 1
@@ -74,8 +79,12 @@ export function buildRoute(start: Point | null, marks: Mark[], offset = LEG_OFFS
         arrows.push({ ...exit, angle: (Math.atan2(tangent.y, tangent.x) * 180) / Math.PI })
       }
     }
+    if (!labelDir[mark.id]) {
+      const dir = dOut ?? dIn
+      if (dir) labelDir[mark.id] = mul(side(dir), -1)
+    }
     prev = exit ?? mark
   })
 
-  return { d, arrows }
+  return { d, arrows, labelDir }
 }

@@ -31,18 +31,18 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="flex h-full flex-col bg-white text-slate-900">
-      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-        <h2 className="font-semibold">Course order</h2>
-        <button className="rounded-lg px-3 py-2 text-sm font-medium text-sky-700 md:hidden" onClick={onClose}>
+    <div className="flex h-full flex-col bg-white text-neutral-900">
+      <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3">
+        <h2 className="text-sm font-semibold">Course order</h2>
+        <button className="rounded-md px-3 py-2 text-sm font-medium md:hidden" onClick={onClose}>
           Done
         </button>
       </div>
 
       <div className="flex-1 overflow-y-auto p-3">
-        {hasStart && <div className="mb-2 rounded-lg bg-slate-100 px-3 py-2 text-sm font-medium">Start</div>}
+        {hasStart && <div className="mb-2 px-3 py-1 text-xs tracking-widest text-neutral-500">START</div>}
         {marks.length === 0 ? (
-          <p className="px-1 py-4 text-sm text-slate-500">No marks yet. Tap “+ Mark”, then tap the water to place marks.</p>
+          <p className="px-1 py-4 text-sm text-neutral-500">No marks yet. Tap “+ Mark”, then tap the water to place marks.</p>
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={marks.map((m) => m.id)} strategy={verticalListSortingStrategy}>
@@ -57,9 +57,9 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
       </div>
 
       {(marks.length > 0 || hasStart) && (
-        <div className="border-t border-slate-200 p-3">
+        <div className="border-t border-neutral-200 p-3">
           <button
-            className="w-full rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+            className="w-full rounded-md px-3 py-2 text-sm text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
             onClick={() => window.confirm('Clear the whole course?') && clearCourse()}
           >
             Clear course
@@ -87,16 +87,16 @@ function MarkRow({ mark, index }: { mark: Mark; index: number }) {
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       onClick={() => select(mark.id)}
-      className={`flex items-center gap-2 rounded-lg border bg-white px-2 py-1.5 ${
-        selected ? 'border-blue-500 ring-2 ring-blue-200' : 'border-slate-200'
-      } ${isDragging ? 'relative z-10 shadow-lg' : ''}`}
+      className={`flex items-center gap-1 rounded-md border bg-white px-1 py-1 ${
+        selected ? 'border-neutral-900' : 'border-neutral-200'
+      } ${isDragging ? 'relative z-10 shadow-md' : ''}`}
     >
       <button
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
         aria-label={`Drag to reorder mark ${mark.name}`}
-        className="flex h-10 w-8 shrink-0 cursor-grab touch-none items-center justify-center text-slate-400"
+        className="flex h-10 w-8 shrink-0 cursor-grab touch-none items-center justify-center text-neutral-400"
       >
         <svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor" aria-hidden>
           {[3, 10, 17].map((y) => (
@@ -107,14 +107,14 @@ function MarkRow({ mark, index }: { mark: Mark; index: number }) {
           ))}
         </svg>
       </button>
-      <span className="w-5 shrink-0 text-right text-xs text-slate-500">{index + 1}.</span>
+      <span className="w-5 shrink-0 text-right text-xs text-neutral-500">{index + 1}.</span>
       <input
         key={mark.name}
         defaultValue={mark.name}
         onBlur={(e) => commitName(e.currentTarget)}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         aria-label="Mark name"
-        className="min-w-0 flex-1 rounded-md border border-transparent px-2 py-2 text-base font-medium hover:border-slate-200 focus:border-blue-400 focus:outline-none"
+        className="min-w-0 flex-1 rounded border border-transparent px-2 py-2 text-base hover:border-neutral-200 focus:border-neutral-900 focus:outline-none"
       />
       <RoundingToggle mark={mark} compact />
       <button
@@ -123,9 +123,9 @@ function MarkRow({ mark, index }: { mark: Mark; index: number }) {
           e.stopPropagation()
           deleteMark(mark.id)
         }}
-        className="flex h-10 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600"
+        className="flex h-10 w-9 shrink-0 items-center justify-center rounded text-neutral-400 hover:bg-neutral-100 hover:text-neutral-900"
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
           <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
         </svg>
       </button>

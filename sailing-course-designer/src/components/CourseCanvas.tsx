@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { ROUNDING_COLOR, WORLD_MIN } from '../constants'
+import { COLORS, GRID, WORLD_MIN } from '../constants'
 import { buildRoute, midpoint } from '../geometry'
 import type { Point, StartLine } from '../model'
 import { useCourse } from '../store'
 
-const MARK_RADIUS = 16
+const MARK_RADIUS = 7
+const LABEL_DISTANCE = 22
 const HIT_RADIUS = 34
 const DRAG_THRESHOLD_PX = 4
 
@@ -111,15 +112,29 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       onPointerUp={onPointerUp}
       onPointerCancel={() => (gesture.current = null)}
     >
-      <rect x={-vw / 2} y={-vh / 2} width={vw} height={vh} fill="#e5e7eb" />
+      <defs>
+        <pattern id="grid-minor" width={GRID} height={GRID} patternUnits="userSpaceOnUse">
+          <path d={`M ${GRID} 0 L 0 0 0 ${GRID}`} fill="none" stroke={COLORS.grid} strokeWidth={0.6} />
+        </pattern>
+        <pattern id="grid" width={GRID * 4} height={GRID * 4} patternUnits="userSpaceOnUse">
+          <rect width={GRID * 4} height={GRID * 4} fill="url(#grid-minor)" />
+          <path d={`M ${GRID * 4} 0 L 0 0 0 ${GRID * 4}`} fill="none" stroke={COLORS.gridMajor} strokeWidth={1} />
+        </pattern>
+      </defs>
+      <rect x={-vw / 2} y={-vh / 2} width={vw} height={vh} fill={COLORS.water} />
+      <rect x={-vw / 2} y={-vh / 2} width={vw} height={vh} fill="url(#grid)" />
 
       {/* Legs */}
-      <path d={route.d} fill="none" stroke="#1e3a8a" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
+      <path d={route.d} fill="none" stroke={COLORS.course} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
       {route.arrows.map((a, i) => (
-        <polygon
+        <path
           key={i}
-          points="-9,-7 9,0 -9,7"
-          fill="#1e3a8a"
+          d="M -5 -5 L 2 0 L -5 5"
+          fill="none"
+          stroke={COLORS.course}
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
           transform={`translate(${a.x} ${a.y}) rotate(${a.angle})`}
         />
       ))}
@@ -127,7 +142,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       {/* Start line */}
       {line && (
         <g>
-          <line x1={line.pin.x} y1={line.pin.y} x2={line.boat.x} y2={line.boat.y} stroke="#111827" strokeWidth={3} />
+          <line x1={line.pin.x} y1={line.pin.y} x2={line.boat.x} y2={line.boat.y} stroke={COLORS.ink} strokeWidth={1.5} />
           <line
             x1={line.pin.x}
             y1={line.pin.y}
@@ -140,38 +155,31 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           />
           <text
             x={midpoint(line.pin, line.boat).x}
-            y={midpoint(line.pin, line.boat).y + 26}
+            y={midpoint(line.pin, line.boat).y + 20}
             textAnchor="middle"
-            fontSize={14}
-            fontWeight={700}
-            fill="#111827"
+            fontSize={10}
+            letterSpacing={2}
+            fill={COLORS.muted}
             pointerEvents="none"
           >
             START
           </text>
           {/* Pin end */}
-          <g
-            className="cursor-grab"
-            onPointerDown={(e) => begin(e, { kind: 'pin', grab: grabOffset(e, line.pin), line })}
-          >
+          <g className="cursor-grab" onPointerDown={(e) => begin(e, { kind: 'pin', grab: grabOffset(e, line.pin), line })}>
             <circle cx={line.pin.x} cy={line.pin.y} r={HIT_RADIUS} fill="transparent" />
-            <circle cx={line.pin.x} cy={line.pin.y} r={9} fill="#f97316" stroke="#111827" strokeWidth={2} />
+            <circle cx={line.pin.x} cy={line.pin.y} r={5} fill={COLORS.water} stroke={COLORS.ink} strokeWidth={1.5} />
           </g>
           {/* Committee boat end */}
-          <g
-            className="cursor-grab"
-            onPointerDown={(e) => begin(e, { kind: 'boat', grab: grabOffset(e, line.boat), line })}
-          >
+          <g className="cursor-grab" onPointerDown={(e) => begin(e, { kind: 'boat', grab: grabOffset(e, line.boat), line })}>
             <circle cx={line.boat.x} cy={line.boat.y} r={HIT_RADIUS} fill="transparent" />
             <path
-              d="M -16 -7 L 10 -7 L 18 0 L 10 7 L -16 7 Z"
+              d="M -6 -5 L 8 -5 L 13 0 L 8 5 L -6 5 Z"
               transform={`translate(${line.boat.x} ${line.boat.y})`}
-              fill="#ffffff"
-              stroke="#111827"
-              strokeWidth={2}
+              fill={COLORS.water}
+              stroke={COLORS.ink}
+              strokeWidth={1.5}
+              strokeLinejoin="round"
             />
-            <line x1={line.boat.x - 4} y1={line.boat.y - 7} x2={line.boat.x - 4} y2={line.boat.y - 24} stroke="#111827" strokeWidth={2} />
-            <path d={`M ${line.boat.x - 4} ${line.boat.y - 24} l 12 4 l -12 4 Z`} fill="#f97316" />
           </g>
         </g>
       )}
@@ -179,6 +187,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       {/* Marks */}
       {course.marks.map((m) => {
         const selected = m.id === selectedId
+        const dir = route.labelDir[m.id] ?? { x: 0.7, y: -0.7 }
         return (
           <g
             key={m.id}
@@ -189,18 +198,16 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
             }}
           >
             <circle cx={m.x} cy={m.y} r={HIT_RADIUS} fill="transparent" />
-            {selected && (
-              <circle cx={m.x} cy={m.y} r={MARK_RADIUS + 9} fill="none" stroke="#2563eb" strokeWidth={3} strokeDasharray="6 4" />
-            )}
-            <circle cx={m.x} cy={m.y} r={MARK_RADIUS} fill="#facc15" stroke={ROUNDING_COLOR[m.rounding]} strokeWidth={4} />
+            {selected && <circle cx={m.x} cy={m.y} r={MARK_RADIUS + 6} fill="none" stroke={COLORS.ink} strokeWidth={1} />}
+            <circle cx={m.x} cy={m.y} r={MARK_RADIUS} fill={COLORS.ink} />
             <text
-              x={m.x}
-              y={m.y}
+              x={m.x + dir.x * (LABEL_DISTANCE - 6)}
+              y={m.y + dir.y * LABEL_DISTANCE}
               dy="0.35em"
-              textAnchor="middle"
-              fontSize={m.name.length > 2 ? 11 : 15}
-              fontWeight={700}
-              fill="#111827"
+              textAnchor={dir.x > 0.4 ? 'start' : dir.x < -0.4 ? 'end' : 'middle'}
+              fontSize={12}
+              fontWeight={600}
+              fill={COLORS.ink}
               pointerEvents="none"
             >
               {m.name}
