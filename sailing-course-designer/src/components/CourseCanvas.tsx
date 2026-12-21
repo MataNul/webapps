@@ -73,6 +73,8 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
 
   const course = useCourse((s) => s.course)
   const selectedId = useCourse((s) => s.selectedId)
+  const showBeat = useCourse((s) => s.showBeat)
+  const showLaylines = useCourse((s) => s.showLaylines)
   const { select, checkpoint, moveMark, setLine, addMark, movePavilion, deleteMark } = useCourse.getState()
 
   useLayoutEffect(() => {
@@ -344,9 +346,12 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       {/* Beats: laylines and an estimated tacking course (faint guides) */}
       {beatGuides.map((beat, b) => (
         <g key={b} pointerEvents="none" stroke={COLORS.guide} fill="none" strokeLinecap="round" strokeLinejoin="round">
-          {beat.laylines.map(([a, b], i) => (
-            <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} strokeWidth={1.25} strokeDasharray="2 5" opacity={0.85} />
-          ))}
+          {showLaylines &&
+            beat.laylines.map(([a, b], i) => (
+              <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={COLORS.layline} strokeWidth={1} strokeDasharray="5 4" opacity={0.75} />
+            ))}
+          {showBeat && (
+          <>
           <polyline
             points={beat.path.map((p) => `${p.x},${p.y}`).join(' ')}
             strokeWidth={1.5}
@@ -368,6 +373,8 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
               />
             )
           })}
+          </>
+          )}
         </g>
       ))}
 

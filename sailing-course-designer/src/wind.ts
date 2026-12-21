@@ -145,7 +145,7 @@ export function beats(
       [LAYLINE_SHARE, 0.3, 0.2, 0.1].map(centralThenLayline).find(inFront) ?? pairs()
 
     const down = { x: -up.x, y: -up.y }
-    const length = Math.max(150, dist * 1.15)
+    const length = Math.max(75, dist * 0.575)
     const laylines = [-TACK_ANGLE, TACK_ANGLE].map((a): [Point, Point] => {
       const v = rotate(down, a)
       return [mark, { x: mark.x + v.x * length, y: mark.y + v.y * length }]

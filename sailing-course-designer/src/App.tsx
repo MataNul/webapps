@@ -5,6 +5,7 @@ import { MarkPanel } from './components/MarkPanel'
 import { RoundingToggle } from './components/RoundingToggle'
 import { WindControl } from './components/WindControl'
 import { Legend } from './components/Legend'
+import { GuideToggles } from './components/GuideToggles'
 import { displayNames } from './roles'
 import { useCourse } from './store'
 
@@ -75,6 +76,10 @@ export default function App() {
 
           <div className="pointer-events-none absolute top-3 left-3">
             <Legend />
+          </div>
+
+          <div className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
+            <GuideToggles />
           </div>
 
           <div className="pointer-events-none absolute top-3 right-3">

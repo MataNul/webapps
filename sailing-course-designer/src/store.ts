@@ -56,6 +56,11 @@ type State = {
   past: Course[]
   future: Course[]
   selectedId: string | null
+  /** Display options (remembered, not part of undo). */
+  showBeat: boolean
+  showLaylines: boolean
+  toggleBeat: () => void
+  toggleLaylines: () => void
 
   /** Save the current course to undo history (call once before a live edit such as a drag). */
   checkpoint: () => void
@@ -102,6 +107,10 @@ export const useCourse = create<State>()(
         past: [],
         future: [],
         selectedId: null,
+        showBeat: true,
+        showLaylines: true,
+        toggleBeat: () => set((s) => ({ showBeat: !s.showBeat })),
+        toggleLaylines: () => set((s) => ({ showLaylines: !s.showLaylines })),
 
         checkpoint: () => commit((c) => c),
         undo: () => {
@@ -179,7 +188,7 @@ export const useCourse = create<State>()(
       name: 'sailing-course-designer',
       version: 7,
       storage: createJSONStorage(() => safeStorage),
-      partialize: (s) => ({ course: s.course }),
+      partialize: (s) => ({ course: s.course, showBeat: s.showBeat, showLaylines: s.showLaylines }),
       // Older courses lack newer fields: fill in defaults (finish on start line, wind from the top, beach along the bottom).
       migrate: (persisted, version) => {
         const old = (persisted as { course?: Partial<Course> } | undefined)?.course
