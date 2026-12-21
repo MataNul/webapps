@@ -2,7 +2,7 @@ import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS } from '../constants'
 import { useCourse } from '../store'
 
-const STEP = 5
+const STEP = 15
 const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 
 /** Compass dial: drag around it to point at where the wind comes from. */
@@ -35,7 +35,8 @@ export function WindControl() {
   const label = POINTS[Math.round(windFrom / 45) % 8]
 
   return (
-    <div className="pointer-events-auto flex flex-col items-center gap-1 select-none">
+    // Fixed width so the dial never shifts under the finger when the label text changes.
+    <div className="pointer-events-auto flex w-24 flex-col items-center gap-1 select-none">
       <div
         ref={ref}
         role="slider"
@@ -74,7 +75,7 @@ export function WindControl() {
           </g>
         </svg>
       </div>
-      <span className="rounded bg-white/90 px-1.5 text-[11px] font-medium text-neutral-700 tabular-nums">
+      <span className="rounded bg-white/90 px-1.5 text-[11px] font-medium whitespace-nowrap text-neutral-700 tabular-nums">
         Wind {label} {windFrom}°
       </span>
     </div>
