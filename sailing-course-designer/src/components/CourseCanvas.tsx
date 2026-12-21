@@ -5,7 +5,7 @@ import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y
 import { beats, TACK_ANGLE, upwindVector } from '../wind'
 import { tackNear, type Segment } from '../tack'
 import { type Line, type LineKind, type Point } from '../model'
-import { displayNames, gybeMarks, roundingAngles, type RoundingAngles } from '../roles'
+import { displayNames, gybeMarks, nearGybe, roundingAngles, type RoundingAngles } from '../roles'
 import { useCourse } from '../store'
 
 const MARK_RADIUS = 7
@@ -488,7 +488,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       {(() => {
         const angles = roundingAngles(course)
         return [...marks, ...(pin ? [pin] : [])]
-          .filter((m) => angles[m.id] && (showAngles || m.id === selectedId))
+          .filter((m) => angles[m.id] && nearGybe(angles[m.id]) && (showAngles || m.id === selectedId))
           .map((m) => <GybeProtractor key={m.id} at={m} angles={angles[m.id]} />)
       })()}
 
@@ -690,7 +690,7 @@ function GybeProtractor({ at, angles }: { at: Point; angles: RoundingAngles }) {
   const side = (s: number) => ray(downwind + s * 0.09, R - 2)
   const inEnd = ray(inHeading, R * 0.8)
   const labelAt = ray(downwind, R + 22)
-  const text = gybe ? 'gybe' : toGybe !== null && toGybe < Math.PI / 2 ? `${deg(toGybe)}° to gybe` : null
+  const text = gybe ? 'gybe' : toGybe !== null ? `${deg(toGybe)}° to gybe` : null
   return (
     <g pointerEvents="none">
       {/* Wind line (threshold) with an arrow pointing downwind */}

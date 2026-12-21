@@ -71,11 +71,11 @@ It opens in your browser and works offline. Your course is saved in that browser
   Reaches and runs use the legs as drawn; beats use the estimated zig-zag (even when hidden).
 - **Gybe angles**: a faint diagram on each mark (and the pin end when lapping) shows the gybe
   threshold: the wind line through the mark (dashed, arrow pointing downwind) and the incoming
-  heading carried on through the mark. It is labelled **gybe**, or "N° to gybe" when the
-  outgoing leg is within 90° of crossing the wind line.
+  heading carried on through the mark. It is labelled **gybe**, or "N° to gybe"; marks more than 45°
+  from a gybe show no diagram.
   The third button on the left edge turns them off for all marks (the selected mark still shows
   its own). The bar at the bottom says **Gybe**, how many degrees more turn would make it one
-  (e.g. "12° to gybe"), or **No gybe**.
+  (e.g. "12° to gybe", within 45°), or **No gybe**.
 - **Legend** (top left): explains the G, laylines and estimated beat when they are on the map.
 - **Order** (side panel; always visible on wide screens): drag the ⋮⋮ handle to reorder
   marks, tap a name to rename it.

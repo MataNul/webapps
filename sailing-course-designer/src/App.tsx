@@ -30,7 +30,7 @@ export default function App() {
     ? null
     : angles.gybe
       ? 'Gybe'
-      : angles.toGybe !== null && angles.toGybe < Math.PI / 2
+      : angles.toGybe !== null && angles.toGybe <= Math.PI / 4
         ? `${Math.round((angles.toGybe * 180) / Math.PI)}° to gybe`
         : 'No gybe'
   const { undo, redo, placeStartLine, removeStartLine, deleteMark, select, clearCourse } = useCourse.getState()
