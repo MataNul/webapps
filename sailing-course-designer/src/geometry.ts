@@ -77,6 +77,27 @@ export type Route = {
   labelDir: Record<string, Point>
   /** The beginning of the route (run-in, start curve, start of the first leg), drawn fading in. */
   lead: { d: string; from: Point; to: Point } | null
+  /** Straight legs as drawn; `index` is where a mark placed on that leg goes in the mark order. */
+  legs: Leg[]
+}
+
+export type Leg = { a: Point; b: Point; index: number }
+
+/** The leg nearest to p within `reach`, if any. */
+export function legAt(legs: Leg[], p: Point, reach: number): Leg | null {
+  let best: Leg | null = null
+  let bestDist = reach
+  for (const leg of legs) {
+    const ab = sub(leg.b, leg.a)
+    const l2 = ab.x * ab.x + ab.y * ab.y
+    const t = l2 ? Math.max(0, Math.min(1, ((p.x - leg.a.x) * ab.x + (p.y - leg.a.y) * ab.y) / l2)) : 0
+    const dist = len(sub(p, add(leg.a, mul(ab, t))))
+    if (dist <= bestDist) {
+      best = leg
+      bestDist = dist
+    }
+  }
+  return best
 }
 
 /** Share of the first leg's length that is still fading in after the start curve. */
@@ -125,8 +146,8 @@ export function buildRoute(
   offset = LEG_OFFSET,
   lapTo: Point | null = null,
 ): Route {
-  if (marks.length === 0) return { d: '', arrows: [], labelDir: {}, lead: null }
-  if (!start && !finish && marks.length < 2) return { d: '', arrows: [], labelDir: {}, lead: null }
+  if (marks.length === 0) return { d: '', arrows: [], labelDir: {}, lead: null, legs: [] }
+  if (!start && !finish && marks.length < 2) return { d: '', arrows: [], labelDir: {}, lead: null, legs: [] }
 
   // Direction of the tangent leg from circle a to circle b.
   const legDir = (a: Stop, b: Stop): Point => {
@@ -169,6 +190,7 @@ export function buildRoute(
   let d = ''
   let pos: Point
   let lead: Route['lead'] = null
+  const legs: Leg[] = []
 
   /** Arc around a stop from `pos` to `to`: anticlockwise for k > 0, clockwise for k < 0. */
   const arcTo = (stop: Stop, to: Point) => {
@@ -217,6 +239,7 @@ export function buildRoute(
     if (dIn) {
       const entry = onCircle(stop, dIn)
       d += ` L ${f(entry.x)} ${f(entry.y)}`
+      legs.push({ a: pos, b: entry, index: i })
       arrows.push({ ...midpoint(pos, entry), angle: angleOf(dIn) })
       pos = entry
     }
@@ -244,6 +267,7 @@ export function buildRoute(
     const dIn = legDirs[legDirs.length - 1]
     const entry = onCircle(finishStop, dIn)
     d += ` L ${f(entry.x)} ${f(entry.y)}`
+    legs.push({ a: pos, b: entry, index: marks.length })
     arrows.push({ ...midpoint(pos, entry), angle: angleOf(dIn) })
     pos = entry
     arcTo(finishStop, finish.at)
@@ -252,7 +276,7 @@ export function buildRoute(
     arrows.push({ ...out, angle: angleOf(finish.dir) })
   }
 
-  return { d, arrows, labelDir, lead }
+  return { d, arrows, labelDir, lead, legs }
 }
 
 /** How far the start runs straight on from the line before curving onto the lap leg. */
@@ -365,5 +389,9 @@ export function buildLapRoute(
   const from = add(C, mul(s, -LINE_RUN))
   let leadD = `M ${f(from.x)} ${f(from.y)} L ${f(runOn.x)} ${f(runOn.y)}`
   if (swept > 1e-3) leadD += ` A ${offset} ${offset} 0 0 ${right ? 1 : 0} ${f(E.x)} ${f(E.y)}`
-  return { d, arrows, labelDir, lead: { d: leadD, from, to: E } }
+  const legs: Leg[] = [
+    { a: upStart, b: upEnd, index: 0 },
+    { a: downStart, b: downEnd, index: 1 },
+  ]
+  return { d, arrows, labelDir, lead: { d: leadD, from, to: E }, legs }
 }

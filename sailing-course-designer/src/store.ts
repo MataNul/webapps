@@ -76,7 +76,8 @@ type State = {
   /** Live update without history; pair with checkpoint(). */
   movePavilion: (along: number) => void
 
-  addMark: (p: Point) => void
+  /** Add a mark; `index` inserts it at that place in the order (default: at the end). */
+  addMark: (p: Point, index?: number) => void
   /** Live update without history; pair with checkpoint(). */
   moveMark: (id: string, p: Point) => void
   setRounding: (id: string, rounding: RoundingSetting) => void
@@ -140,12 +141,14 @@ export const useCourse = create<State>()(
         setBeach: (beach) => commit((c) => syncPavilion({ ...c, beach })),
         movePavilion: (along) => set((s) => ({ course: syncPavilion({ ...s.course, pavilionAt: Math.round(along) }) })),
 
-        addMark: (p) => {
+        addMark: (p, index) => {
           const id = newId()
-          commit((c) => ({
-            ...c,
-            marks: [...c.marks, { id, name: nextMarkName(c.marks), rounding: 'auto', x: p.x, y: p.y }],
-          }))
+          commit((c) => {
+            const marks = [...c.marks]
+            const mark: Mark = { id, name: nextMarkName(c.marks), rounding: 'auto', x: p.x, y: p.y }
+            marks.splice(index ?? marks.length, 0, mark)
+            return { ...c, marks }
+          })
           set({ selectedId: id })
         },
         moveMark: (id, p) =>

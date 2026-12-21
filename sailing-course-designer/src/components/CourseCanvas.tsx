@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
-import { buildLapRoute, buildRoute, crossing, lapPin, LEG_OFFSET, midpoint, resolveRoundings } from '../geometry'
+import { buildLapRoute, buildRoute, crossing, lapPin, legAt, LEG_OFFSET, midpoint, resolveRoundings } from '../geometry'
 import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, upwindVector } from '../wind'
 import { finishOf, type Line, type LineKind, type Point } from '../model'
@@ -16,6 +16,8 @@ const MARK_SNAP_PX = 6
 /** Two taps on the water this close in time and place add a mark. */
 const DOUBLE_TAP_MS = 350
 const DOUBLE_TAP_PX = 24
+/** A tap this close to a leg (screen pixels) counts as on it. */
+const LEG_TAP_PX = 14
 /** Holding a mark this long deletes it, unless the finger moves further than the slop. */
 const HOLD_MS = 600
 const HOLD_SLOP_PX = 10
@@ -219,8 +221,13 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       const doubleTap =
         !!last && now - last.time < DOUBLE_TAP_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE_TAP_PX
       lastTap.current = doubleTap ? null : { time: now, x: e.clientX, y: e.clientY }
-      // In add mode every tap drops a mark; otherwise a double tap does.
-      if (addMode || doubleTap) addMark(toWorld(e.clientX, e.clientY))
+      // In add mode every tap drops a mark; otherwise a double tap does. On a leg, the new
+      // mark goes into the order between that leg's ends.
+      if (addMode || doubleTap) {
+        const p = toWorld(e.clientX, e.clientY)
+        const leg = legAt(route.legs, p, LEG_TAP_PX / scale)
+        addMark(p, leg?.index)
+      }
       else select(null)
     } else {
       lastTap.current = null
