@@ -24,7 +24,7 @@ It opens in your browser and works offline. Your course is saved in that browser
   short central boards, then the last stretch up the layline on the tack that suits the
   rounding (starboard tack for a port rounding). After a mark it starts on the tack the
   boat reaches first while turning round that mark.
-- **Beach**: dark sand along the bottom of the screen (about 15% of it), as seen looking out
+- **Beach**: grey stippled ground, like the sand symbol on terrain maps, along the bottom of the screen (about 15% of it), as seen looking out
   to sea from Brighton beach, so the top of the screen faces south and the dial's N points
   down. Switch to **Open water** in the Order panel for a plain, north-up view.
   Simple outlines of the Palace Pier (left, east) and the West Pier ruin (right, west) sit at

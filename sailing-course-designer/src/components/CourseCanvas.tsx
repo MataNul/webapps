@@ -332,6 +332,11 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           <rect width={GRID * 4} height={GRID * 4} fill="url(#grid-minor)" />
           <path d={`M ${GRID * 4} 0 L 0 0 0 ${GRID * 4}`} fill="none" stroke={COLORS.gridMajor} strokeWidth={1} />
         </pattern>
+        <pattern id="sand-stipple" width={SAND_TILE} height={SAND_TILE} patternUnits="userSpaceOnUse">
+          {SAND_DOTS.map(([x, y, r], i) => (
+            <circle key={i} cx={x} cy={y} r={r} fill={COLORS.sandDot} />
+          ))}
+        </pattern>
       </defs>
       <rect x={-vw / 2} y={top} width={vw} height={vh} fill={COLORS.water} />
       <rect x={-vw / 2} y={top} width={vw} height={vh} fill="url(#grid)" />
@@ -370,7 +375,8 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       {course.beach && (
         <g pointerEvents="none">
           <rect x={-vw / 2} y={SHORE_Y} width={vw} height={vh} fill={COLORS.sand} />
-          <rect x={-vw / 2} y={SHORE_Y} width={vw} height={5} fill={COLORS.wetSand} />
+          <rect x={-vw / 2} y={SHORE_Y} width={vw} height={vh} fill="url(#sand-stipple)" />
+          <line x1={-vw / 2} y1={SHORE_Y} x2={vw / 2} y2={SHORE_Y} stroke={COLORS.shoreline} strokeWidth={1.25} />
         </g>
       )}
 
@@ -436,7 +442,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           }}
         >
           <circle cx={pavilion.x} cy={pavilion.y} r={HIT_RADIUS} fill="transparent" />
-          <rect x={pavilion.x - 11} y={pavilion.y - 7} width={22} height={14} fill="#f6f3ec" stroke={COLORS.ink} strokeWidth={1.5} />
+          <rect x={pavilion.x - 11} y={pavilion.y - 7} width={22} height={14} fill="#fafafa" stroke={COLORS.ink} strokeWidth={1.5} />
         </g>
       )}
 
@@ -493,7 +499,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
 }
 
 
-const PIER_FILL = '#f6f3ec'
+const PIER_FILL = '#fafafa'
 
 /** Palace Pier: entrance building on the beach, a long deck, and a wide head with a dome. */
 function PalacePier({ x, shore }: { x: number; shore: number }) {
@@ -536,3 +542,78 @@ export function GybeBadge({ at }: { at: Point }) {
     </g>
   )
 }
+
+/** Stipple for the beach: a 60×60 tile of scattered dots [x, y, radius], fixed so it never changes. */
+const SAND_TILE = 60
+const SAND_DOTS: [number, number, number][] = [
+  [19.4, 9.1, 0.55],
+  [4.3, 32.2, 0.85],
+  [35.0, 54.6, 0.7],
+  [2.2, 26.0, 0.55],
+  [14.4, 33.1, 0.55],
+  [49.6, 7.4, 0.7],
+  [37.8, 35.0, 0.55],
+  [34.6, 23.8, 0.7],
+  [2.8, 51.5, 0.85],
+  [25.1, 32.4, 1.2],
+  [18.5, 49.0, 0.7],
+  [11.3, 5.8, 0.55],
+  [33.9, 37.1, 1.0],
+  [40.8, 25.7, 0.85],
+  [27.9, 55.4, 0.85],
+  [41.9, 14.6, 1.2],
+  [18.0, 29.7, 0.85],
+  [58.8, 7.1, 1.0],
+  [9.9, 20.5, 1.0],
+  [47.3, 49.1, 0.85],
+  [50.4, 56.7, 1.0],
+  [41.8, 3.9, 0.85],
+  [38.8, 59.6, 1.0],
+  [17.1, 23.1, 0.85],
+  [3.5, 46.1, 0.7],
+  [55.0, 29.8, 0.7],
+  [53.0, 49.2, 1.2],
+  [21.5, 53.1, 0.7],
+  [9.1, 10.6, 0.7],
+  [39.3, 44.4, 1.0],
+  [23.5, 23.9, 0.55],
+  [28.9, 24.0, 0.7],
+  [4.0, 12.5, 0.7],
+  [6.6, 36.0, 0.55],
+  [0.0, 9.1, 0.55],
+  [56.9, 36.8, 0.55],
+  [52.5, 36.8, 0.7],
+  [36.1, 28.4, 0.55],
+  [28.0, 29.0, 0.55],
+  [8.6, 45.0, 0.85],
+  [28.7, 41.5, 1.2],
+  [1.4, 57.1, 1.2],
+  [21.7, 41.4, 0.55],
+  [45.5, 17.9, 0.55],
+  [46.3, 32.0, 1.2],
+  [19.8, 13.4, 0.7],
+  [1.7, 1.7, 0.85],
+  [28.3, 11.6, 1.2],
+  [56.2, 59.3, 0.85],
+  [4.8, 6.1, 1.0],
+  [50.4, 28.8, 0.85],
+  [39.6, 54.6, 0.7],
+  [56.8, 43.5, 0.7],
+  [59.6, 1.7, 1.2],
+  [8.8, 49.6, 1.0],
+  [39.4, 21.0, 1.2],
+  [32.9, 1.3, 0.55],
+  [49.6, 12.7, 0.85],
+  [32.7, 50.1, 0.55],
+  [54.6, 21.2, 1.0],
+  [39.7, 48.9, 1.2],
+  [10.3, 28.4, 0.55],
+  [33.4, 19.6, 1.2],
+  [27.1, 1.7, 0.55],
+  [26.6, 36.8, 1.2],
+  [36.4, 12.0, 0.85],
+  [56.5, 15.6, 1.2],
+  [53.6, 12.2, 1.0],
+  [43.0, 39.6, 0.7],
+  [15.2, 8.2, 1.0],
+]
