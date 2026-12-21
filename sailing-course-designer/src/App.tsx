@@ -4,6 +4,7 @@ import { WORLD_MIN } from './constants'
 import { MarkPanel } from './components/MarkPanel'
 import { RoundingToggle } from './components/RoundingToggle'
 import { WindControl } from './components/WindControl'
+import { Legend } from './components/Legend'
 import { displayNames } from './roles'
 import { useCourse } from './store'
 
@@ -71,6 +72,10 @@ export default function App() {
       <div className="relative flex min-h-0 flex-1">
         <main className="relative min-w-0 flex-1">
           <CourseCanvas addMode={addMode} />
+
+          <div className="pointer-events-none absolute top-3 left-3">
+            <Legend />
+          </div>
 
           <div className="pointer-events-none absolute top-3 right-3">
             <WindControl />

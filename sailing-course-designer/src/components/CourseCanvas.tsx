@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
-import { buildLapRoute, buildRoute, crossing, lapPin, midpoint, resolveRoundings } from '../geometry'
+import { buildLapRoute, buildRoute, crossing, lapPin, LEG_OFFSET, midpoint, resolveRoundings } from '../geometry'
 import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, upwindVector } from '../wind'
 import { finishOf, type Line, type LineKind, type Point } from '../model'
-import { displayNames } from '../roles'
+import { displayNames, gybeMarks } from '../roles'
 import { useCourse } from '../store'
 
 const MARK_RADIUS = 7
@@ -95,6 +95,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const center = (l: Line | null) => (l ? midpoint(l.boat, l.pin) : null)
   const sides = resolveRoundings(course)
   const names = displayNames(course)
+  const gybes = gybeMarks(course)
   const marks = course.marks
   // One mark, same start and finish: laps round the pin end, which counts as a mark.
   const pin = lapPin(course)
@@ -415,6 +416,17 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
         </g>
       )}
 
+      {/* Gybes: a circled G where the rounding swings through dead downwind */}
+      {marks
+        .filter((m) => gybes.has(m.id))
+        .map((m) => {
+          const down = { x: -up.x, y: -up.y }
+          const k = sides[m.id] === 'port' ? LEG_OFFSET : -LEG_OFFSET
+          // On the turning circle the path heading `down` sits at m + k * rightOf(down).
+          const at = { x: m.x - down.y * k, y: m.y + down.x * k }
+          return <GybeBadge key={m.id} at={at} />
+        })}
+
       {/* Alignment guides while dragging a snapped mark */}
       <g pointerEvents="none" stroke={COLORS.ink} strokeWidth={0.75} strokeDasharray="3 4" opacity={0.35}>
         {guides.x !== null && <line x1={guides.x} y1={top} x2={guides.x} y2={top + vh} />}
@@ -485,6 +497,18 @@ function WestPier({ x, shore }: { x: number; shore: number }) {
         d={`M ${head.x} ${head.y} L ${head.x + head.w} ${head.y + head.h} M ${head.x + head.w} ${head.y} L ${head.x} ${head.y + head.h} M ${x} ${head.y} L ${x} ${head.y + head.h} M ${head.x} ${head.y + head.h / 2} L ${head.x + head.w} ${head.y + head.h / 2}`}
         strokeWidth={0.6}
       />
+    </g>
+  )
+}
+
+/** Circled G marking where a rounding includes a gybe. */
+export function GybeBadge({ at }: { at: Point }) {
+  return (
+    <g pointerEvents="none" transform={`translate(${at.x} ${at.y})`}>
+      <circle r={8.5} fill="#ffffff" stroke={COLORS.course} strokeWidth={1.5} />
+      <text dy="0.35em" textAnchor="middle" fontSize={11} fontWeight={700} fill={COLORS.course}>
+        G
+      </text>
     </g>
   )
 }

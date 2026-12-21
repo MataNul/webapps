@@ -33,7 +33,7 @@ export function RoundingToggle({ mark, compact = false }: { mark: Mark; compact?
               e.stopPropagation()
               if (!on) setRounding(mark.id, o.value)
             }}
-            className={`${compact ? 'h-9 w-9' : 'h-10 px-2.5'} text-sm font-medium ${
+            className={`${compact ? 'h-9 w-8' : 'h-10 px-2.5'} text-sm font-medium ${
               on ? 'bg-neutral-900 text-white' : autoPick ? 'bg-neutral-200 text-neutral-900' : 'bg-white text-neutral-500'
             }`}
           >

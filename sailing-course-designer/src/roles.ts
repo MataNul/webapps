@@ -18,10 +18,10 @@ export const hasDefaultName = (m: Mark) => /^\d+$/.test(m.name.trim())
  * - Spreader: a short leg on from a windward mark.
  * - Leeward: the next leg is a beat, or it is the course's last (most downwind) mark reached offwind.
  * - Reach mark: any other mark between two legs.
- * Marks rounded with a gybe (the turn round them, in their rounding direction, swings the
- * bow through dead downwind) get " (G)". Marks with no clear role get no entry.
+ * Marks with no clear role get no entry. `gybes` lists marks rounded with a gybe: the turn
+ * round them, in their rounding direction, swings the bow through dead downwind.
  */
-export function markRoles(course: Course): Record<string, string> {
+function analyse(course: Course): { roles: Record<string, string>; gybes: Set<string> } {
   const up = upwindVector(course.windFrom)
   const center = (l: { boat: Point; pin: Point } | null) => (l ? midpoint(l.boat, l.pin) : null)
   const { marks } = course
@@ -77,10 +77,14 @@ export function markRoles(course: Course): Record<string, string> {
     const r = roles[i]
     if (!r) return
     seen[r] = (seen[r] ?? 0) + 1
-    out[m.id] = (total[r] > 1 ? `${r} ${seen[r]}` : r) + (gybe[i] ? ' (G)' : '')
+    out[m.id] = total[r] > 1 ? `${r} ${seen[r]}` : r
   })
-  return out
+  return { roles: out, gybes: new Set(marks.filter((_, i) => gybe[i]).map((m) => m.id)) }
 }
+
+export const markRoles = (course: Course) => analyse(course).roles
+/** Ids of the marks rounded with a gybe. */
+export const gybeMarks = (course: Course) => analyse(course).gybes
 
 /** Name to show for each mark: its role when naming by role (unless renamed), else its name. */
 export function displayNames(course: Course): Record<string, string> {

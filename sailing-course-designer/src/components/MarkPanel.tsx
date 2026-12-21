@@ -10,7 +10,7 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { Mark } from '../model'
-import { displayNames } from '../roles'
+import { displayNames, gybeMarks } from '../roles'
 import { useCourse } from '../store'
 import { RoundingToggle } from './RoundingToggle'
 
@@ -22,6 +22,7 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
   const nameByRole = useCourse((s) => s.course.nameByRole)
   const course = useCourse((s) => s.course)
   const names = displayNames(course)
+  const gybes = gybeMarks(course)
   const { reorderMarks, clearCourse, setSeparateFinish, setBeach, setNameByRole } = useCourse.getState()
 
   const sensors = useSensors(
@@ -54,7 +55,7 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
             <SortableContext items={marks.map((m) => m.id)} strategy={verticalListSortingStrategy}>
               <ol className="space-y-2">
                 {marks.map((m, i) => (
-                  <MarkRow key={m.id} mark={m} index={i} name={names[m.id]} />
+                  <MarkRow key={m.id} mark={m} index={i} name={names[m.id]} gybe={gybes.has(m.id)} />
                 ))}
               </ol>
             </SortableContext>
@@ -125,7 +126,7 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
   )
 }
 
-function MarkRow({ mark, index, name }: { mark: Mark; index: number; name: string }) {
+function MarkRow({ mark, index, name, gybe }: { mark: Mark; index: number; name: string; gybe: boolean }) {
   const selected = useCourse((s) => s.selectedId === mark.id)
   const { select, renameMark, deleteMark } = useCourse.getState()
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
@@ -154,7 +155,7 @@ function MarkRow({ mark, index, name }: { mark: Mark; index: number; name: strin
         {...attributes}
         {...listeners}
         aria-label={`Drag to reorder mark ${mark.name}`}
-        className="flex h-10 w-8 shrink-0 cursor-grab touch-none items-center justify-center text-neutral-400"
+        className="flex h-10 w-6 shrink-0 cursor-grab touch-none items-center justify-center text-neutral-400"
       >
         <svg width="14" height="20" viewBox="0 0 14 20" fill="currentColor" aria-hidden>
           {[3, 10, 17].map((y) => (
@@ -165,15 +166,16 @@ function MarkRow({ mark, index, name }: { mark: Mark; index: number; name: strin
           ))}
         </svg>
       </button>
-      <span className="w-5 shrink-0 text-right text-xs text-neutral-500">{index + 1}.</span>
+      <span className="w-4 shrink-0 text-right text-xs text-neutral-500">{index + 1}.</span>
       <input
         key={name}
         defaultValue={name}
         onBlur={(e) => commitName(e.currentTarget)}
         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
         aria-label="Mark name"
-        className="min-w-0 flex-1 rounded border border-transparent px-2 py-2 text-base hover:border-neutral-200 focus:border-neutral-900 focus:outline-none"
+        className="min-w-0 flex-1 rounded border border-transparent px-1 py-2 text-base hover:border-neutral-200 focus:border-neutral-900 focus:outline-none"
       />
+      {gybe && <GybeIcon />}
       <RoundingToggle mark={mark} compact />
       <button
         aria-label={`Delete mark ${mark.name}`}
@@ -181,7 +183,7 @@ function MarkRow({ mark, index, name }: { mark: Mark; index: number; name: strin
           e.stopPropagation()
           deleteMark(mark.id)
         }}
-        className="flex h-10 w-9 shrink-0 items-center justify-center rounded text-neutral-400 hover:bg-neutral-100 hover:text-neutral-900"
+        className="flex h-10 w-7 shrink-0 items-center justify-center rounded text-neutral-400 hover:bg-neutral-100 hover:text-neutral-900"
       >
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
           <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
@@ -222,3 +224,16 @@ function Segmented({
   )
 }
 
+
+/** Small circled G: this mark is rounded with a gybe. */
+export function GybeIcon() {
+  return (
+    <span
+      title="Rounded with a gybe"
+      aria-label="Rounded with a gybe"
+      className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#8b1a1a] text-[10px] font-bold text-[#8b1a1a]"
+    >
+      G
+    </span>
+  )
+}

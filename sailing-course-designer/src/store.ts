@@ -6,7 +6,7 @@ import { syncPavilion } from './beach'
 import type { Course, Line, LineKind, Mark, Point, RoundingSetting } from './model'
 
 const HISTORY_LIMIT = 100
-const emptyCourse: Course = { startLine: null, marks: [], separateFinish: false, finishLine: null, windFrom: 0, beach: true, pavilionAt: 0, nameByRole: false }
+const emptyCourse: Course = { startLine: null, marks: [], separateFinish: false, finishLine: null, windFrom: 0, beach: true, pavilionAt: 0, nameByRole: true }
 
 /** A line square to the wind, committee boat on the starboard end (right, looking upwind). */
 const lineAt = (c: Point, windFrom: number): Line => {
@@ -174,7 +174,7 @@ export const useCourse = create<State>()(
     },
     {
       name: 'sailing-course-designer',
-      version: 6,
+      version: 7,
       storage: createJSONStorage(() => safeStorage),
       partialize: (s) => ({ course: s.course }),
       // Older courses lack newer fields: fill in defaults (finish on start line, wind from the top, beach along the bottom).
@@ -182,6 +182,8 @@ export const useCourse = create<State>()(
         const old = (persisted as { course?: Partial<Course> } | undefined)?.course
         const course = { ...emptyCourse, ...old }
         // Version 4 had a beach side ('off' | 'north' | ...): now the beach is always at the bottom.
+        // Version 7 makes naming by role the default for everyone.
+        if (version < 7) course.nameByRole = true
         if (version === 4) {
           const side = (old as { beach?: unknown } | undefined)?.beach
           return { course: syncPavilion({ ...course, beach: side !== 'off', pavilionAt: 0 }) }

@@ -54,13 +54,14 @@ It opens in your browser and works offline. Your course is saved in that browser
   rounding the pin.
 - **Clear** (bin icon, top right): removes the start/finish lines and all marks in one tap;
   wind, beach and pavilion stay as they are. Undo brings the course back.
-- **Mark names** (Order panel): **Numbers** (1, 2, 3…) or **By role**, which names marks from
-  the course shape and the wind: **Windward** (reached on a beat), **Spreader** (a short leg on
-  from a windward mark), **Leeward** (the next leg is a beat, or the final, most downwind mark)
-  and **Reach mark** (any other). Marks rounded with a gybe get **(G)**: the turn round the mark,
-  in its rounding direction, swings through dead downwind (by more than 15° either side).
-  Repeated roles are numbered (Windward 1, Windward 2). A mark you rename keeps your name;
-  clear the name to go back to automatic.
+- **Mark names** (Order panel): **By role** (default) names marks from the course shape and
+  the wind: **Windward** (reached on a beat), **Spreader** (a short leg on from a windward mark),
+  **Leeward** (the next leg is a beat, or the final, most downwind mark) and **Reach mark**
+  (any other). Repeated roles are numbered (Windward 1, Windward 2). **Numbers** gives 1, 2, 3…
+  A mark you rename keeps your name; clear the name to go back to automatic.
+- **Gybes**: a circled **G** sits on the course line exactly where a rounding swings through
+  dead downwind (by more than 15° either side), and next to that mark in the Order list.
+- **Legend** (top left): explains the G, laylines and estimated beat when they are on the map.
 - **Order** (side panel; always visible on wide screens): drag the ⋮⋮ handle to reorder
   marks, tap a name to rename it.
 - The course fades in at the start, crosses the start line square-on (with a short run-in) and curves smoothly
