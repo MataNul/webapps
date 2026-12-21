@@ -3,7 +3,11 @@
 Mobile-first web app for drawing sailing courses from above: place a start line,
 drop marks, choose port or starboard rounding, and set the order the marks are sailed.
 
-## Try it without installing anything
+## Live app
+
+**https://matanul.github.io/webapps/** — always the latest version; works on phones and can be added to the home screen.
+
+## Try it offline without installing anything
 
 Download [`standalone/sailing-course-designer.html`](standalone/sailing-course-designer.html)
 (on GitHub: open the file, then the **Download raw file** button) and double-click it.
