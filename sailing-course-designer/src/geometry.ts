@@ -15,6 +15,17 @@ const f = (n: number) => n.toFixed(1)
 
 export const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
+/**
+ * Where the course crosses a start or finish line: the middle of the line, or, when the line
+ * runs from the beach pavilion, the rounding distance in from the pin (as if rounding it).
+ */
+export function lineCrossingPoint(line: { boat: Point; pin: Point; pavilion?: boolean }): Point {
+  if (!line.pavilion) return midpoint(line.boat, line.pin)
+  const v = sub(line.boat, line.pin)
+  const l = len(v) || 1
+  return add(line.pin, mul(v, Math.min(LEG_OFFSET, l / 2) / l))
+}
+
 export type Arrow = Point & { angle: number }
 /** A mark with its side already decided (see resolveRoundings). */
 export type RouteMark = Point & { id: string; rounding: Rounding }
@@ -44,7 +55,7 @@ export function lapPin(course: Course): RouteMark | null {
  * Straight on, or with nothing before/after, auto defaults to port.
  */
 export function resolveRoundings(course: Course): Record<string, Rounding> {
-  const center = (l: { boat: Point; pin: Point } | null) => (l ? midpoint(l.boat, l.pin) : null)
+  const center = (l: { boat: Point; pin: Point; pavilion?: boolean } | null) => (l ? lineCrossingPoint(l) : null)
   const start = center(course.startLine)
   const pin = lapPin(course)
   const finish = pin ?? center(finishOf(course))
@@ -114,8 +125,12 @@ export const LINE_RUN = 24
  * 'towards' points at `ref` (start: towards the first mark), 'away' points away from
  * it (finish: away from the last mark).
  */
-export function crossing(line: { boat: Point; pin: Point }, ref: Point, side: 'towards' | 'away'): Crossing {
-  const at = midpoint(line.boat, line.pin)
+export function crossing(
+  line: { boat: Point; pin: Point; pavilion?: boolean },
+  ref: Point,
+  side: 'towards' | 'away',
+): Crossing {
+  const at = lineCrossingPoint(line)
   const along = sub(line.boat, line.pin)
   const l = len(along) || 1
   let dir = { x: -along.y / l, y: along.x / l }

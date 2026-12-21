@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
-import { buildLapRoute, buildRoute, crossing, lapPin, legAt, LEG_OFFSET, midpoint, resolveRoundings } from '../geometry'
+import { buildLapRoute, buildRoute, crossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, resolveRoundings } from '../geometry'
 import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, upwindVector } from '../wind'
 import { finishOf, type Line, type LineKind, type Point } from '../model'
@@ -96,7 +96,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const top = course.beach ? SHORE_Y + vh * BEACH_SHARE - vh : -vh / 2
 
   const finishLine = finishOf(course)
-  const center = (l: Line | null) => (l ? midpoint(l.boat, l.pin) : null)
+  const center = (l: Line | null) => (l ? lineCrossingPoint(l) : null)
   const sides = resolveRoundings(course)
   const names = displayNames(course)
   const gybes = gybeMarks(course)

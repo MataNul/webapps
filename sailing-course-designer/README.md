@@ -32,7 +32,8 @@ It opens in your browser and works offline. Your course is saved in that browser
 - **Safety pavilion**: the small building on the beach. Drag a line's committee boat onto the
   sand and that end becomes the pavilion, which then slides left and right along the beach as
   you drag; drag it back onto the water and it is the committee boat again. While a line ends
-  at the pavilion, dragging the line swings it about the pavilion.
+  at the pavilion, dragging the line swings it about the pavilion. The course crosses a pavilion line one
+  rounding distance in from the pin (the same gap as at a mark), not at the middle of the line.
 - **Start line**: places a start line. Drag the committee boat (right) or the pin (left)
   to angle it (any angle; snaps onto the grid when within 6° of horizontal or vertical), or drag the line itself to move it.
 - **Finish**: by default the start line is also the finish line (labelled START / FINISH) and

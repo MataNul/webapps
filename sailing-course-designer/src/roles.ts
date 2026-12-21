@@ -1,4 +1,4 @@
-import { lapPin, midpoint, resolveRoundings } from './geometry'
+import { lapPin, lineCrossingPoint, resolveRoundings } from './geometry'
 import { finishOf, type Course, type Mark, type Point } from './model'
 import { upwindVector } from './wind'
 
@@ -23,7 +23,7 @@ export const hasDefaultName = (m: Mark) => /^\d+$/.test(m.name.trim())
  */
 function analyse(course: Course): { roles: Record<string, string>; gybes: Set<string> } {
   const up = upwindVector(course.windFrom)
-  const center = (l: { boat: Point; pin: Point } | null) => (l ? midpoint(l.boat, l.pin) : null)
+  const center = (l: { boat: Point; pin: Point; pavilion?: boolean } | null) => (l ? lineCrossingPoint(l) : null)
   const { marks } = course
   const sides = resolveRoundings(course)
   const start = center(course.startLine)
