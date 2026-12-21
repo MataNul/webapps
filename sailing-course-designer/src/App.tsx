@@ -78,7 +78,7 @@ export default function App() {
 
           {empty && (
             <div className="pointer-events-none absolute top-4 right-24 left-4 rounded-lg border border-neutral-200 bg-white/95 p-3 text-center text-sm text-neutral-600">
-              Tap <b>Start line</b> to place the start, then <b>+ Mark</b> and tap the water to drop marks.
+              Tap <b>Start line</b> to place the start, then double-tap the water (or use <b>+ Mark</b>) to drop marks.
             </div>
           )}
           {addMode && !empty && (

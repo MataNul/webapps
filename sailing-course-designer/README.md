@@ -38,8 +38,10 @@ It opens in your browser and works offline. Your course is saved in that browser
 - **Finish**: by default the start line is also the finish line (labelled START / FINISH) and
   the course ends back there. In the Order panel, set Finish to **Separate** to get its own
   draggable finish line.
+- **Double-tap** the water to drop a mark there.
 - **+ Mark**: while on, every tap on the water drops a new mark (named 1, 2, 3…).
   Tap **Done adding** to stop.
+- **Tap and hold** a mark (about half a second, without dragging) to delete it; Undo brings it back.
 - **Drag** any mark to move it. It snaps gently into line (level with, or straight above/below)
   another mark when within a few pixels, with a faint guide line while snapped. Tap a mark to set its rounding or delete it:
   **Auto** (default) follows the turn the course makes there, so the line never loops around

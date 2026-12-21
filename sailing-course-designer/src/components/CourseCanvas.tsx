@@ -13,6 +13,12 @@ const HIT_RADIUS = 34
 const DRAG_THRESHOLD_PX = 4
 /** A dragged mark snaps level with / in line with another mark within this many screen pixels. */
 const MARK_SNAP_PX = 6
+/** Two taps on the water this close in time and place add a mark. */
+const DOUBLE_TAP_MS = 350
+const DOUBLE_TAP_PX = 24
+/** Holding a mark this long deletes it, unless the finger moves further than the slop. */
+const HOLD_MS = 600
+const HOLD_SLOP_PX = 10
 /** The committee boat end snaps to the pavilion once dragged within this distance of the sand. */
 const BEACH_SNAP = 6
 
@@ -51,13 +57,19 @@ type Gesture = { pointerId: number; startX: number; startY: number; moved: boole
 export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const gesture = useRef<Gesture | null>(null)
+  const lastTap = useRef<{ time: number; x: number; y: number } | null>(null)
+  const holdTimer = useRef<number | null>(null)
+  const cancelHold = () => {
+    if (holdTimer.current !== null) window.clearTimeout(holdTimer.current)
+    holdTimer.current = null
+  }
   const [size, setSize] = useState({ w: 1, h: 1 })
   // Alignment guides shown while a dragged mark is snapped level with / above another mark.
   const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null })
 
   const course = useCourse((s) => s.course)
   const selectedId = useCourse((s) => s.selectedId)
-  const { select, checkpoint, moveMark, setLine, addMark, movePavilion } = useCourse.getState()
+  const { select, checkpoint, moveMark, setLine, addMark, movePavilion, deleteMark } = useCourse.getState()
 
   useLayoutEffect(() => {
     const el = svgRef.current
@@ -121,11 +133,26 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     e.stopPropagation()
     svgRef.current!.setPointerCapture(e.pointerId)
     gesture.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false, drag }
+    cancelHold()
+    if (drag.kind === 'mark') {
+      // Tap and hold a mark (without dragging it away) to delete it; Undo brings it back.
+      const g = gesture.current
+      holdTimer.current = window.setTimeout(() => {
+        holdTimer.current = null
+        if (gesture.current !== g) return
+        gesture.current = null
+        setGuides({ x: null, y: null })
+        svgRef.current?.releasePointerCapture?.(g.pointerId)
+        navigator.vibrate?.(20)
+        deleteMark(drag.id)
+      }, HOLD_MS)
+    }
   }
 
   const onPointerMove = (e: ReactPointerEvent) => {
     const g = gesture.current
     if (!g || g.pointerId !== e.pointerId) return
+    if (holdTimer.current !== null && Math.hypot(e.clientX - g.startX, e.clientY - g.startY) > HOLD_SLOP_PX) cancelHold()
     if (!g.moved) {
       if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < DRAG_THRESHOLD_PX) return
       g.moved = true
@@ -183,10 +210,19 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     const g = gesture.current
     if (!g || g.pointerId !== e.pointerId) return
     gesture.current = null
+    cancelHold()
     setGuides({ x: null, y: null })
     if (g.drag.kind === 'background' && !g.moved) {
-      if (addMode) addMark(toWorld(e.clientX, e.clientY))
+      const last = lastTap.current
+      const now = e.timeStamp
+      const doubleTap =
+        !!last && now - last.time < DOUBLE_TAP_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < DOUBLE_TAP_PX
+      lastTap.current = doubleTap ? null : { time: now, x: e.clientX, y: e.clientY }
+      // In add mode every tap drops a mark; otherwise a double tap does.
+      if (addMode || doubleTap) addMark(toWorld(e.clientX, e.clientY))
       else select(null)
+    } else {
+      lastTap.current = null
     }
   }
 
@@ -270,8 +306,11 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       onPointerDown={(e) => begin(e, { kind: 'background' })}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      // No long-press menu: a long press on a mark deletes it.
+      onContextMenu={(e) => e.preventDefault()}
       onPointerCancel={() => {
         gesture.current = null
+        cancelHold()
         setGuides({ x: null, y: null })
       }}
     >
