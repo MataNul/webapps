@@ -27,6 +27,8 @@ It opens in your browser and works offline. Your course is saved in that browser
 - **Beach**: dark sand along the bottom of the screen (about 15% of it), as seen looking out
   to sea from Brighton beach, so the top of the screen faces south and the dial's N points
   down. Switch to **Open water** in the Order panel for a plain, north-up view.
+  Simple outlines of the Palace Pier (left, east) and the West Pier ruin (right, west) sit at
+  either side for orientation; they are decoration only, not to scale.
 - **Safety pavilion**: the small building on the beach. Drag it to slide it along the shore.
   In the Order panel, set a line's end to **Pavilion** to use it instead of the committee boat:
   the line then runs from the pavilion, and dragging the line swings it about the pavilion.

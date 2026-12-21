@@ -337,6 +337,14 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       {course.startLine && renderLine('start', course.startLine, course.separateFinish ? 'START' : 'START / FINISH')}
       {course.separateFinish && course.finishLine && renderLine('finish', course.finishLine, 'FINISH')}
 
+      {/* Brighton's piers at either side, as seen looking out to sea (west on the right) */}
+      {course.beach && (
+        <g pointerEvents="none" opacity={0.75}>
+          <PalacePier x={-vw / 2 + 34} shore={SHORE_Y} />
+          <WestPier x={vw / 2 - 34} shore={SHORE_Y} />
+        </g>
+      )}
+
       {/* Safety pavilion on the beach: slides along the shore */}
       {pavilion && (
         <g
@@ -389,3 +397,35 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   )
 }
 
+
+const PIER_FILL = '#f6f3ec'
+
+/** Palace Pier: entrance building on the beach, a long deck, and a wide head with a dome. */
+function PalacePier({ x, shore }: { x: number; shore: number }) {
+  const length = 210
+  const tip = shore - length
+  return (
+    <g stroke={COLORS.ink} strokeWidth={1} fill={PIER_FILL}>
+      <rect x={x - 5} y={tip + 40} width={10} height={length - 40 + 6} />
+      <rect x={x - 16} y={tip} width={32} height={44} />
+      <circle cx={x} cy={tip + 22} r={7} />
+      <rect x={x - 13} y={shore - 2} width={26} height={14} />
+    </g>
+  )
+}
+
+/** West Pier: the burnt-out skeleton of its head out at sea, the lost deck shown dashed. */
+function WestPier({ x, shore }: { x: number; shore: number }) {
+  const tip = shore - 190
+  const head = { x: x - 14, y: tip, w: 28, h: 36 }
+  return (
+    <g stroke={COLORS.ink} fill="none">
+      <line x1={x} y1={shore + 4} x2={x} y2={tip + head.h} strokeWidth={1} strokeDasharray="2 6" />
+      <rect x={head.x} y={head.y} width={head.w} height={head.h} strokeWidth={1} />
+      <path
+        d={`M ${head.x} ${head.y} L ${head.x + head.w} ${head.y + head.h} M ${head.x + head.w} ${head.y} L ${head.x} ${head.y + head.h} M ${x} ${head.y} L ${x} ${head.y + head.h} M ${head.x} ${head.y + head.h / 2} L ${head.x + head.w} ${head.y + head.h / 2}`}
+        strokeWidth={0.6}
+      />
+    </g>
+  )
+}
