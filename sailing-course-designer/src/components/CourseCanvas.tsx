@@ -757,7 +757,7 @@ function GybeProtractor({ at, angles }: { at: Point; angles: RoundingAngles }) {
   const labelAt = ray(R + 12)
   return (
     <g pointerEvents="none">
-      <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={COLORS.course} strokeWidth={1.5} strokeLinecap="round" opacity={0.35 + 0.55 * strength} />
+      <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={COLORS.course} strokeWidth={1.25} strokeDasharray="4 4" opacity={0.2 + 0.3 * strength} />
       <text x={labelAt.x} y={labelAt.y} dy="0.35em" textAnchor="middle" fontSize={11} fontWeight={600} fill={gybe ? COLORS.course : COLORS.muted}>
         {gybe ? 'gybe' : `${Math.round(((margin ?? 0) * 180) / Math.PI)}° to gybe`}
       </text>
