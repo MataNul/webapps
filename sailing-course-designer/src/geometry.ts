@@ -28,7 +28,9 @@ export function lineCrossingPoint(line: { boat: Point; pin: Point; pavilion?: bo
 
 export type Arrow = Point & { angle: number }
 /** A mark with its side already decided (see resolveRoundings). */
-export type RouteMark = Point & { id: string; rounding: Rounding }
+/** `radius`: turning circle (default the usual offset); a gate uses half its width, so the
+ * legs in and out pass through the middle of the gate. */
+export type RouteMark = Point & { id: string; rounding: Rounding; radius?: number }
 
 /** Id used for the pin end when it acts as a mark. */
 export const PIN_ID = 'pin'
@@ -97,6 +99,8 @@ export type Route = {
   /** Turns onto the start and the finish crossings: circle centre `c`, signed radius `k`
    * (k > 0 anticlockwise on screen, like a port rounding), heading `from` → `to`. */
   lineTurns?: LineTurn[]
+  /** Per mark: its leg in, rounding and leg out as one path, with an arrow on the leg out. */
+  pieces?: Record<string, { d: string; arrow: Arrow | null }>
 }
 
 export type LineTurn = { kind: 'start' | 'finish'; c: Point; k: number; from: Point; to: Point }
@@ -247,7 +251,10 @@ export function buildRoute(
     { c: add(cr.at, mul(leftOf(cr.dir), offset)), k: offset },
     { c: add(cr.at, mul(rightOf(cr.dir), offset)), k: -offset },
   ]
-  const markStop = (m: RouteMark): Stop => ({ c: m, k: m.rounding === 'port' ? offset : -offset })
+  const markStop = (m: RouteMark): Stop => {
+    const r = m.radius ?? offset
+    return { c: m, k: m.rounding === 'port' ? r : -r }
+  }
   const first = markStop(marks[0])
   const last = markStop(marks[marks.length - 1])
   // Curve the way that needs the least turning to join the first / last leg.
@@ -283,7 +290,7 @@ export function buildRoute(
     const anticlockwise = stop.k > 0
     const swept = mod(anticlockwise ? aFrom - aTo : aTo - aFrom, 2 * Math.PI)
     if (swept > 1e-3) {
-      d += ` A ${offset} ${offset} 0 ${swept > Math.PI ? 1 : 0} ${anticlockwise ? 0 : 1} ${f(to.x)} ${f(to.y)}`
+      d += ` A ${Math.abs(stop.k)} ${Math.abs(stop.k)} 0 ${swept > Math.PI ? 1 : 0} ${anticlockwise ? 0 : 1} ${f(to.x)} ${f(to.y)}`
     }
     pos = to
     return anticlockwise ? aFrom - swept / 2 : aFrom + swept / 2
@@ -305,8 +312,11 @@ export function buildRoute(
     d = `M ${f(pos.x)} ${f(pos.y)}`
   }
 
+  const pieces: NonNullable<Route['pieces']> = {}
   const markOffset = startStop ? 1 : 0
   marks.forEach((mark, i) => {
+    const pieceFrom = pos
+    let pieceArc = ''
     const s = i + markOffset
     const stop = stops[s]
     const port = mark.rounding === 'port'
@@ -329,7 +339,17 @@ export function buildRoute(
 
     if (dIn && dOut) {
       // Label goes opposite the middle of the rounding arc.
+      const arcStart = d.length
       const mid = arcTo(stop, onCircle(stop, dOut))
+      pieceArc = d.slice(arcStart)
+      if (s + 1 < stops.length) {
+        const exit = pos
+        const next = onCircle(stops[s + 1], legDirs[s])
+        pieces[mark.id] = {
+          d: `M ${f(pieceFrom.x)} ${f(pieceFrom.y)} L ${f(onCircle(stop, dIn).x)} ${f(onCircle(stop, dIn).y)}${pieceArc} L ${f(next.x)} ${f(next.y)}`,
+          arrow: { ...midpoint(exit, next), angle: angleOf(legDirs[s]) },
+        }
+      }
       labelDir[mark.id] = { x: -Math.cos(mid), y: -Math.sin(mid) }
       if (s >= legDirs.length) {
         if (lapTo) {
@@ -363,7 +383,7 @@ export function buildRoute(
   if (start && startStop && legDirs.length) lineTurns.push({ kind: 'start', c: startStop.c, k: startStop.k, from: start.dir, to: legDirs[0] })
   if (finish && finishStop && legDirs.length)
     lineTurns.push({ kind: 'finish', c: finishStop.c, k: finishStop.k, from: legDirs[legDirs.length - 1], to: finish.dir })
-  return { d, arrows, labelDir, lead, legs, lineTurns }
+  return { d, arrows, labelDir, lead, legs, lineTurns, pieces }
 }
 
 /**
@@ -374,7 +394,10 @@ export function buildRoute(
 export function buildLoopRoute(marks: RouteMark[], offset = LEG_OFFSET): Route {
   const n = marks.length
   if (n < 2) return { d: '', arrows: [], labelDir: {}, lead: null, legs: [] }
-  const stops: Stop[] = marks.map((m) => ({ c: m, k: m.rounding === 'port' ? offset : -offset }))
+  const stops: Stop[] = marks.map((m) => {
+    const r = m.radius ?? offset
+    return { c: m, k: m.rounding === 'port' ? r : -r }
+  })
   const legDir = (a: Stop, b: Stop): Point => {
     const diff = sub(b.c, a.c)
     const dist = len(diff)
@@ -395,22 +418,30 @@ export function buildLoopRoute(marks: RouteMark[], offset = LEG_OFFSET): Route {
     const aTo = Math.atan2(to.y - stop.c.y, to.x - stop.c.x)
     const anticlockwise = stop.k > 0
     const swept = mod(anticlockwise ? aFrom - aTo : aTo - aFrom, 2 * Math.PI)
-    if (swept > 1e-3) d += ` A ${offset} ${offset} 0 ${swept > Math.PI ? 1 : 0} ${anticlockwise ? 0 : 1} ${f(to.x)} ${f(to.y)}`
+    if (swept > 1e-3) d += ` A ${Math.abs(stop.k)} ${Math.abs(stop.k)} 0 ${swept > Math.PI ? 1 : 0} ${anticlockwise ? 0 : 1} ${f(to.x)} ${f(to.y)}`
     pos = to
     return anticlockwise ? aFrom - swept / 2 : aFrom + swept / 2
   }
+  const pieces: NonNullable<Route['pieces']> = {}
   for (let j = 1; j <= n; j++) {
     const i = j % n
     const dIn = legDirs[j - 1]
+    const pieceFrom = pos
     const entry = onCircle(stops[i], dIn)
     d += ` L ${f(entry.x)} ${f(entry.y)}`
     legs.push({ a: pos, b: entry, index: j })
     arrows.push({ ...midpoint(pos, entry), angle: angleOf(dIn) })
     pos = entry
+    const arcStart = d.length
     const mid = arcTo(stops[i], onCircle(stops[i], legDirs[i]))
     labelDir[marks[i].id] = { x: -Math.cos(mid), y: -Math.sin(mid) }
+    const next = onCircle(stops[(i + 1) % n], legDirs[i])
+    pieces[marks[i].id] = {
+      d: `M ${f(pieceFrom.x)} ${f(pieceFrom.y)} L ${f(entry.x)} ${f(entry.y)}${d.slice(arcStart)} L ${f(next.x)} ${f(next.y)}`,
+      arrow: { ...midpoint(pos, next), angle: angleOf(legDirs[i]) },
+    }
   }
-  return { d: d + ' Z', arrows, labelDir, lead: null, legs }
+  return { d: d + ' Z', arrows, labelDir, lead: null, legs, pieces }
 }
 
 /** How far the start runs straight on from the line before curving onto the lap leg. */
@@ -556,10 +587,28 @@ export function routeMarksOf(course: Course): RouteMark[] {
     const [a, b] = ends
     const leftEnd = left(a) ? a : b
     const rightEnd = leftEnd === a ? b : a
-    out.push({ ...m, ...(rounding === 'port' ? leftEnd : rightEnd), rounding })
+    out.push({ ...m, ...(rounding === 'port' ? leftEnd : rightEnd), rounding, radius: Math.hypot(m.gate!.x, m.gate!.y) })
   })
   const pin = lapPin(course)
   return pin ? [...out, pin] : out
+}
+
+/**
+ * A gate left on Auto is the sailor's choice: the route rounds the mark on the inside of the
+ * turn, and this gives the other way out (leg in, rounding the other gate mark, leg out) per
+ * gate id, to draw alongside it.
+ */
+export function gateAlternatives(course: Course): Record<string, { d: string; arrow: Arrow | null }> {
+  const sides = resolveRoundings(course)
+  const out: Record<string, { d: string; arrow: Arrow | null }> = {}
+  for (const m of course.marks) {
+    if (!m.gate || m.rounding !== 'auto') continue
+    const other: Rounding = sides[m.id] === 'port' ? 'starboard' : 'port'
+    const alt = courseRoute({ ...course, marks: course.marks.map((x) => (x.id === m.id ? { ...x, rounding: other } : x)) })
+    const piece = alt.pieces?.[m.id]
+    if (piece) out[m.id] = piece
+  }
+  return out
 }
 
 /** The route as drawn for a course: laps round the pin with one mark, else start, marks, finish. */

@@ -10,7 +10,7 @@ const OPTIONS: Option[] = [
 ]
 /** A gate: which of its marks to go round, left or right as seen sailing in. */
 const GATE_OPTIONS: Option[] = [
-  { value: 'auto', short: 'A', mid: 'Auto', long: 'Auto' },
+  { value: 'auto', short: 'E', mid: 'Either', long: 'Either mark' },
   { value: 'port', short: 'L', mid: 'Left', long: 'Left mark' },
   { value: 'starboard', short: 'R', mid: 'Right', long: 'Right mark' },
 ]
@@ -28,14 +28,14 @@ export function RoundingToggle({ mark, compact = false, small = false }: { mark:
     >
       {(mark.gate ? GATE_OPTIONS : OPTIONS).map((o) => {
         const on = mark.rounding === o.value
-        const autoPick = auto && o.value === resolved
+        const autoPick = auto && !mark.gate && o.value === resolved
         return (
           <button
             key={o.value}
             role="radio"
             aria-checked={on}
-            aria-label={o.value === 'auto' ? `Auto (currently ${mark.gate ? (resolved === 'port' ? 'left mark' : 'right mark') : resolved})` : o.long}
-            title={o.value === 'auto' ? (mark.gate ? 'Go round the gate mark on the inside of the turn' : 'Follow the turn, so there is no loop around the mark') : mark.gate ? `Exit round the ${o.long.toLowerCase()} (${o.value} rounding)` : undefined}
+            aria-label={o.value === 'auto' ? (mark.gate ? 'Either gate mark (sailor\'s choice)' : `Auto (currently ${resolved})`) : o.long}
+            title={o.value === 'auto' ? (mark.gate ? 'Either gate mark, the sailor\'s choice: both ways out are shown' : 'Follow the turn, so there is no loop around the mark') : mark.gate ? `Exit round the ${o.long.toLowerCase()} (${o.value} rounding)` : undefined}
             onClick={(e) => {
               e.stopPropagation()
               if (!on) setRounding(mark.id, o.value)

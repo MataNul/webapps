@@ -36,10 +36,12 @@ It opens in your browser and works offline. Your course is saved in that browser
   picks the side from the marks either side, wrapping round). Beats, laylines and gybes include
   the leg back to the first mark.
 - **Gates**: select a mark and tap the gate button (two dots) to make it a gate: two marks
-  80 apart, square to the wind. Boats sail between them and round either one: **Left** or
-  **Right** (as seen sailing in) picks the gate mark, and **Auto** takes the one on the inside of
-  the next turn. Drag a gate to move it; once it is selected, drag either of its marks to change
-  its width and angle. Tap the gate button again to make it a single mark.
+  80 apart, square to the wind. The route sails through the middle of the gate (its turning
+  circles are half the gate wide) and rounds one of the marks. **Either** (the default) is the
+  sailor's choice: both ways out are drawn, the one round the mark on the inside of the next turn
+  solid and the other fainter. **Left** or **Right** (as seen sailing in) fixes the gate mark.
+  Drag a gate to move it; once it is selected, drag either of its marks to change its width and
+  angle. Tap the gate button again to make it a single mark.
 - **View**: beach and open water use the same scale and framing, so switching only swaps the
   sand for water. When a mark or line end is off screen, the view zooms out (never in) to fit the
   whole course; while you drag, the view holds still and refits when you let go.
