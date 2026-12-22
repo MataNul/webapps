@@ -14,7 +14,11 @@ const DEAD_RUN = DEAD_ZONE
 /** Roundings further than this from a gybe (radians) get no gybe-angle indicator. */
 export const GYBE_NEAR = Math.PI / 4
 /** Whether a rounding is a gybe or close enough to one to show its angles. */
-export const nearGybe = (a: { gybe: boolean; toGybe: number | null }) => a.gybe || (a.toGybe !== null && a.toGybe <= GYBE_NEAR)
+export const nearGybe = (a: { gybe: boolean; toGybe: number | null; inMargin: number | null }) =>
+  a.gybe || (a.toGybe !== null && a.toGybe <= GYBE_NEAR) || (a.inMargin !== null && a.inMargin <= GYBE_NEAR)
+/** Smallest swing of either leg that would make the rounding a gybe (null for a gybe). */
+export const gybeMargin = (a: { gybe: boolean; toGybe: number | null; inMargin: number | null }) =>
+  a.gybe ? null : Math.min(a.toGybe ?? Infinity, a.inMargin ?? Infinity)
 
 /** A mark keeps an automatic name until the user renames it to something other than a number. */
 export const hasDefaultName = (m: Mark) => /^\d+$/.test(m.name.trim())
@@ -107,6 +111,9 @@ export type RoundingAngles = {
   gybe: boolean
   /** When not a gybe: extra turn (radians) before it would become one, or null if it cannot. */
   toGybe: number | null
+  /** When not a gybe: how far the incoming leg could swing back across dead downwind before
+   * the rounding became a gybe (radians). Small when arriving on a run. */
+  inMargin: number | null
 }
 
 /** Rounding geometry per mark id, for marks with a leg both in and out. */
@@ -155,7 +162,7 @@ export function roundingAngles(course: Course): Record<string, RoundingAngles> {
     // A gybe when the bow passes dead downwind during the rounding.
     const gybe = toDownwind > GYBE_MARGIN && toDownwind < turn - GYBE_MARGIN
     const toGybe = !gybe && toDownwind > GYBE_MARGIN ? toDownwind + GYBE_MARGIN - turn : null
-    out[m.id] = { into, out: leave, port, downwind, turn, toDownwind, margin: GYBE_MARGIN, gybe, toGybe }
+    out[m.id] = { into, out: leave, port, downwind, turn, toDownwind, margin: GYBE_MARGIN, gybe, toGybe, inMargin: gybe ? null : 2 * Math.PI - toDownwind }
   })
   return out
 }

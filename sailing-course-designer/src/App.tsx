@@ -6,7 +6,7 @@ import { RoundingToggle } from './components/RoundingToggle'
 import { WindControl } from './components/WindControl'
 import { Legend } from './components/Legend'
 import { GuideToggles } from './components/GuideToggles'
-import { displayNames, roundingAngles } from './roles'
+import { displayNames, gybeMargin, roundingAngles } from './roles'
 import { lapPin, PIN_ID, pinSelectable, startCrossing } from './geometry'
 import type { Mark } from './model'
 import { useCourse } from './store'
@@ -39,8 +39,8 @@ export default function App() {
       : null
     : angles.gybe
       ? 'Gybe'
-      : angles.toGybe !== null && angles.toGybe <= Math.PI / 4
-        ? `${Math.round((angles.toGybe * 180) / Math.PI)}° to gybe`
+      : (gybeMargin(angles) ?? Infinity) <= Math.PI / 4
+        ? `${Math.round((gybeMargin(angles)! * 180) / Math.PI)}° to gybe`
         : 'No gybe'
   const { undo, redo, placeStartLine, removeStartLine, deleteMark, select, clearCourse } = useCourse.getState()
 

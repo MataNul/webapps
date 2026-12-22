@@ -744,51 +744,53 @@ const PROTRACTOR_R = 56
  * far it is from becoming one.
  */
 function GybeProtractor({ at, angles }: { at: Point; angles: RoundingAngles }) {
-  const { into, port, toDownwind, gybe, toGybe } = angles
+  const { into, out, port, downwind, turn, toDownwind, gybe, toGybe, inMargin } = angles
   const R = PROTRACTOR_R
   const ray = (theta: number, r: number) => ({ x: at.x + Math.cos(theta) * r, y: at.y + Math.sin(theta) * r })
   const deg = (rad: number) => Math.round((rad * 180) / Math.PI)
   // Port roundings turn anticlockwise on screen (heading angle falling), starboard clockwise.
   const dirSign = port ? -1 : 1
-  // From the incoming heading round to dead downwind, in the rounding direction: an outgoing
-  // leg inside this arc is no gybe, one beyond its end is.
-  const from = Math.atan2(into.y, into.x)
-  const span = toDownwind
-  const to = from + dirSign * span
-  if (span < 1e-3 || span >= 2 * Math.PI - 1e-3) return null
-  const p1 = ray(from, R)
-  const p2 = ray(to, R)
-  const large = span > Math.PI ? 1 : 0
-  const sweep = dirSign > 0 ? 1 : 0
-  // Closer to a gybe = stronger.
-  const closeness = gybe ? 1 : Math.max(0, 1 - (toGybe ?? GYBE_NEAR) / GYBE_NEAR)
-  const labelAt = ray(from + (dirSign * span) / 2, R + 14)
+  /** Wedge from heading `from` turning by `span` (signed by `sign`), with a label. */
+  const wedge = (key: string, from: number, span: number, sign: number, text: string, strength: number) => {
+    if (span < 1e-3) {
+      // Right on the edge: just the label.
+      const l = ray(from, R + 16)
+      return (
+        <text key={key} x={l.x} y={l.y} dy="0.35em" textAnchor="middle" fontSize={11} fontWeight={600} fill={COLORS.course}>
+          {text}
+        </text>
+      )
+    }
+    const p1 = ray(from, R)
+    const p2 = ray(from + sign * span, R)
+    const arc = `A ${R} ${R} 0 ${span > Math.PI ? 1 : 0} ${sign > 0 ? 1 : 0} ${p2.x} ${p2.y}`
+    const labelAt = ray(from + (sign * span) / 2, R + 16)
+    return (
+      <g key={key}>
+        <path d={`M ${at.x} ${at.y} L ${p1.x} ${p1.y} ${arc} Z`} fill={COLORS.course} opacity={0.05 + 0.12 * strength} />
+        <path d={`M ${p1.x} ${p1.y} ${arc}`} fill="none" stroke={COLORS.course} strokeWidth={2.5} strokeLinecap="round" opacity={0.25 + 0.5 * strength} />
+        <text x={labelAt.x} y={labelAt.y} dy="0.35em" textAnchor="middle" fontSize={11} fontWeight={600} fill={strength >= 1 ? COLORS.course : COLORS.muted}>
+          {text}
+        </text>
+      </g>
+    )
+  }
+  const near = (m: number) => Math.max(0, 1 - m / GYBE_NEAR)
   return (
     <g pointerEvents="none">
-      <path
-        d={`M ${at.x} ${at.y} L ${p1.x} ${p1.y} A ${R} ${R} 0 ${large} ${sweep} ${p2.x} ${p2.y} Z`}
-        fill={COLORS.course}
-        opacity={0.04 + 0.08 * closeness}
-      />
-      <path
-        d={`M ${p1.x} ${p1.y} A ${R} ${R} 0 ${large} ${sweep} ${p2.x} ${p2.y}`}
-        fill="none"
-        stroke={COLORS.course}
-        strokeWidth={2.5}
-        strokeLinecap="round"
-        opacity={0.2 + 0.45 * closeness}
-      />
-      <text
-        x={labelAt.x}
-        y={labelAt.y}
-        dy="0.35em"
-        textAnchor="middle"
-        fontSize={11}
-        fontWeight={gybe ? 600 : 500}
-        fill={gybe ? COLORS.course : COLORS.muted}
-      >
-        {`${deg(span)}°`}
-      </text>
+      {gybe
+        ? // A gybe: how far past dead downwind the outgoing leg goes.
+          wedge('past', downwind, turn - toDownwind, dirSign, 'gybe', 1)
+        : [
+            // Outgoing leg: turn it this much further and the rounding passes dead downwind.
+            toGybe !== null && toGybe <= GYBE_NEAR
+              ? wedge('out', Math.atan2(out.y, out.x), toGybe, dirSign, `${deg(toGybe)}° to gybe`, near(toGybe))
+              : null,
+            // Incoming leg (a run): swing it this much back across dead downwind and it gybes.
+            inMargin !== null && inMargin <= GYBE_NEAR
+              ? wedge('in', Math.atan2(into.y, into.x), inMargin, -dirSign, `${deg(inMargin)}° to gybe`, near(inMargin))
+              : null,
+          ]}
     </g>
   )
 }
