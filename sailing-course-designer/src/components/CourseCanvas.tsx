@@ -5,7 +5,7 @@ import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y
 import { beats, TACK_ANGLE, upwindVector } from '../wind'
 import { boomAngle, offWind, pointOfSail, tackNear, type Segment } from '../tack'
 import { type Line, type LineKind, type Point } from '../model'
-import { displayNames, gybeMarks, nearGybe, roundingAngles, type RoundingAngles } from '../roles'
+import { displayNames, gybeMarks, lineTurnGybes, nearGybe, roundingAngles, type RoundingAngles } from '../roles'
 import { useCourse } from '../store'
 
 type View = { scale: number; vw: number; vh: number; left: number; top: number }
@@ -524,6 +524,10 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           const at = { x: m.x - down.y * k, y: m.y + down.x * k }
           return <GybeBadge key={m.id} at={at} />
         })}
+      {/* ...and in the turns onto the start and finish lines */}
+      {lineTurnGybes(course).map((at, i) => (
+        <GybeBadge key={`line-${i}`} at={at} />
+      ))}
 
       {/* Angle diagrams (all marks, or just the selected one): how close each rounding is to a gybe */}
       {(() => {

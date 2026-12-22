@@ -159,3 +159,27 @@ export function roundingAngles(course: Course): Record<string, RoundingAngles> {
   })
   return out
 }
+
+/**
+ * Gybes in the turns onto the start and finish crossings (for example rounding the pin end to
+ * finish): where the heading swings through dead downwind on the turning circle.
+ */
+export function lineTurnGybes(course: Course): Point[] {
+  const up = upwindVector(course.windFrom)
+  const downwind = Math.atan2(-up.y, -up.x)
+  const TAU = 2 * Math.PI
+  const mod = (a: number) => ((a % TAU) + TAU) % TAU
+  const angle = (v: Point) => Math.atan2(v.y, v.x)
+  const found: Point[] = []
+  for (const t of courseRoute(course).lineTurns ?? []) {
+    // k > 0 turns anticlockwise on screen: the heading angle falls.
+    const ccw = t.k > 0
+    const turn = ccw ? mod(angle(t.from) - angle(t.to)) : mod(angle(t.to) - angle(t.from))
+    const toDownwind = ccw ? mod(angle(t.from) - downwind) : mod(downwind - angle(t.from))
+    if (toDownwind > 0 && toDownwind < turn) {
+      const down = { x: Math.cos(downwind), y: Math.sin(downwind) }
+      found.push({ x: t.c.x - down.y * t.k, y: t.c.y + down.x * t.k })
+    }
+  }
+  return found
+}

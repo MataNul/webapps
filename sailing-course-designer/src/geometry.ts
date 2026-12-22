@@ -92,7 +92,12 @@ export type Route = {
   lead: { d: string; from: Point; to: Point } | null
   /** Straight legs as drawn; `index` is where a mark placed on that leg goes in the mark order. */
   legs: Leg[]
+  /** Turns onto the start and the finish crossings: circle centre `c`, signed radius `k`
+   * (k > 0 anticlockwise on screen, like a port rounding), heading `from` → `to`. */
+  lineTurns?: LineTurn[]
 }
+
+export type LineTurn = { kind: 'start' | 'finish'; c: Point; k: number; from: Point; to: Point }
 
 export type Leg = { a: Point; b: Point; index: number }
 
@@ -350,7 +355,11 @@ export function buildRoute(
     arrows.push({ ...out, angle: angleOf(finish.dir) })
   }
 
-  return { d, arrows, labelDir, lead, legs }
+  const lineTurns: LineTurn[] = []
+  if (start && startStop && legDirs.length) lineTurns.push({ kind: 'start', c: startStop.c, k: startStop.k, from: start.dir, to: legDirs[0] })
+  if (finish && finishStop && legDirs.length)
+    lineTurns.push({ kind: 'finish', c: finishStop.c, k: finishStop.k, from: legDirs[legDirs.length - 1], to: finish.dir })
+  return { d, arrows, labelDir, lead, legs, lineTurns }
 }
 
 /** How far the start runs straight on from the line before curving onto the lap leg. */

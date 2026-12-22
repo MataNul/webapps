@@ -1,13 +1,13 @@
 import { COLORS } from '../constants'
 import { lineCrossingPoint } from '../geometry'
-import { gybeMarks } from '../roles'
+import { gybeMarks, lineTurnGybes } from '../roles'
 import { useCourse } from '../store'
 import { beats } from '../wind'
 
 /** Key to the symbols on the map; only lists what the current course shows. */
 export function Legend() {
   const course = useCourse((s) => s.course)
-  const hasGybe = gybeMarks(course).size > 0
+  const hasGybe = gybeMarks(course).size > 0 || lineTurnGybes(course).length > 0
   const start = course.startLine ? lineCrossingPoint(course.startLine) : null
   const showBeat = useCourse((s) => s.showBeat)
   const showLaylines = useCourse((s) => s.showLaylines)
