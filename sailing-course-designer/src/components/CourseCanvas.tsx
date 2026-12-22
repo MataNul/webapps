@@ -748,10 +748,11 @@ function GybeProtractor({ at, angles }: { at: Point; angles: RoundingAngles }) {
   const margin = gybeMargin(angles)
   const R = PROTRACTOR_R
   const ray = (r: number) => ({ x: at.x + Math.cos(downwind) * r, y: at.y + Math.sin(downwind) * r })
-  // Just the gybe line: dead downwind from the mark. The legs either side of the mark are
+  // Just the gybe line: the wind line through the mark. The legs either side of the mark are
   // already drawn, so the gap between a leg and this line is the margin before a gybe.
   const strength = gybe ? 1 : Math.max(0, 1 - (margin ?? GYBE_NEAR) / GYBE_NEAR)
-  const start = ray(MARK_RADIUS + 3)
+  // Centred on the mark: as far upwind as downwind.
+  const start = ray(-R)
   const end = ray(R)
   const labelAt = ray(R + 12)
   return (

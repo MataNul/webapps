@@ -11,8 +11,8 @@ const SPREADER_SHARE = 0.35
 const GYBE_MARGIN = 0
 /** A leg this close to dead downwind is a dead run, sailable on either tack. */
 const DEAD_RUN = DEAD_ZONE
-/** Roundings further than this from a gybe (radians) get no gybe-angle indicator. */
-export const GYBE_NEAR = Math.PI / 4
+/** Roundings further than this (20°) from a gybe get no gybe-angle indicator. */
+export const GYBE_NEAR = Math.PI / 9
 /** Whether a rounding is a gybe or close enough to one to show its angles. */
 export const nearGybe = (a: { gybe: boolean; toGybe: number | null; inMargin: number | null }) =>
   a.gybe || (a.toGybe !== null && a.toGybe <= GYBE_NEAR) || (a.inMargin !== null && a.inMargin <= GYBE_NEAR)
