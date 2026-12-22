@@ -6,6 +6,7 @@ import { RoundingToggle } from './components/RoundingToggle'
 import { WindControl } from './components/WindControl'
 import { Legend } from './components/Legend'
 import { GuideToggles } from './components/GuideToggles'
+import { DebugMenu } from './components/DebugMenu'
 import { displayNames, GYBE_NEAR, gybeMargin, roundingAngles } from './roles'
 import { lapPin, PIN_ID, pinSelectable, startCrossing } from './geometry'
 import type { Mark } from './model'
@@ -107,8 +108,8 @@ export default function App() {
             <GuideToggles />
           </div>
 
-          {/* Build number, to tell which version is running */}
-          <div className="pointer-events-none absolute right-2 bottom-1 rounded bg-white/80 px-1 text-[10px] text-neutral-500 select-none">{__BUILD__}</div>
+          {/* Build number, to tell which version is running; tap it for the debug menu */}
+          <DebugMenu />
 
           <div className="pointer-events-none absolute top-3 right-3">
             <WindControl />

@@ -200,21 +200,25 @@ export const useCourse = create<State>()(
     },
     {
       name: 'sailing-course-designer',
-      version: 7,
+      version: 8,
       storage: createJSONStorage(() => safeStorage),
       partialize: (s) => ({ course: s.course, showBeat: s.showBeat, showLaylines: s.showLaylines, showAngles: s.showAngles, showBoat: s.showBoat }),
       // Older courses lack newer fields: fill in defaults (finish on start line, wind from the top, beach along the bottom).
       migrate: (persisted, version) => {
-        const old = (persisted as { course?: Partial<Course> } | undefined)?.course
+        const saved = (persisted ?? {}) as { course?: Partial<Course> } & Record<string, unknown>
+        const old = saved.course
         const course = { ...emptyCourse, ...old }
+        // Version 8 turns the estimated beat on for everyone (still toggleable); other display
+        // settings are kept.
+        const prefs = { ...saved, showBeat: true }
         // Version 4 had a beach side ('off' | 'north' | ...): now the beach is always at the bottom.
         // Version 7 makes naming by role the default for everyone.
         if (version < 7) course.nameByRole = true
         if (version === 4) {
           const side = (old as { beach?: unknown } | undefined)?.beach
-          return { course: syncPavilion({ ...course, beach: side !== 'off', pavilionAt: 0 }) }
+          return { ...prefs, course: syncPavilion({ ...course, beach: side !== 'off', pavilionAt: 0 }) }
         }
-        return { course }
+        return { ...prefs, course }
       },
     },
   ),
