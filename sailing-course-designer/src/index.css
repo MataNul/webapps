@@ -9,6 +9,21 @@ body,
   -webkit-tap-highlight-color: transparent;
 }
 
+html,
+body {
+  /* The app always fits the window: nothing scrolls the page itself. */
+  overflow: hidden;
+}
+
 body {
   touch-action: manipulation;
+}
+
+/* On larger screens (PC) the whole interface scales with the window so it fits without
+   scrollbars: sizes are in rem, so this shrinks buttons, text and panels together. Full size
+   (16px) from about 930px tall; never smaller than 8px. */
+@media (min-width: 768px) {
+  html {
+    font-size: clamp(8px, min(100vh / 58, 100vw / 64), 16px);
+  }
 }

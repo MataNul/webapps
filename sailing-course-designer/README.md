@@ -29,6 +29,8 @@ It opens in your browser and works offline. Your course is saved in that browser
   running ("dev" for local builds). Tap it for the debug menu: **Cold boot** clears the cached
   app files and reloads the latest version (keeps your course); **Reset app data** also deletes
   the saved course and settings.
+- **Fits the window** on PC: the page never scrolls; the buttons, text and side panel scale down
+  with the window height so they fit.
 - **View**: beach and open water use the same scale and framing, so switching only swaps the
   sand for water. When a mark or line end is off screen, the view zooms out (never in) to fit the
   whole course; while you drag, the view holds still and refits when you let go.
