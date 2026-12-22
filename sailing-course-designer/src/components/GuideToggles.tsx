@@ -11,13 +11,13 @@ export function GuideToggles() {
     <div className="pointer-events-auto flex flex-col gap-2">
       <Toggle label="Estimated beat" on={showBeat} onClick={toggleBeat}>
         {/* Zig-zag up to a mark */}
-        <path d="M8 21 L16 16 L8 11 L14.5 6.5" strokeDasharray="3 2.2" />
+        <path d="M8 21 L16 16 L8 11 L14.5 6.5" strokeDasharray="4.5 2.2" />
         <circle cx="15.5" cy="4.5" r="1.8" fill="currentColor" stroke="none" />
       </Toggle>
       <Toggle label="Laylines" on={showLaylines} onClick={toggleLaylines}>
         {/* Two lines opening downwind from a mark */}
         <circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none" />
-        <path d="M12 6.5 L4 20 M12 6.5 L20 20" strokeDasharray="3 2.5" />
+        <path d="M12 6.5 L4 20 M12 6.5 L20 20" strokeDasharray="0.01 3.2" strokeLinecap="round" strokeWidth={2.2} />
       </Toggle>
       <Toggle label="Gybe angles" on={showAngles} onClick={toggleAngles}>
         {/* Run zone below a mark, with the headings in and out */}

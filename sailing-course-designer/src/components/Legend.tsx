@@ -33,7 +33,7 @@ export function Legend() {
       {laylines && (
         <li className="flex items-center gap-2">
           <svg width="22" height="16" viewBox="0 0 22 16" aria-hidden>
-            <line x1={1} y1={8} x2={21} y2={8} stroke={COLORS.layline} strokeWidth={1.25} strokeDasharray="5 4" />
+            <line x1={1} y1={8} x2={21} y2={8} stroke={COLORS.layline} strokeWidth={2} strokeDasharray="0.01 4.5" strokeLinecap="round" />
           </svg>
           Laylines
         </li>
@@ -41,7 +41,7 @@ export function Legend() {
       {beatLine && (
         <li className="flex items-center gap-2">
           <svg width="22" height="16" viewBox="0 0 22 16" aria-hidden>
-            <line x1={1} y1={8} x2={21} y2={8} stroke={COLORS.guide} strokeWidth={1.5} strokeDasharray="6 4" strokeLinecap="round" />
+            <line x1={1} y1={8} x2={21} y2={8} stroke={COLORS.guide} strokeWidth={1.5} strokeDasharray="8 4" strokeLinecap="round" />
           </svg>
           Est. beat
         </li>

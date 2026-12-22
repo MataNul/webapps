@@ -417,14 +417,14 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           {showLaylines &&
             !isFinishBeat(beat) &&
             beat.laylines.map(([a, b], i) => (
-              <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={COLORS.layline} strokeWidth={1} strokeDasharray="5 4" opacity={0.75} />
+              <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={COLORS.layline} strokeWidth={2} strokeDasharray="0.01 5" strokeLinecap="round" opacity={0.7} />
             ))}
           {showBeat && (
           <>
           <polyline
             points={beat.path.map((p) => `${p.x},${p.y}`).join(' ')}
             strokeWidth={1.5}
-            strokeDasharray="6 5"
+            strokeDasharray="12 6"
             opacity={0.8}
           />
           {/* Small arrowheads on each board show the direction of sailing */}
