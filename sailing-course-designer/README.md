@@ -25,6 +25,9 @@ It opens in your browser and works offline. Your course is saved in that browser
   rounding (starboard tack for a port rounding). After a mark it starts on the tack the boat
   reaches first while turning round that mark. The two buttons on the left edge show or hide
   the estimated beat and the laylines.
+- **View**: beach and open water use the same scale and framing, so switching only swaps the
+  sand for water. When a mark or line end is off screen, the view zooms out (never in) to fit the
+  whole course; while you drag, the view holds still and refits when you let go.
 - **Beach**: grey stippled ground, like the sand symbol on terrain maps, along the bottom of the screen (about 15% of it), as seen looking out
   to sea from Brighton beach, so the top of the screen faces south and the dial's N points
   down. Switch to **Open water** in the Order panel for a plain, north-up view.

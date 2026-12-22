@@ -8,6 +8,8 @@ import { type Line, type LineKind, type Point } from '../model'
 import { displayNames, gybeMarks, nearGybe, roundingAngles, type RoundingAngles } from '../roles'
 import { useCourse } from '../store'
 
+type View = { scale: number; vw: number; vh: number; left: number; top: number }
+
 const MARK_RADIUS = 7
 const LABEL_DISTANCE = 22
 const HIT_RADIUS = 34
@@ -19,6 +21,9 @@ const DOUBLE_TAP_MS = 350
 const DOUBLE_TAP_PX = 24
 /** A tap this close to a leg (screen pixels) counts as on it. */
 const LEG_TAP_PX = 14
+/** Room kept round marks and line ends when fitting the course on screen (px). */
+const FIT_MARGIN_PX = 40
+const FIT_TOP_PX = 120
 /** Mouse within this of the course (screen px) shows the estimated tack there. */
 const TACK_HOVER_PX = 40
 /** Boards of the estimated beat shorter than this (world units) get no direction arrow. */
@@ -73,6 +78,8 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const [size, setSize] = useState({ w: 1, h: 1 })
   // Alignment guides shown while a dragged mark is snapped level with / above another mark.
   const [hover, setHover] = useState<Point | null>(null)
+  // While something is dragged the view holds still, or it would slide under the finger.
+  const [frozenView, setFrozenView] = useState<View | null>(null)
   const [guides, setGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null })
 
   const course = useCourse((s) => s.course)
@@ -93,14 +100,42 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     return () => ro.disconnect()
   }, [])
 
-  // Open water: the view is centred. With the beach: it sits along the bottom, taking a
-  // fixed share of the height, and enough height is shown to fit a whole course.
-  const scale = course.beach
-    ? Math.min(size.w / WORLD_MIN, size.h / BEACH_VIEW_HEIGHT)
-    : Math.min(size.w, size.h) / WORLD_MIN
-  const vw = size.w / scale
-  const vh = size.h / scale
-  const top = course.beach ? SHORE_Y + vh * BEACH_SHARE - vh : -vh / 2
+  // The same framing in both modes, so switching beach / open water only swaps sand for water:
+  // the shore sits a fixed share up from the bottom, centred on x = 0. When marks or lines
+  // reach outside that window, the view zooms out (never in) to keep them all on screen,
+  // keeping the bottom edge where it is.
+  const view: View = frozenView ?? (() => {
+    const s0 = Math.min(size.w / WORLD_MIN, size.h / BEACH_VIEW_HEIGHT)
+    const vw0 = size.w / s0
+    const vh0 = size.h / s0
+    const top0 = SHORE_Y + vh0 * BEACH_SHARE - vh0
+    const box = { minX: -vw0 / 2, maxX: vw0 / 2, minY: top0, maxY: top0 + vh0 }
+    const m = FIT_MARGIN_PX / s0
+    // More room at the top, where the legend and wind dial sit over the map.
+    const mTop = FIT_TOP_PX / s0
+    const pts: Point[] = [
+      ...course.marks,
+      ...[course.startLine, course.separateFinish ? course.finishLine : null].flatMap((l) => (l ? [l.pin, l.boat] : [])),
+    ]
+    for (const p of pts) {
+      box.minX = Math.min(box.minX, p.x - m)
+      box.maxX = Math.max(box.maxX, p.x + m)
+      box.minY = Math.min(box.minY, p.y - mTop)
+      box.maxY = Math.max(box.maxY, p.y + m)
+    }
+    // The same box with or without the beach (it does not depend on course.beach), so the
+    // scale never changes when switching. Centred on x = 0 so the piers stay either side.
+    const half = Math.max(-box.minX, box.maxX)
+    box.minX = -half
+    box.maxX = half
+    const scale = Math.min(s0, size.w / (box.maxX - box.minX), size.h / (box.maxY - box.minY))
+    const vw = size.w / scale
+    const vh = size.h / scale
+    const left = (box.minX + box.maxX) / 2 - vw / 2
+    const top = box.maxY - vh
+    return { scale, vw, vh, left, top }
+  })()
+  const { scale, vw, vh, left, top } = view
 
   const center = (l: Line | null) => (l ? lineCrossingPoint(l) : null)
   const sides = resolveRoundings(course)
@@ -175,7 +210,10 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     if (!g.moved) {
       if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) < DRAG_THRESHOLD_PX) return
       g.moved = true
-      if (g.drag.kind !== 'background') checkpoint()
+      if (g.drag.kind !== 'background') {
+        checkpoint()
+        setFrozenView(view)
+      }
     }
     const p = toWorld(e.clientX, e.clientY)
     const d = g.drag
@@ -230,6 +268,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     if (!g || g.pointerId !== e.pointerId) return
     gesture.current = null
     cancelHold()
+    setFrozenView(null)
     setGuides({ x: null, y: null })
     if (g.drag.kind === 'background' && !g.moved) {
       const last = lastTap.current
@@ -333,7 +372,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     <svg
       ref={svgRef}
       className={`h-full w-full touch-none select-none ${addMode ? 'cursor-crosshair' : ''}`}
-      viewBox={`${-vw / 2} ${top} ${vw} ${vh}`}
+      viewBox={`${left} ${top} ${vw} ${vh}`}
       onPointerDown={(e) => begin(e, { kind: 'background' })}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -343,6 +382,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       onPointerCancel={() => {
         gesture.current = null
         cancelHold()
+        setFrozenView(null)
         setGuides({ x: null, y: null })
       }}
     >
@@ -360,8 +400,8 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           ))}
         </pattern>
       </defs>
-      <rect x={-vw / 2} y={top} width={vw} height={vh} fill={COLORS.water} />
-      <rect x={-vw / 2} y={top} width={vw} height={vh} fill="url(#grid)" />
+      <rect x={left} y={top} width={vw} height={vh} fill={COLORS.water} />
+      <rect x={left} y={top} width={vw} height={vh} fill="url(#grid)" />
 
       {/* Beats: laylines and an estimated tacking course (faint guides) */}
       {beatGuides.map((beat, b) => (
@@ -401,9 +441,9 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       {/* Beach: sand from the waterline to beyond the edge of the view */}
       {course.beach && (
         <g pointerEvents="none">
-          <rect x={-vw / 2} y={SHORE_Y} width={vw} height={vh} fill={COLORS.sand} />
-          <rect x={-vw / 2} y={SHORE_Y} width={vw} height={vh} fill="url(#sand-stipple)" />
-          <line x1={-vw / 2} y1={SHORE_Y} x2={vw / 2} y2={SHORE_Y} stroke={COLORS.shoreline} strokeWidth={1.25} />
+          <rect x={left} y={SHORE_Y} width={vw} height={vh} fill={COLORS.sand} />
+          <rect x={left} y={SHORE_Y} width={vw} height={vh} fill="url(#sand-stipple)" />
+          <line x1={left} y1={SHORE_Y} x2={left + vw} y2={SHORE_Y} stroke={COLORS.shoreline} strokeWidth={1.25} />
         </g>
       )}
 
@@ -447,8 +487,8 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       {/* Brighton's piers at either side, as seen looking out to sea (west on the right) */}
       {course.beach && (
         <g pointerEvents="none" opacity={0.75}>
-          <PalacePier x={-vw / 2 + 34} shore={SHORE_Y} />
-          <WestPier x={vw / 2 - 34} shore={SHORE_Y} />
+          <PalacePier x={left + 34} shore={SHORE_Y} />
+          <WestPier x={left + vw - 34} shore={SHORE_Y} />
         </g>
       )}
 
@@ -495,7 +535,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       {/* Alignment guides while dragging a snapped mark */}
       <g pointerEvents="none" stroke={COLORS.ink} strokeWidth={0.75} strokeDasharray="3 4" opacity={0.35}>
         {guides.x !== null && <line x1={guides.x} y1={top} x2={guides.x} y2={top + vh} />}
-        {guides.y !== null && <line x1={-vw / 2} y1={guides.y} x2={vw / 2} y2={guides.y} />}
+        {guides.y !== null && <line x1={left} y1={guides.y} x2={left + vw} y2={guides.y} />}
       </g>
 
       {/* Marks */}
