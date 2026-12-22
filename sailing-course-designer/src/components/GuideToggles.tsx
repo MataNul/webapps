@@ -25,14 +25,11 @@ export function GuideToggles() {
         <path d="M12 3 L12 21" strokeDasharray="2.5 2.5" />
         <circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none" />
       </Toggle>
-      {/* Only where there is a mouse to hover with */}
-      <div className="hidden [@media(hover:hover)]:block">
-        <Toggle label="Boat under the mouse" on={showBoat} onClick={toggleBoat}>
-          {/* Dinghy from above with its sail */}
-          <path d="M12 3 C15 7 15.5 12 15 21 L9 21 C8.5 12 9 7 12 3 Z" />
-          <path d="M12 8 Q16 12 17.5 16" strokeLinecap="round" />
-        </Toggle>
-      </div>
+      <Toggle label="Boat on the course" on={showBoat} onClick={toggleBoat}>
+        {/* Dinghy from above with its sail */}
+        <path d="M12 3 C15 7 15.5 12 15 21 L9 21 C8.5 12 9 7 12 3 Z" />
+        <path d="M12 8 Q16 12 17.5 16" strokeLinecap="round" />
+      </Toggle>
     </div>
   )
 }

@@ -26,6 +26,10 @@ const FIT_MARGIN_PX = 40
 const FIT_TOP_PX = 120
 /** Mouse within this of the course (screen px) shows the estimated tack there. */
 const TACK_HOVER_PX = 40
+/** Touch: hold a finger on the water this long (ms) near a leg to show the boat there. */
+const TOUCH_BOAT_MS = 250
+/** Touch: reach from the finger to the course (px); fingers are less precise than a mouse. */
+const TOUCH_BOAT_PX = 60
 /** Boards of the estimated beat shorter than this (world units) get no direction arrow. */
 const BEAT_ARROW_MIN = 30
 /** Holding a mark this long deletes it, unless the finger moves further than the slop. */
@@ -73,6 +77,22 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   // Last tap on a mark, for double tap to delete it.
   const lastMarkTap = useRef<{ time: number; id: string } | null>(null)
   const holdTimer = useRef<number | null>(null)
+  // Touch: hold on the water by a leg to show the boat there; it follows the finger.
+  const touchBoatTimer = useRef<number | null>(null)
+  const touchBoatOn = useRef(false)
+  const lastTouch = useRef<Point | null>(null)
+  const [touchBoat, setTouchBoat] = useState(false)
+  const endTouchBoat = () => {
+    if (touchBoatTimer.current !== null) window.clearTimeout(touchBoatTimer.current)
+    touchBoatTimer.current = null
+    const was = touchBoatOn.current
+    touchBoatOn.current = false
+    if (was) {
+      setTouchBoat(false)
+      setHover(null)
+    }
+    return was
+  }
   const cancelHold = () => {
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current)
     holdTimer.current = null
@@ -177,7 +197,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     }),
     ...beatGuides.flatMap((b) => b.path.slice(1).map((q, i) => ({ a: b.path[i], b: q }))),
   ]
-  const hoverTack = hover ? tackNear(hover, sailed, up, TACK_HOVER_PX / scale) : null
+  const hoverTack = hover ? tackNear(hover, sailed, up, (touchBoat ? TOUCH_BOAT_PX : TACK_HOVER_PX) / scale) : null
   // Committee boat lies head to wind.
   const boatAngle = (Math.atan2(up.y, up.x) * 180) / Math.PI
 
@@ -216,6 +236,13 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const onPointerMove = (e: ReactPointerEvent) => {
     const g = gesture.current
     if (e.pointerType === 'mouse') setHover(g ? null : toWorld(e.clientX, e.clientY))
+    else if (g?.pointerId === e.pointerId && g.drag.kind === 'background') {
+      lastTouch.current = toWorld(e.clientX, e.clientY)
+      if (touchBoatOn.current) {
+        setHover(lastTouch.current)
+        return
+      }
+    }
     if (!g || g.pointerId !== e.pointerId) return
     if (holdTimer.current !== null && Math.hypot(e.clientX - g.startX, e.clientY - g.startY) > HOLD_SLOP_PX) cancelHold()
     if (!g.moved) {
@@ -281,6 +308,11 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     cancelHold()
     setFrozenView(null)
     setGuides({ x: null, y: null })
+    // Letting go after showing the boat is not a tap.
+    if (endTouchBoat()) {
+      lastTap.current = null
+      return
+    }
     if (g.drag.kind === 'background' && !g.moved) {
       const last = lastTap.current
       const now = e.timeStamp
@@ -392,11 +424,25 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   }
 
   return (
+    <>
     <svg
       ref={svgRef}
       className={`h-full w-full touch-none select-none ${addMode ? 'cursor-crosshair' : ''}`}
       viewBox={`${left} ${top} ${vw} ${vh}`}
-      onPointerDown={(e) => begin(e, { kind: 'background' })}
+      onPointerDown={(e) => {
+        begin(e, { kind: 'background' })
+        if (e.pointerType !== 'mouse' && showBoat && gesture.current?.pointerId === e.pointerId) {
+          lastTouch.current = toWorld(e.clientX, e.clientY)
+          const id = e.pointerId
+          touchBoatTimer.current = window.setTimeout(() => {
+            touchBoatTimer.current = null
+            if (gesture.current?.pointerId !== id) return
+            touchBoatOn.current = true
+            setTouchBoat(true)
+            setHover(lastTouch.current)
+          }, TOUCH_BOAT_MS)
+        }
+      }}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerLeave={() => setHover(null)}
@@ -405,6 +451,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       onPointerCancel={() => {
         gesture.current = null
         cancelHold()
+        endTouchBoat()
         setFrozenView(null)
         setGuides({ x: null, y: null })
       }}
@@ -612,6 +659,8 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
               side={hoverTack.tack === 'Starboard tack' ? -1 : 1}
               scale={scale}
             />
+            {/* Mouse: label by the cursor (touch shows it in a pill instead, clear of the finger) */}
+            {!touchBoat && (
             <text
               x={hover.x + 14 / scale}
               y={hover.y - 14 / scale}
@@ -624,10 +673,24 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
             >
               {text}
             </text>
+            )}
           </g>
         )
       })()}
     </svg>
+    {/* Touch: the boat's tack and point of sail, where the finger does not cover it */}
+    {touchBoat && showBoat && hoverTack && (
+      <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center">
+        <span className="rounded-full bg-neutral-900 px-3 py-1.5 text-sm font-semibold text-white shadow">
+          {(() => {
+            const off = offWind(hoverTack.heading, up)
+            const named = hoverTack.tack === 'Port tack' || hoverTack.tack === 'Starboard tack'
+            return named ? `${hoverTack.tack} · ${pointOfSail(off)}` : hoverTack.tack
+          })()}
+        </span>
+      </div>
+    )}
+    </>
   )
 }
 

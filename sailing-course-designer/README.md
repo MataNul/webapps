@@ -86,11 +86,14 @@ It opens in your browser and works offline. Your course is saved in that browser
   A dead run (within 2° of downwind) can be sailed on either tack: boats keep the tack they
   bore away on at the previous mark, so the next mark is a gybe if its outgoing leg needs the
   other tack.
-- **Boat under the mouse** (desktop): hover near the course to see a little single-hander on
+- **Boat on the course**: with a mouse, hover near the course to see a little single-hander on
   the course there, sail eased to leeward for the point of sail, with a label such as
   **Stbd tack · broad reach** (in irons, close-hauled, close reach, beam reach, broad reach, run).
   Reaches and runs use the legs as drawn; beats use the estimated zig-zag (even when hidden).
-  The fourth button on the left edge (shown only with a mouse) turns it on or off.
+  On a phone or tablet, hold a finger on the water by a leg (about a quarter of a second) to show
+  the boat there; slide along the course to move it, and the tack and point of sail show in a
+  pill at the bottom. Letting go hides it (and does not count as a tap). The fourth button on
+  the left edge turns the boat on or off.
 - **Gybe angles**: a faint dashed red wind line centred on each mark (only on roundings within 20° of
   a gybe). The legs either side of the mark are already drawn, so the gap between a
   leg and this line is how far it could swing before forcing a gybe: the label gives the smallest
