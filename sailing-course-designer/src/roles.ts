@@ -1,7 +1,7 @@
 import { courseRoute, lapPin, lineCrossingPoint, PIN_ID, resolveRoundings, type Leg } from './geometry'
 import { finishOf, type Course, type Mark, type Point } from './model'
 import { upwindVector } from './wind'
-import { DEAD_ZONE, tackFor, type Tack } from './tack'
+import { DEAD_ZONE } from './tack'
 
 /** Within this angle of straight upwind a leg counts as a beat (cos 60°). */
 const BEAT = 0.5
@@ -134,28 +134,21 @@ export function roundingAngles(course: Course): Record<string, RoundingAngles> {
   const pin = lapPin(course)
   const stops = pin ? [...marks, pin] : marks
   const offRun = (v: Point) => Math.abs(Math.atan2(Math.sin(angle(v) - downwind), Math.cos(angle(v) - downwind)))
-  // A dead run can be sailed on either tack: the boat keeps the tack it had before bearing away,
-  // so it only gybes when the next leg needs the other one.
+  // A dead run can be sailed on either tack: the boat keeps the tack it had as it bore away
+  // onto the run at the previous mark, so it only gybes when the next leg needs the other one.
   const intos = stops.map((_, i) => along(leg(i)))
-  const runTack = (i: number): Tack | null => {
-    for (let j = i; j >= 0; j--) {
-      const v = intos[j]
-      if (!v) return null
-      if (offRun(v) >= DEAD_RUN) return tackFor(v, up)
-    }
-    return null
-  }
   stops.forEach((m, i) => {
     let into = intos[i]
     const leave = pin && m === pin ? along(leg(0)) : along(leg(i + 1))
     if (!into || !leave) return
     const port = sides[m.id] === 'port'
     // Arriving on a dead run: treat the heading as just on the tack carried down the run.
-    const carried = offRun(into) < DEAD_RUN && i > 0 ? runTack(i - 1) : null
-    if (carried) {
-      const nudge = (s: number, by: number) => ({ x: Math.cos(downwind + s * by), y: Math.sin(downwind + s * by) })
-      const s = tackFor(nudge(1, 4 * DEAD_RUN), up) === carried ? 1 : -1
-      into = nudge(s, 1e-3)
+    if (offRun(into) < DEAD_RUN && i > 0) {
+      // Rounding the previous mark the bow swung onto the run from one side: port roundings
+      // turn anticlockwise (heading angle falling), so the boat came from just above it.
+      const prevPort = sides[stops[i - 1].id] === 'port'
+      const s = prevPort ? 1 : -1
+      into = { x: Math.cos(downwind + s * 1e-3), y: Math.sin(downwind + s * 1e-3) }
     }
     const turn = port ? mod(angle(into) - angle(leave)) : mod(angle(leave) - angle(into))
     const toDownwind = port ? mod(angle(into) - downwind) : mod(downwind - angle(into))

@@ -71,8 +71,9 @@ It opens in your browser and works offline. Your course is saved in that browser
   A mark you rename keeps your name; clear the name to go back to automatic.
 - **Gybes**: a circled **G** sits on the course line exactly where a rounding swings through
   dead downwind (a hard rule: even 1° past counts), and next to that mark in the Order list.
-  A dead run (within 2° of downwind) can be sailed on either tack: boats keep the tack they had
-  before bearing away, so the next mark is a gybe if its outgoing leg needs the other tack.
+  A dead run (within 2° of downwind) can be sailed on either tack: boats keep the tack they
+  bore away on at the previous mark, so the next mark is a gybe if its outgoing leg needs the
+  other tack.
 - **Boat under the mouse** (desktop): hover near the course to see a little single-hander on
   the course there, sail eased to leeward for the point of sail, with a label such as
   **Stbd tack · broad reach** (in irons, close-hauled, close reach, beam reach, broad reach, run).
