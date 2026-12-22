@@ -141,20 +141,33 @@ export function crossing(
   return { at, dir }
 }
 
+/** Start crossings within this of square to the wind (sin 15°) count as across the wind. */
+const ACROSS_WIND = Math.sin((15 * Math.PI) / 180)
+
 /**
- * Where and which way the start line is crossed: towards the first mark, or, when the start
- * side is forced (and the course does not lap round the pin), keeping the pin on that side.
+ * Where and which way the start line is crossed. Auto: heading upwind, so the start flows
+ * straight into the first beat; a line lying along the wind is crossed keeping the pin to
+ * port. Port / Stbd force the side the pin is kept on. Courses that lap round the pin keep
+ * crossing towards their mark.
  */
 export function startCrossing(course: Course): Crossing | null {
   const line = course.startLine
   if (!line || course.marks.length === 0) return null
   const c = crossing(line, course.marks[0], 'towards')
-  const side = course.startSide ?? 'auto'
-  if (side === 'auto' || lapPin(course)) return c
+  if (lapPin(course)) return c
+  const flip = { at: c.at, dir: mul(c.dir, -1) }
+  let side = course.startSide ?? 'auto'
+  if (side === 'auto') {
+    const w = (course.windFrom * Math.PI) / 180
+    const up = { x: Math.sin(w), y: -Math.cos(w) }
+    const upwind = c.dir.x * up.x + c.dir.y * up.y
+    if (Math.abs(upwind) >= ACROSS_WIND) return upwind > 0 ? c : flip
+    side = 'port'
+  }
   const pinRel = sub(line.pin, c.at)
   const left = { x: c.dir.y, y: -c.dir.x }
   const pinToPort = left.x * pinRel.x + left.y * pinRel.y > 0
-  return pinToPort === (side === 'port') ? c : { at: c.at, dir: mul(c.dir, -1) }
+  return pinToPort === (side === 'port') ? c : flip
 }
 
 /** The pin end can be selected: to set its rounding when lapping, else the start side. */

@@ -12,7 +12,7 @@ export const COLORS = {
   muted: '#6b6b6b',
   course: '#8b1a1a',
   /** Laylines and estimated beats. */
-  guide: '#e0a800',
+  guide: '#9a9a9a',
   /** Laylines. */
   layline: '#555555',
   /** Beach: pale ground with stipple dots, like the sand symbol on terrain maps. */

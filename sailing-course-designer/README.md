@@ -20,7 +20,7 @@ It opens in your browser and works offline. Your course is saved in that browser
   true compass direction: with the beach on, the top of the screen faces south. The committee boat lies head to wind,
   and new start lines are placed square to the wind.
 - **Beats**: every leg too close to the wind to sail directly gets laylines (dark grey dashes,
-  45° either side of downwind from its mark) and an estimated tacking course (yellow, with
+  45° either side of downwind from its mark) and an estimated tacking course (grey, with
   arrows): short central boards, then the last stretch up the layline on the tack that suits the
   rounding (starboard tack for a port rounding). After a mark it starts on the tack the boat
   reaches first while turning round that mark. The two buttons on the left edge show or hide
@@ -59,8 +59,9 @@ It opens in your browser and works offline. Your course is saved in that browser
   from the pin with the same radius as a mark rounding. The final lap finishes while
   rounding the pin. Tap the pin to select it and set its rounding (Auto / Port / Starboard).
 - **Start side**: on other courses, tap the pin end to choose which way the start line is
-  crossed: **Auto** heads towards the first mark; **Port** / **Stbd** cross it keeping the pin on
-  that side.
+  crossed: **Auto** crosses heading upwind, so the start flows straight into the first beat (a
+  line lying along the wind is crossed keeping the pin to port); **Port** / **Stbd** cross it
+  keeping the pin on that side. The bar shows which side the pin ends up on.
 - **Clear** (bin icon, top right): removes the start/finish lines and all marks in one tap;
   wind, beach and pavilion stay as they are. Undo brings the course back.
 - **Mark names** (Order panel): **By role** (default) names marks from the course shape and
