@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
-import { courseRoute, crossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, pinSelectable, resolveRoundings } from '../geometry'
+import { courseRoute, crossing, finishCrossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, pinSelectable, resolveRoundings } from '../geometry'
 import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, TACK_ANGLE, upwindVector } from '../wind'
 import { boomAngle, offWind, pointOfSail, tackNear, type Segment } from '../tack'
@@ -148,12 +148,19 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const routeMarks = [...marks.map((m) => ({ ...m, rounding: sides[m.id] })), ...(pin ? [pin] : [])]
   const route = courseRoute(course)
   const startPoint = center(course.startLine)
+  // Beat up to the finish too, when the last leg heads upwind to the line.
+  const finishPoint = finishCrossing(course)?.at ?? null
   const beatGuides = beats(
-    [...(startPoint ? [startPoint] : []), ...routeMarks],
+    [...(startPoint ? [startPoint] : []), ...routeMarks, ...(finishPoint ? [finishPoint] : [])],
     course.windFrom,
     course.startLine,
     [...(startPoint ? [undefined] : []), ...routeMarks.map((m) => m.rounding)],
   )
+  // No laylines for the finish: boats can finish anywhere along the line.
+  const isFinishBeat = (b: { path: Point[] }) => {
+    const end = b.path[b.path.length - 1]
+    return !!finishPoint && !!end && Math.hypot(end.x - finishPoint.x, end.y - finishPoint.y) < 0.5
+  }
   const up = upwindVector(course.windFrom)
   // Where the boats sail: reaching and running legs as drawn, beats as the estimated zig-zag.
   const cosTack = Math.cos((TACK_ANGLE * Math.PI) / 180)
@@ -408,6 +415,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       {beatGuides.map((beat, b) => (
         <g key={b} pointerEvents="none" stroke={COLORS.guide} fill="none" strokeLinecap="round" strokeLinejoin="round">
           {showLaylines &&
+            !isFinishBeat(beat) &&
             beat.laylines.map(([a, b], i) => (
               <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={COLORS.layline} strokeWidth={1} strokeDasharray="5 4" opacity={0.75} />
             ))}

@@ -64,7 +64,8 @@ It opens in your browser and works offline. Your course is saved in that browser
   keeping the pin on that side. The bar shows which side the pin ends up on.
 - **Finish direction**: a combined start/finish line is finished in the same direction it was
   started. If the last mark lies beyond the line, the course goes round outside the pin end and
-  crosses the line next to it. The turns onto the start and finish get a circled **G** too when they
+  crosses the line next to it. When the last leg heads upwind to the finish, the estimated beat is drawn
+  up to the line too (without laylines: boats can finish anywhere along it). The turns onto the start and finish get a circled **G** too when they
   swing through dead downwind.
 - **Clear** (bin icon, top right): removes the start/finish lines and all marks in one tap;
   wind, beach and pavilion stay as they are. Undo brings the course back.
