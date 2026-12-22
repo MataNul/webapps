@@ -19,7 +19,7 @@ It opens in your browser and works offline. Your course is saved in that browser
   in 15° steps (default: from the top of the screen, blowing down it). The label gives the
   true compass direction: with the beach on, the top of the screen faces south. The committee boat lies head to wind,
   and new start lines are placed square to the wind.
-- **Beats**: every leg too close to the wind to sail directly gets laylines (dark grey dashes,
+- **Beats**: every leg too close to the wind to sail directly gets laylines (dark grey dots,
   45° either side of downwind from its mark) and an estimated tacking course (grey long dashes, with
   arrows): short central boards, then the last stretch up the layline on the tack that suits the
   rounding (starboard tack for a port rounding). After a mark it starts on the tack the boat
