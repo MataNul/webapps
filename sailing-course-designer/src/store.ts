@@ -3,11 +3,11 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import { WORLD_MIN } from './constants'
 import { upwindVector } from './wind'
 import { syncPavilion } from './beach'
-import { PIN_ID } from './geometry'
+import { lapPin, PIN_ID } from './geometry'
 import type { Course, Line, LineKind, Mark, Point, RoundingSetting } from './model'
 
 const HISTORY_LIMIT = 100
-const emptyCourse: Course = { startLine: null, marks: [], separateFinish: false, finishLine: null, windFrom: 0, beach: true, pavilionAt: 0, nameByRole: true, pinRounding: 'auto' }
+const emptyCourse: Course = { startLine: null, marks: [], separateFinish: false, finishLine: null, windFrom: 0, beach: true, pavilionAt: 0, nameByRole: true, pinRounding: 'auto', startSide: 'auto' }
 
 /** A line square to the wind, committee boat on the starboard end (right, looking upwind). */
 const lineAt = (c: Point, windFrom: number): Line => {
@@ -170,7 +170,10 @@ export const useCourse = create<State>()(
             course: { ...s.course, marks: s.course.marks.map((m) => (m.id === id ? { ...m, x: p.x, y: p.y } : m)) },
           })),
         setRounding: (id, rounding) =>
-          id === PIN_ID ? commit((c) => ({ ...c, pinRounding: rounding })) : updateMark(id, { rounding }),
+          id === PIN_ID
+            ? // Lapping: how the pin is rounded. Otherwise: which side it is kept on at the start.
+              commit((c) => (lapPin(c) ? { ...c, pinRounding: rounding } : { ...c, startSide: rounding }))
+            : updateMark(id, { rounding }),
         renameMark: (id, name) => updateMark(id, { name }),
         deleteMark: (id) => {
           commit((c) => ({ ...c, marks: c.marks.filter((m) => m.id !== id) }))

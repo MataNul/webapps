@@ -43,6 +43,8 @@ export type Course = {
   nameByRole: boolean
   /** How the pin end is rounded when the course laps round it (single mark). */
   pinRounding: RoundingSetting
+  /** Which side the pin is kept on when crossing the start line (when not lapping the pin). */
+  startSide?: RoundingSetting
 }
 
 /** The line boats finish on, or null when there is none. */

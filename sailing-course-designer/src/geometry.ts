@@ -141,6 +141,25 @@ export function crossing(
   return { at, dir }
 }
 
+/**
+ * Where and which way the start line is crossed: towards the first mark, or, when the start
+ * side is forced (and the course does not lap round the pin), keeping the pin on that side.
+ */
+export function startCrossing(course: Course): Crossing | null {
+  const line = course.startLine
+  if (!line || course.marks.length === 0) return null
+  const c = crossing(line, course.marks[0], 'towards')
+  const side = course.startSide ?? 'auto'
+  if (side === 'auto' || lapPin(course)) return c
+  const pinRel = sub(line.pin, c.at)
+  const left = { x: c.dir.y, y: -c.dir.x }
+  const pinToPort = left.x * pinRel.x + left.y * pinRel.y > 0
+  return pinToPort === (side === 'port') ? c : { at: c.at, dir: mul(c.dir, -1) }
+}
+
+/** The pin end can be selected: to set its rounding when lapping, else the start side. */
+export const pinSelectable = (course: Course) => !!course.startLine && course.marks.length > 0
+
 /** A turning circle: the path point for direction `dir` is c + k * rightOf(dir). */
 type Stop = { c: Point; k: number }
 
@@ -422,7 +441,7 @@ export function courseRoute(course: Course): Route {
   return (
     (pin && course.startLine && buildLapRoute(course.startLine, routeMarks[0], pin)) ||
     buildRoute(
-      course.startLine && marks.length ? crossing(course.startLine, marks[0], 'towards') : null,
+      startCrossing(course),
       routeMarks,
       finishLine && marks.length && !pin ? crossing(finishLine, marks[marks.length - 1], 'away') : null,
       undefined,
