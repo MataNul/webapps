@@ -59,7 +59,8 @@ export function resolveRoundings(course: Course): Record<string, Rounding> {
   const center = (l: { boat: Point; pin: Point; pavilion?: boolean } | null) => (l ? lineCrossingPoint(l) : null)
   const start = center(course.startLine)
   const pin = lapPin(course)
-  const finish = pin ?? center(finishOf(course))
+  // Heading for the finish: its line, or the line end it goes round.
+  const finish = pin ?? finishCrossing(course)?.around ?? center(finishOf(course))
   const { marks } = course
   const out: Record<string, Rounding> = {}
   marks.forEach((m, i) => {
@@ -116,7 +117,8 @@ export function legAt(legs: Leg[], p: Point, reach: number): Leg | null {
 const LEAD_SHARE = 0.12
 
 /** Where and which way the route crosses a start or finish line (dir is a unit vector). */
-export type Crossing = { at: Point; dir: Point }
+/** `around`: the route turns round this point (a line end) onto the crossing, outside the line. */
+export type Crossing = { at: Point; dir: Point; around?: Point }
 
 /** Length of the straight run-in before the start line and run-out after the finish line. */
 export const LINE_RUN = 24
@@ -168,6 +170,25 @@ export function startCrossing(course: Course): Crossing | null {
   const left = { x: c.dir.y, y: -c.dir.x }
   const pinToPort = left.x * pinRel.x + left.y * pinRel.y > 0
   return pinToPort === (side === 'port') ? c : flip
+}
+
+/**
+ * Where and which way the finish is crossed. A combined start/finish line is finished in the
+ * same direction it was started: if the last mark lies beyond the line, the course goes
+ * round outside the pin end and crosses the line next to it.
+ */
+export function finishCrossing(course: Course): Crossing | null {
+  const line = finishOf(course)
+  const { marks } = course
+  if (!line || !marks.length || lapPin(course)) return null
+  const last = marks[marks.length - 1]
+  const start = course.separateFinish ? null : startCrossing(course)
+  if (!start) return crossing(line, last, 'away')
+  const rel = sub(last, start.at)
+  if (rel.x * start.dir.x + rel.y * start.dir.y <= 0) return start
+  const along = sub(line.boat, line.pin)
+  const at = add(line.pin, mul(along, LEG_OFFSET / (len(along) || 1)))
+  return { at, dir: start.dir, around: line.pin }
 }
 
 /** The pin end can be selected: to set its rounding when lapping, else the start side. */
@@ -226,7 +247,12 @@ export function buildRoute(
   const startStop = start
     ? pick(lineStops(start), (o) => sweptAround(o, start.at, onCircle(o, legDir(o, first))))
     : null
-  const finishStop = finish
+  const finishStop = finish?.around
+    ? {
+        c: finish.around,
+        k: Math.sign(rightOf(finish.dir).x * (finish.at.x - finish.around.x) + rightOf(finish.dir).y * (finish.at.y - finish.around.y)) * offset,
+      }
+    : finish
     ? pick(lineStops(finish), (o) => sweptAround(o, onCircle(o, legDir(last, o)), finish.at))
     : null
 
@@ -450,13 +476,14 @@ export function courseRoute(course: Course): Route {
   const { marks } = course
   const pin = lapPin(course)
   const routeMarks: RouteMark[] = [...marks.map((m) => ({ ...m, rounding: sides[m.id] })), ...(pin ? [pin] : [])]
-  const finishLine = finishOf(course)
+  const start = startCrossing(course)
+  const finish = finishCrossing(course)
   return (
     (pin && course.startLine && buildLapRoute(course.startLine, routeMarks[0], pin)) ||
     buildRoute(
-      startCrossing(course),
+      start,
       routeMarks,
-      finishLine && marks.length && !pin ? crossing(finishLine, marks[marks.length - 1], 'away') : null,
+      finish,
       undefined,
       pin ? marks[0] : null,
     )
