@@ -292,14 +292,19 @@ function BuoyIcon({ done }: { done: boolean }) {
   )
 }
 
-/** Toolbox (course order and settings), with the number of marks. */
+/** Crossed hammer and wrench (course order and settings), with the number of marks. */
 function ToolkitIcon({ count }: { count: number }) {
   return (
     <svg {...iconProps}>
-      <path d="M3 10 H18 V20 H3 Z" />
-      <path d="M8 10 V7.5 H13 V10" />
-      <path d="M3 14 H18" />
-      <path d="M9 13 V15 M12 13 V15" />
+      {/* Tools kept clear of the count badge in the top right corner */}
+      <g transform="translate(-1.5 2) scale(0.82)">
+      {/* Wrench: handle from bottom right, open jaw top left */}
+      <path d="M19.5 20.5 L10.2 11.2" strokeWidth={2.4} />
+      <path d="M10.2 11.2 A4 4 0 0 1 4.3 5.9 L7 8.6 L9.1 8 L9.7 5.9 L7 3.2 A4 4 0 0 1 12.3 9.1 Z" fill="currentColor" strokeWidth={1.2} />
+      {/* Hammer: handle from bottom left, head top right */}
+      <path d="M4.5 20.5 L14.2 10.8" strokeWidth={2.4} />
+      <path d="M11.6 8.2 L16.2 3.6 L20.4 7.8 L15.8 12.4 Z" fill="currentColor" strokeWidth={1.2} />
+      </g>
       {count > 0 && (
         <Badge>
           <text x="19" y="5" dy="0.35em" textAnchor="middle" fontSize="6.5" fontWeight="700" stroke="none">
