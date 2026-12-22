@@ -70,6 +70,8 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const lastTap = useRef<{ time: number; x: number; y: number } | null>(null)
+  // Last tap on a mark, for double tap to delete it.
+  const lastMarkTap = useRef<{ time: number; id: string } | null>(null)
   const holdTimer = useRef<number | null>(null)
   const cancelHold = () => {
     if (holdTimer.current !== null) window.clearTimeout(holdTimer.current)
@@ -293,8 +295,20 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
         addMark(p, leg?.index)
       }
       else select(null)
+    } else if (g.drag.kind === 'mark' && !g.moved) {
+      lastTap.current = null
+      // Double tap a mark to delete it (Undo brings it back).
+      const last = lastMarkTap.current
+      const id = g.drag.id
+      if (last && last.id === id && e.timeStamp - last.time < DOUBLE_TAP_MS) {
+        lastMarkTap.current = null
+        deleteMark(id)
+      } else {
+        lastMarkTap.current = { time: e.timeStamp, id }
+      }
     } else {
       lastTap.current = null
+      lastMarkTap.current = null
     }
   }
 

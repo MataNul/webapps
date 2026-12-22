@@ -47,7 +47,7 @@ It opens in your browser and works offline. Your course is saved in that browser
   **on a leg** to insert a mark into the course at that point, between the leg's two ends.
 - **+ Mark**: while on, every tap on the water drops a new mark (named 1, 2, 3…).
   Tap **Done adding** to stop.
-- **Tap and hold** a mark (about half a second, without dragging) to delete it; Undo brings it back.
+- **Double tap** a mark, or **tap and hold** it (about half a second, without dragging), to delete it; Undo brings it back.
 - **Drag** any mark to move it. It snaps gently into line (level with, or straight above/below)
   another mark when within a few pixels, with a faint guide line while snapped. Tap a mark to set its rounding or delete it:
   **Auto** (default) follows the turn the course makes there, so the line never loops around
