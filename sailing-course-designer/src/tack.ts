@@ -23,7 +23,12 @@ export function tackFor(heading: Point, up: Point): Tack {
 export type Segment = { a: Point; b: Point }
 
 /** The tack on the sailed segment nearest `p`, if one is within `maxDist`. */
-export function tackNear(p: Point, segments: Segment[], up: Point, maxDist: number): { tack: Tack; on: Point } | null {
+export function tackNear(
+  p: Point,
+  segments: Segment[],
+  up: Point,
+  maxDist: number,
+): { tack: Tack; on: Point; heading: Point } | null {
   let best: { d: number; seg: Segment; on: Point } | null = null
   for (const seg of segments) {
     const dx = seg.b.x - seg.a.x
@@ -36,5 +41,32 @@ export function tackNear(p: Point, segments: Segment[], up: Point, maxDist: numb
     if (d <= maxDist && (!best || d < best.d)) best = { d, seg, on }
   }
   if (!best) return null
-  return { tack: tackFor({ x: best.seg.b.x - best.seg.a.x, y: best.seg.b.y - best.seg.a.y }, up), on: best.on }
+  const heading = { x: best.seg.b.x - best.seg.a.x, y: best.seg.b.y - best.seg.a.y }
+  return { tack: tackFor(heading, up), on: best.on, heading }
+}
+
+/** Angle (degrees, 0..180) between the heading and where the wind comes from. */
+export function offWind(heading: Point, up: Point): number {
+  const l = Math.hypot(heading.x, heading.y) || 1
+  const c = (heading.x * up.x + heading.y * up.y) / l
+  return (Math.acos(Math.max(-1, Math.min(1, c))) * 180) / Math.PI
+}
+
+/** Point of sail for an angle off the wind (degrees). */
+export function pointOfSail(off: number): string {
+  if (off < 35) return 'in irons'
+  if (off < 60) return 'close-hauled'
+  if (off < 80) return 'close reach'
+  if (off < 105) return 'beam reach'
+  if (off < 160) return 'broad reach'
+  return 'run'
+}
+
+/**
+ * Boom angle off the centreline (degrees) for an angle off the wind: sheeted in close-hauled,
+ * eased out to about square on a run.
+ */
+export function boomAngle(off: number): number {
+  if (off < 35) return 0
+  return Math.max(5, Math.min(85, 8 + ((off - 45) / 135) * 77))
 }

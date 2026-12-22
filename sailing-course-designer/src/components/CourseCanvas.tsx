@@ -3,7 +3,7 @@ import { COLORS, GRID, WORLD_MIN } from '../constants'
 import { courseRoute, crossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, resolveRoundings } from '../geometry'
 import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, TACK_ANGLE, upwindVector } from '../wind'
-import { tackNear, type Segment } from '../tack'
+import { boomAngle, offWind, pointOfSail, tackNear, type Segment } from '../tack'
 import { type Line, type LineKind, type Point } from '../model'
 import { displayNames, gybeMarks, nearGybe, roundingAngles, type RoundingAngles } from '../roles'
 import { useCourse } from '../store'
@@ -529,24 +529,36 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           </g>
         )
       })}
-      {/* Estimated tack on the course under the mouse */}
-      {hover && hoverTack && (
-        <g pointerEvents="none">
-          <circle cx={hoverTack.on.x} cy={hoverTack.on.y} r={3 / scale} fill={COLORS.ink} />
-          <text
-            x={hover.x + 12 / scale}
-            y={hover.y - 12 / scale}
-            fontSize={13 / scale}
-            fontWeight={600}
-            fill={COLORS.ink}
-            stroke={COLORS.water}
-            strokeWidth={4 / scale}
-            paintOrder="stroke"
-          >
-            {hoverTack.tack}
-          </text>
-        </g>
-      )}
+      {/* Estimated tack and point of sail on the course under the mouse, with a little dinghy */}
+      {hover && hoverTack && (() => {
+        const off = offWind(hoverTack.heading, up)
+        const tackName = hoverTack.tack === 'Starboard tack' ? 'Stbd tack' : hoverTack.tack
+        const text = hoverTack.tack === 'Port tack' || hoverTack.tack === 'Starboard tack' ? `${tackName} · ${pointOfSail(off)}` : tackName
+        return (
+          <g pointerEvents="none">
+            <Dinghy
+              at={hoverTack.on}
+              heading={hoverTack.heading}
+              boom={boomAngle(off)}
+              // Sail sits to leeward: starboard tack puts it on the port side (-y in the boat's frame).
+              side={hoverTack.tack === 'Starboard tack' ? -1 : 1}
+              scale={scale}
+            />
+            <text
+              x={hover.x + 14 / scale}
+              y={hover.y - 14 / scale}
+              fontSize={13 / scale}
+              fontWeight={600}
+              fill={COLORS.ink}
+              stroke={COLORS.water}
+              strokeWidth={4 / scale}
+              paintOrder="stroke"
+            >
+              {text}
+            </text>
+          </g>
+        )
+      })()}
     </svg>
   )
 }
@@ -703,6 +715,42 @@ function GybeProtractor({ at, angles }: { at: Point; angles: RoundingAngles }) {
           {text}
         </text>
       )}
+    </g>
+  )
+}
+
+/**
+ * Stylised single-hander (ILCA-like) seen from above: hull along the heading, mast forward,
+ * sail from the mast to the boom end eased out to leeward. Sized in screen pixels.
+ */
+function Dinghy({ at, heading, boom, side, scale }: { at: Point; heading: Point; boom: number; side: number; scale: number }) {
+  const deg = (Math.atan2(heading.y, heading.x) * 180) / Math.PI
+  const b = (boom * Math.PI) / 180
+  const mast = { x: 5, y: 0 }
+  const L = 17
+  const end = { x: mast.x - Math.cos(b) * L, y: side * Math.sin(b) * L }
+  // Belly of the sail: bulge out to leeward of the mast–boom chord.
+  const mid = { x: (mast.x + end.x) / 2, y: (mast.y + end.y) / 2 }
+  const n = { x: -(end.y - mast.y) / L, y: (end.x - mast.x) / L }
+  const bulge = side * (boom < 1 ? 0 : 3)
+  const ctrl = { x: mid.x - n.x * bulge, y: mid.y - n.y * bulge }
+  return (
+    <g transform={`translate(${at.x} ${at.y}) rotate(${deg}) scale(${1 / scale})`}>
+      <path
+        d="M 14 0 C 10 -4 4 -5.5 -2 -5.5 L -13 -4.5 L -13 4.5 L -2 5.5 C 4 5.5 10 4 14 0 Z"
+        fill="#ffffff"
+        stroke={COLORS.ink}
+        strokeWidth={1.2}
+        strokeLinejoin="round"
+      />
+      <path
+        d={`M ${mast.x} ${mast.y} Q ${ctrl.x} ${ctrl.y} ${end.x} ${end.y}`}
+        fill="none"
+        stroke={COLORS.course}
+        strokeWidth={2}
+        strokeLinecap="round"
+      />
+      <circle cx={mast.x} cy={mast.y} r={1.6} fill={COLORS.ink} />
     </g>
   )
 }
