@@ -3,6 +3,18 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { viteSingleFile } from 'vite-plugin-singlefile'
+import { execSync } from 'node:child_process'
+
+// Build label: the GitHub Actions run number on deploys (counts up with every deploy), plus the
+// commit. Local builds show "dev" and the local commit.
+const sha = (process.env.GITHUB_SHA ?? (() => {
+  try {
+    return execSync('git rev-parse HEAD').toString().trim()
+  } catch {
+    return ''
+  }
+})()).slice(0, 7)
+const BUILD = `${process.env.GITHUB_RUN_NUMBER ? `build ${process.env.GITHUB_RUN_NUMBER}` : 'dev'}${sha ? ` · ${sha}` : ''}`
 
 // `vite build --mode standalone` makes one self-contained HTML file that opens
 // by double-click (no server, no tools). The normal build is the installable PWA.
@@ -11,6 +23,7 @@ export default defineConfig(({ mode }) => {
   return {
     // Relative base so the build works on GitHub Pages (served from /<repo>/) and locally.
     base: './',
+    define: { __BUILD__: JSON.stringify(BUILD) },
     build: standalone ? { outDir: 'standalone', emptyOutDir: true, copyPublicDir: false } : {},
     plugins: [
       react(),

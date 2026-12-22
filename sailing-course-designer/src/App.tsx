@@ -107,6 +107,9 @@ export default function App() {
             <GuideToggles />
           </div>
 
+          {/* Build number, to tell which version is running */}
+          <div className="pointer-events-none absolute right-2 bottom-1 rounded bg-white/80 px-1 text-[10px] text-neutral-500 select-none">{__BUILD__}</div>
+
           <div className="pointer-events-none absolute top-3 right-3">
             <WindControl />
           </div>
