@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import { useCourse } from '../store'
 
-/** Side buttons to show or hide the estimated beat and the laylines. */
+/** Side buttons to show or hide the guides: beat, laylines, gybe angles and the hover boat. */
 export function GuideToggles() {
   const showBeat = useCourse((s) => s.showBeat)
   const showLaylines = useCourse((s) => s.showLaylines)
   const showAngles = useCourse((s) => s.showAngles)
-  const { toggleBeat, toggleLaylines, toggleAngles } = useCourse.getState()
+  const showBoat = useCourse((s) => s.showBoat)
+  const { toggleBeat, toggleLaylines, toggleAngles, toggleBoat } = useCourse.getState()
   return (
     <div className="pointer-events-auto flex flex-col gap-2">
       <Toggle label="Estimated beat" on={showBeat} onClick={toggleBeat}>
@@ -20,12 +21,18 @@ export function GuideToggles() {
         <path d="M12 6.5 L4 20 M12 6.5 L20 20" strokeDasharray="0.01 3.2" strokeLinecap="round" strokeWidth={2.2} />
       </Toggle>
       <Toggle label="Gybe angles" on={showAngles} onClick={toggleAngles}>
-        {/* Run zone below a mark, with the headings in and out */}
-        <path d="M12 12 L9 21 L15 21 Z" fill="currentColor" stroke="none" opacity="0.35" />
-        <path d="M12 12 L12 21" strokeDasharray="2 2" />
-        <path d="M12 12 L4 6 M12 12 L21 9" />
-        <circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none" />
+        {/* Dashed wind line through a mark */}
+        <path d="M12 3 L12 21" strokeDasharray="2.5 2.5" />
+        <circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none" />
       </Toggle>
+      {/* Only where there is a mouse to hover with */}
+      <div className="hidden [@media(hover:hover)]:block">
+        <Toggle label="Boat under the mouse" on={showBoat} onClick={toggleBoat}>
+          {/* Dinghy from above with its sail */}
+          <path d="M12 3 C15 7 15.5 12 15 21 L9 21 C8.5 12 9 7 12 3 Z" />
+          <path d="M12 8 Q16 12 17.5 16" strokeLinecap="round" />
+        </Toggle>
+      </div>
     </div>
   )
 }

@@ -83,6 +83,7 @@ It opens in your browser and works offline. Your course is saved in that browser
   the course there, sail eased to leeward for the point of sail, with a label such as
   **Stbd tack · broad reach** (in irons, close-hauled, close reach, beam reach, broad reach, run).
   Reaches and runs use the legs as drawn; beats use the estimated zig-zag (even when hidden).
+  The fourth button on the left edge (shown only with a mouse) turns it on or off.
 - **Gybe angles**: a faint dashed red wind line centred on each mark (only on roundings within 20° of
   a gybe). The legs either side of the mark are already drawn, so the gap between a
   leg and this line is how far it could swing before forcing a gybe: the label gives the smallest

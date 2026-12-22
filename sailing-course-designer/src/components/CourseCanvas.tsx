@@ -87,6 +87,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const showBeat = useCourse((s) => s.showBeat)
   const showLaylines = useCourse((s) => s.showLaylines)
   const showAngles = useCourse((s) => s.showAngles)
+  const showBoat = useCourse((s) => s.showBoat)
   const { select, checkpoint, moveMark, setLine, addMark, movePavilion, deleteMark } = useCourse.getState()
 
   useLayoutEffect(() => {
@@ -583,7 +584,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
         )
       })}
       {/* Estimated tack and point of sail on the course under the mouse, with a little dinghy */}
-      {hover && hoverTack && (() => {
+      {showBoat && hover && hoverTack && (() => {
         const off = offWind(hoverTack.heading, up)
         const tackName = hoverTack.tack === 'Starboard tack' ? 'Stbd tack' : hoverTack.tack
         const text = hoverTack.tack === 'Port tack' || hoverTack.tack === 'Starboard tack' ? `${tackName} · ${pointOfSail(off)}` : tackName
@@ -736,6 +737,8 @@ const SAND_DOTS: [number, number, number][] = [
   [15.2, 8.2, 1.0],
 ]
 
+/** The hover boat's size relative to its drawing. */
+const DINGHY_SIZE = 0.8
 const PROTRACTOR_R = 56
 
 /**
@@ -781,7 +784,7 @@ function Dinghy({ at, heading, boom, side, scale }: { at: Point; heading: Point;
   const bulge = side * (boom < 1 ? 0 : 3)
   const ctrl = { x: mid.x - n.x * bulge, y: mid.y - n.y * bulge }
   return (
-    <g transform={`translate(${at.x} ${at.y}) rotate(${deg}) scale(${1 / scale})`}>
+    <g transform={`translate(${at.x} ${at.y}) rotate(${deg}) scale(${DINGHY_SIZE / scale})`}>
       <path
         d="M 14 0 C 10 -4 4 -5.5 -2 -5.5 L -13 -4.5 L -13 4.5 L -2 5.5 C 4 5.5 10 4 14 0 Z"
         fill="#ffffff"

@@ -61,8 +61,11 @@ type State = {
   showBeat: boolean
   showLaylines: boolean
   showAngles: boolean
+  /** Desktop: the little boat with tack and point of sail under the mouse. */
+  showBoat: boolean
   toggleBeat: () => void
   toggleAngles: () => void
+  toggleBoat: () => void
   toggleLaylines: () => void
 
   /** Save the current course to undo history (call once before a live edit such as a drag). */
@@ -114,6 +117,8 @@ export const useCourse = create<State>()(
         showLaylines: true,
         showAngles: true,
         toggleAngles: () => set((s) => ({ showAngles: !s.showAngles })),
+        showBoat: true,
+        toggleBoat: () => set((s) => ({ showBoat: !s.showBoat })),
         toggleBeat: () => set((s) => ({ showBeat: !s.showBeat })),
         toggleLaylines: () => set((s) => ({ showLaylines: !s.showLaylines })),
 
@@ -197,7 +202,7 @@ export const useCourse = create<State>()(
       name: 'sailing-course-designer',
       version: 7,
       storage: createJSONStorage(() => safeStorage),
-      partialize: (s) => ({ course: s.course, showBeat: s.showBeat, showLaylines: s.showLaylines, showAngles: s.showAngles }),
+      partialize: (s) => ({ course: s.course, showBeat: s.showBeat, showLaylines: s.showLaylines, showAngles: s.showAngles, showBoat: s.showBoat }),
       // Older courses lack newer fields: fill in defaults (finish on start line, wind from the top, beach along the bottom).
       migrate: (persisted, version) => {
         const old = (persisted as { course?: Partial<Course> } | undefined)?.course
