@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
-import { closedLoop, courseRoute, gateAlternatives, routeMarksOf, crossing, finishCrossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, pinSelectable } from '../geometry'
+import { closedLoop, courseRoute, routeMarksOf, crossing, finishCrossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, pinSelectable } from '../geometry'
 import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, TACK_ANGLE, upwindVector } from '../wind'
 import { boomAngle, offWind, pointOfSail, tackNear, type Segment } from '../tack'
@@ -542,21 +542,19 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           <path d={route.lead.d} fill="none" stroke="url(#lead-fade)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         </>
       )}
-      {/* Gates on Auto: the other way out too, either gate mark being the sailor's choice */}
-      {Object.entries(gateAlternatives(course)).map(([id, alt]) => (
-        <g key={`alt-${id}`} opacity={0.5} pointerEvents="none">
-          <path d={alt.d} fill="none" stroke={COLORS.course} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-          {alt.arrow && (
-            <path
-              d="M -5 -5 L 2 0 L -5 5"
-              fill="none"
-              stroke={COLORS.course}
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              transform={`translate(${alt.arrow.x} ${alt.arrow.y}) rotate(${alt.arrow.angle})`}
-            />
-          )}
+      {/* Gates left to the sailor's choice: the rounding of each gate mark */}
+      {route.forks?.map((fk, i) => (
+        <g key={`fork-${i}`} pointerEvents="none">
+          <path d={fk.d} fill="none" stroke={COLORS.course} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <path
+            d="M -5 -5 L 2 0 L -5 5"
+            fill="none"
+            stroke={COLORS.course}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            transform={`translate(${fk.arrow.x} ${fk.arrow.y}) rotate(${fk.arrow.angle})`}
+          />
         </g>
       ))}
       <path d={route.d} fill="none" stroke={COLORS.course} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
