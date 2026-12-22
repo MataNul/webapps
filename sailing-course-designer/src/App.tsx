@@ -28,7 +28,7 @@ export default function App() {
       ? { id: PIN_ID, name: 'Pin end', rounding: (lapping ? course.pinRounding : course.startSide) ?? 'auto', x: pin.x, y: pin.y }
       : (course.marks.find((m) => m.id === selectedId) ?? null)
   const angles = selected ? roundingAngles(course)[selected.id] : undefined
-  // Which side the pin ends up on at the start (Auto picks an upwind crossing).
+  // Which side the pin ends up on at the start (Auto crosses towards the first mark).
   const start = startCrossing(course)
   const pinToPort = start && course.startLine
     ? start.dir.y * (course.startLine.pin.x - start.at.x) - start.dir.x * (course.startLine.pin.y - start.at.y) > 0

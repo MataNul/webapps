@@ -59,8 +59,9 @@ It opens in your browser and works offline. Your course is saved in that browser
   from the pin with the same radius as a mark rounding. The final lap finishes while
   rounding the pin. Tap the pin to select it and set its rounding (Auto / Port / Starboard).
 - **Start side**: on other courses, tap the pin end to choose which way the start line is
-  crossed: **Auto** crosses heading upwind, so the start flows straight into the first beat (a
-  line lying along the wind is crossed keeping the pin to port); **Port** / **Stbd** cross it
+  crossed: **Auto** crosses towards the first mark, so the start flows straight onto the first
+  leg (on a beat that is the upwind crossing); a first mark lying almost along the line keeps the
+  pin to port; **Port** / **Stbd** cross it
   keeping the pin on that side. The bar shows which side the pin ends up on.
 - **Finish direction**: a combined start/finish line is finished in the same direction it was
   started. If the last mark lies beyond the line, the course goes round outside the pin end and
