@@ -7,7 +7,7 @@ import { WindControl } from './components/WindControl'
 import { Legend } from './components/Legend'
 import { GuideToggles } from './components/GuideToggles'
 import { displayNames, roundingAngles } from './roles'
-import { lapPin, PIN_ID, pinSelectable } from './geometry'
+import { lapPin, PIN_ID } from './geometry'
 import type { Mark } from './model'
 import { useCourse } from './store'
 
@@ -19,18 +19,15 @@ export default function App() {
   const canUndo = useCourse((s) => s.past.length > 0)
   const canRedo = useCourse((s) => s.future.length > 0)
   const selectedId = useCourse((s) => s.selectedId)
-  const pin = pinSelectable(course) ? course.startLine!.pin : null
-  // The pin end acts as a mark when the course laps round it (always with one mark; with
-  // more marks only when set to Port or Stbd).
+  const pin = lapPin(course)
+  // The pin end acts as a mark when the course laps round it.
   const selected: Mark | null =
     selectedId === PIN_ID && pin
       ? { id: PIN_ID, name: 'Pin end', rounding: course.pinRounding ?? 'auto', x: pin.x, y: pin.y }
       : (course.marks.find((m) => m.id === selectedId) ?? null)
   const angles = selected ? roundingAngles(course)[selected.id] : undefined
   const gybeStatus = !angles
-    ? selected?.id === PIN_ID && !lapPin(course)
-      ? 'Crossed, not rounded'
-      : null
+    ? null
     : angles.gybe
       ? 'Gybe'
       : angles.toGybe !== null && angles.toGybe <= Math.PI / 4

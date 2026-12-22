@@ -58,9 +58,6 @@ It opens in your browser and works offline. Your course is saved in that browser
   loop, and the start crosses the line square-on near the pin and curves onto the leg up
   from the pin with the same radius as a mark rounding. The final lap finishes while
   rounding the pin. Tap the pin to select it and set its rounding (Auto / Port / Starboard).
-- **Pin rounding on longer courses**: when the finish is the start line, tap the pin end to
-  select it. **Auto** leaves it as a line that is crossed; **Port** or **Stbd** makes it a mark
-  rounded at the end of every lap, with the course heading back up to the first mark.
 - **Clear** (bin icon, top right): removes the start/finish lines and all marks in one tap;
   wind, beach and pavilion stay as they are. Undo brings the course back.
 - **Mark names** (Order panel): **By role** (default) names marks from the course shape and

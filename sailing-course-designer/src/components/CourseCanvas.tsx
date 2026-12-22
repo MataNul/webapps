@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
-import { courseRoute, crossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, pinSelectable, resolveRoundings } from '../geometry'
+import { courseRoute, crossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, resolveRoundings } from '../geometry'
 import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, TACK_ANGLE, upwindVector } from '../wind'
 import { boomAngle, offWind, pointOfSail, tackNear, type Segment } from '../tack'
@@ -142,9 +142,8 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const names = displayNames(course)
   const gybes = gybeMarks(course)
   const marks = course.marks
-  // Laps round the pin end (one mark, or the pin set to Port/Stbd): it counts as a mark.
+  // One mark, same start and finish: laps round the pin end, which counts as a mark.
   const pin = lapPin(course)
-  const canPickPin = pinSelectable(course)
   const routeMarks = [...marks.map((m) => ({ ...m, rounding: sides[m.id] })), ...(pin ? [pin] : [])]
   const route = courseRoute(course)
   const startPoint = center(course.startLine)
@@ -338,12 +337,12 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
           className="cursor-grab"
           onPointerDown={(e) => {
             // Laps round the pin: it is rounded like a mark, so tapping it selects it.
-            if (canPickPin && which === 'start') select(PIN_ID)
+            if (pin && which === 'start') select(PIN_ID)
             begin(e, { kind: 'lineEnd', which, end: 'pin', grab: grabOffset(e, line.pin), line })
           }}
         >
           <circle cx={line.pin.x} cy={line.pin.y} r={HIT_RADIUS} fill="transparent" />
-          {canPickPin && which === 'start' && selectedId === PIN_ID && (
+          {pin && which === 'start' && selectedId === PIN_ID && (
             <circle cx={line.pin.x} cy={line.pin.y} r={MARK_RADIUS + 6} fill="none" stroke={COLORS.ink} strokeWidth={1} />
           )}
           <circle cx={line.pin.x} cy={line.pin.y} r={5} fill={COLORS.water} stroke={COLORS.ink} strokeWidth={1.5} />
