@@ -376,14 +376,15 @@ function StartLineIcon({ remove }: { remove: boolean }) {
   );
 }
 
-/** A racing buoy on the water with a plus (a tick while placing marks). */
+/** An inflatable tetrahedron racing mark on the water with a plus (a tick while placing marks). */
 function BuoyIcon({ done }: { done: boolean }) {
   return (
     <svg {...iconProps}>
       <path d="M3 20.5 C5 19.3 7 19.3 9 20.5 S13 21.7 15 20.5 S19 19.3 21 20.5" />
-      <path d="M8.5 19 L10.5 9.5 H13.5 L15.5 19 Z" />
-      <path d="M9.4 14.8 H14.6" />
-      <path d="M12 9.5 V7" />
+      {/* Inflatable tetrahedron mark: two faces, the right one shaded */}
+      <path d="M11 5 L4.5 18.5 Q10 20.2 17.5 18.5 Z" />
+      <path d="M11 5 L12.2 19.4" />
+      <path d="M11 5 L17.5 18.5 Q14.8 19.2 12.2 19.4 Z" fill="currentColor" fillOpacity={0.35} />
       <Badge>
         {done ? (
           <path d="M17.5 4.5 L19 6.1 L21.7 3.1" strokeWidth={1.6} fill="none" />

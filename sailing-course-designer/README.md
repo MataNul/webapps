@@ -55,7 +55,7 @@ It opens in your browser and works offline. Your course is saved in that browser
   draggable finish line.
 - **Double-tap** the water to drop a mark there (added at the end of the course). Double-tap
   **on a leg** to insert a mark into the course at that point, between the leg's two ends.
-- **+ Mark** (on phones: buoy button with a plus; a tick while on): while on, every tap on the water drops a new mark (named 1, 2, 3…).
+- **+ Mark** (on phones: inflatable tetrahedron mark button with a plus; a tick while on): while on, every tap on the water drops a new mark (named 1, 2, 3…).
   Tap **Done adding** to stop.
 - **Double tap** a mark, or **tap and hold** it (about half a second, without dragging), to delete it; Undo brings it back.
 - **Drag** any mark to move it. It snaps gently into line (level with, or straight above/below)
