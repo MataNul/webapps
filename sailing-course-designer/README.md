@@ -84,9 +84,9 @@ It opens in your browser and works offline. Your course is saved in that browser
   **Stbd tack · broad reach** (in irons, close-hauled, close reach, beam reach, broad reach, run).
   Reaches and runs use the legs as drawn; beats use the estimated zig-zag (even when hidden).
 - **Gybe angles**: a subtle red arc on each mark within 45° of a gybe (and the pin end when
-  lapping). It runs from the outgoing leg round to dead downwind, labelled with the degrees of
-  turn left before a gybe, and gets stronger the closer it is. On a gybe mark it covers how far
-  past dead downwind the rounding goes, labelled **gybe**.
+  lapping), from the incoming heading round to dead downwind in the rounding direction, labelled
+  with that angle. An outgoing leg inside the arc is no gybe; one beyond its end is a gybe. The
+  arc gets stronger the closer the rounding is to a gybe.
   The third button on the left edge turns them off for all marks (the selected mark still shows
   its own). The bar at the bottom says **Gybe**, how many degrees more turn would make it one
   (e.g. "12° to gybe", within 45°), or **No gybe**.

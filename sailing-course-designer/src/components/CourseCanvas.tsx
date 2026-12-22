@@ -744,25 +744,24 @@ const PROTRACTOR_R = 56
  * far it is from becoming one.
  */
 function GybeProtractor({ at, angles }: { at: Point; angles: RoundingAngles }) {
-  const { out, port, downwind, turn, toDownwind, gybe, toGybe } = angles
+  const { into, port, toDownwind, gybe, toGybe } = angles
   const R = PROTRACTOR_R
   const ray = (theta: number, r: number) => ({ x: at.x + Math.cos(theta) * r, y: at.y + Math.sin(theta) * r })
   const deg = (rad: number) => Math.round((rad * 180) / Math.PI)
   // Port roundings turn anticlockwise on screen (heading angle falling), starboard clockwise.
   const dirSign = port ? -1 : 1
-  // Not a gybe: the arc runs on from the outgoing heading by the turn still left before the
-  // bow reaches dead downwind. A gybe: from dead downwind to the outgoing heading (how far past).
-  const [from, span] = gybe
-    ? [downwind, turn - toDownwind]
-    : [Math.atan2(out.y, out.x), toGybe ?? 0]
-  if (!gybe && toGybe === null) return null
+  // From the incoming heading round to dead downwind, in the rounding direction: an outgoing
+  // leg inside this arc is no gybe, one beyond its end is.
+  const from = Math.atan2(into.y, into.x)
+  const span = toDownwind
   const to = from + dirSign * span
+  if (span < 1e-3 || span >= 2 * Math.PI - 1e-3) return null
   const p1 = ray(from, R)
   const p2 = ray(to, R)
   const large = span > Math.PI ? 1 : 0
   const sweep = dirSign > 0 ? 1 : 0
   // Closer to a gybe = stronger.
-  const closeness = gybe ? 1 : Math.max(0, 1 - span / GYBE_NEAR)
+  const closeness = gybe ? 1 : Math.max(0, 1 - (toGybe ?? GYBE_NEAR) / GYBE_NEAR)
   const labelAt = ray(from + (dirSign * span) / 2, R + 14)
   return (
     <g pointerEvents="none">
@@ -788,7 +787,7 @@ function GybeProtractor({ at, angles }: { at: Point; angles: RoundingAngles }) {
         fontWeight={gybe ? 600 : 500}
         fill={gybe ? COLORS.course : COLORS.muted}
       >
-        {gybe ? 'gybe' : `${deg(span)}°`}
+        {`${deg(span)}°`}
       </text>
     </g>
   )
