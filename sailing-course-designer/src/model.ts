@@ -8,8 +8,15 @@ export type RoundingSetting = Rounding | 'auto'
 export type Mark = Point & {
   id: string
   name: string
+  /** For a gate: port = go round the left-hand gate mark, starboard = the right-hand one. */
   rounding: RoundingSetting
+  /** A gate: two marks at (x, y) ± gate. Boats sail between them and round either one. */
+  gate?: Point
 }
+
+/** The two marks of a gate (or null for a single mark). */
+export const gateEnds = (m: Mark): [Point, Point] | null =>
+  m.gate ? [{ x: m.x + m.gate.x, y: m.y + m.gate.y }, { x: m.x - m.gate.x, y: m.y - m.gate.y }] : null
 
 /** A start or finish line between the committee boat end and the pin end. */
 export type Line = {

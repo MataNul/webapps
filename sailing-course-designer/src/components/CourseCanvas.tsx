@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
-import { closedLoop, courseRoute, crossing, finishCrossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, pinSelectable, resolveRoundings } from '../geometry'
+import { closedLoop, courseRoute, routeMarksOf, crossing, finishCrossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, pinSelectable, resolveRoundings } from '../geometry'
 import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, TACK_ANGLE, upwindVector } from '../wind'
 import { boomAngle, offWind, pointOfSail, tackNear, type Segment } from '../tack'
-import { type Line, type LineKind, type Point } from '../model'
+import { gateEnds, type Line, type LineKind, type Point } from '../model'
 import { displayNames, GYBE_NEAR, gybeMargin, gybeMarks, lineTurnGybes, nearGybe, roundingAngles, type RoundingAngles } from '../roles'
 import { useCourse } from '../store'
 
@@ -41,6 +41,7 @@ const BEACH_SNAP = 6
 type Drag =
   | { kind: 'background' }
   | { kind: 'mark'; id: string; grab: Point }
+  | { kind: 'gateEnd'; id: string; end: 0 | 1; grab: Point }
   | { kind: 'lineEnd'; which: LineKind; end: 'boat' | 'pin'; grab: Point; line: Line }
   | { kind: 'line'; which: LineKind; grab: Point; line: Line }
   | { kind: 'pavilion'; grab: number }
@@ -110,7 +111,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const showLaylines = useCourse((s) => s.showLaylines)
   const showAngles = useCourse((s) => s.showAngles)
   const showBoat = useCourse((s) => s.showBoat)
-  const { select, checkpoint, moveMark, setLine, addMark, movePavilion, deleteMark } = useCourse.getState()
+  const { select, checkpoint, moveMark, moveGateEnd, setLine, addMark, movePavilion, deleteMark } = useCourse.getState()
 
   useLayoutEffect(() => {
     const el = svgRef.current
@@ -137,7 +138,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     // More room at the top, where the legend and wind dial sit over the map.
     const mTop = FIT_TOP_PX / s0
     const pts: Point[] = [
-      ...course.marks,
+      ...course.marks.flatMap((m) => gateEnds(m) ?? [m]),
       ...[course.startLine, course.separateFinish ? course.finishLine : null].flatMap((l) => (l ? [l.pin, l.boat] : [])),
     ]
     for (const p of pts) {
@@ -168,7 +169,8 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   // One mark, same start and finish: laps round the pin end, which counts as a mark.
   const pin = lapPin(course)
   const canPickPin = pinSelectable(course)
-  const routeMarks = [...marks.map((m) => ({ ...m, rounding: sides[m.id] })), ...(pin ? [pin] : [])]
+  // Turning points in order; a gate turns round whichever of its two marks it is rounded by.
+  const routeMarks = routeMarksOf(course)
   const route = courseRoute(course)
   const startPoint = center(course.startLine)
   // Beat up to the finish too, when the last leg heads upwind to the line.
@@ -257,7 +259,9 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     }
     const p = toWorld(e.clientX, e.clientY)
     const d = g.drag
-    if (d.kind === 'mark') {
+    if (d.kind === 'gateEnd') {
+      moveGateEnd(d.id, d.end, { x: p.x - d.grab.x, y: p.y - d.grab.y })
+    } else if (d.kind === 'mark') {
       // Subtle snap: line up exactly with another mark when within a few pixels.
       const target = { x: p.x - d.grab.x, y: p.y - d.grab.y }
       const reach = MARK_SNAP_PX / scale
@@ -329,7 +333,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
         addMark(p, leg?.index)
       }
       else select(null)
-    } else if (g.drag.kind === 'mark' && !g.moved) {
+    } else if ((g.drag.kind === 'mark' || g.drag.kind === 'gateEnd') && !g.moved) {
       lastTap.current = null
       // Double tap a mark to delete it (Undo brings it back).
       const last = lastMarkTap.current
@@ -604,7 +608,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       {/* Angle diagrams (all marks, or just the selected one): how close each rounding is to a gybe */}
       {(() => {
         const angles = roundingAngles(course)
-        return [...marks, ...(pin ? [pin] : [])]
+        return routeMarks
           .filter((m) => angles[m.id] && nearGybe(angles[m.id]) && (showAngles || m.id === selectedId))
           .map((m) => <GybeProtractor key={m.id} at={m} angles={angles[m.id]} />)
       })()}
@@ -615,25 +619,52 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
         {guides.y !== null && <line x1={left} y1={guides.y} x2={left + vw} y2={guides.y} />}
       </g>
 
-      {/* Marks */}
+      {/* Marks; a gate is two marks with a faint line between them */}
       {course.marks.map((m) => {
         const selected = m.id === selectedId
-        const dir = route.labelDir[m.id] ?? { x: 0.7, y: -0.7 }
+        const ends = gateEnds(m)
+        // The label sits by the mark the route turns round (for a gate, the one it rounds),
+        // and for a gate on its outer side, clear of the line between the two marks.
+        const at = routeMarks.find((r) => r.id === m.id) ?? m
+        const out = { x: at.x - m.x, y: at.y - m.y }
+        const outLen = Math.hypot(out.x, out.y)
+        const dir = ends && outLen > 1 ? { x: out.x / outLen, y: out.y / outLen } : (route.labelDir[m.id] ?? { x: 0.7, y: -0.7 })
         return (
-          <g
-            key={m.id}
-            className="cursor-grab"
-            onPointerDown={(e) => {
-              select(m.id)
-              begin(e, { kind: 'mark', id: m.id, grab: grabOffset(e, m) })
-            }}
-          >
-            <circle cx={m.x} cy={m.y} r={HIT_RADIUS} fill="transparent" />
-            {selected && <circle cx={m.x} cy={m.y} r={MARK_RADIUS + 6} fill="none" stroke={COLORS.ink} strokeWidth={1} />}
-            <circle cx={m.x} cy={m.y} r={MARK_RADIUS} fill={COLORS.ink} />
+          <g key={m.id} className="cursor-grab">
+            {ends && (
+              <line
+                x1={ends[0].x}
+                y1={ends[0].y}
+                x2={ends[1].x}
+                y2={ends[1].y}
+                stroke={COLORS.ink}
+                strokeWidth={1}
+                strokeDasharray="2 4"
+                opacity={0.45}
+                pointerEvents="none"
+              />
+            )}
+            {(ends ?? [m]).map((e, end) => (
+              <g
+                key={end}
+                onPointerDown={(ev) => {
+                  // A selected gate: drag one of its marks to set its width and angle.
+                  if (ends && selected) {
+                    begin(ev, { kind: 'gateEnd', id: m.id, end: end as 0 | 1, grab: grabOffset(ev, e) })
+                    return
+                  }
+                  select(m.id)
+                  begin(ev, { kind: 'mark', id: m.id, grab: grabOffset(ev, m) })
+                }}
+              >
+                <circle cx={e.x} cy={e.y} r={HIT_RADIUS} fill="transparent" />
+                {selected && <circle cx={e.x} cy={e.y} r={MARK_RADIUS + 6} fill="none" stroke={COLORS.ink} strokeWidth={1} />}
+                <circle cx={e.x} cy={e.y} r={MARK_RADIUS} fill={COLORS.ink} />
+              </g>
+            ))}
             <text
-              x={m.x + dir.x * (LABEL_DISTANCE - 6)}
-              y={m.y + dir.y * LABEL_DISTANCE}
+              x={at.x + dir.x * (LABEL_DISTANCE - 6)}
+              y={at.y + dir.y * LABEL_DISTANCE}
               dy="0.35em"
               textAnchor={dir.x > 0.4 ? 'start' : dir.x < -0.4 ? 'end' : 'middle'}
               fontSize={12}
@@ -641,7 +672,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
               fill={COLORS.ink}
               pointerEvents="none"
             >
-              {names[m.id]}
+              {ends ? `${names[m.id]} gate` : names[m.id]}
             </text>
           </g>
         )

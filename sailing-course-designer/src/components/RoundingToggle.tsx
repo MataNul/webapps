@@ -2,10 +2,17 @@ import { resolveRoundings } from '../geometry'
 import type { Mark, RoundingSetting } from '../model'
 import { useCourse } from '../store'
 
-const OPTIONS: { value: RoundingSetting; short: string; mid: string; long: string }[] = [
+type Option = { value: RoundingSetting; short: string; mid: string; long: string }
+const OPTIONS: Option[] = [
   { value: 'auto', short: 'A', mid: 'Auto', long: 'Auto' },
   { value: 'port', short: 'P', mid: 'Port', long: 'Port' },
   { value: 'starboard', short: 'S', mid: 'Stbd', long: 'Starboard' },
+]
+/** A gate: which of its marks to go round, left or right as seen sailing in. */
+const GATE_OPTIONS: Option[] = [
+  { value: 'auto', short: 'A', mid: 'Auto', long: 'Auto' },
+  { value: 'port', short: 'L', mid: 'Left', long: 'Left mark' },
+  { value: 'starboard', short: 'R', mid: 'Right', long: 'Right mark' },
 ]
 
 export function RoundingToggle({ mark, compact = false, small = false }: { mark: Mark; compact?: boolean; small?: boolean }) {
@@ -19,7 +26,7 @@ export function RoundingToggle({ mark, compact = false, small = false }: { mark:
       aria-label={`Rounding for mark ${mark.name}`}
       className="flex shrink-0 overflow-hidden rounded-md border border-neutral-300"
     >
-      {OPTIONS.map((o) => {
+      {(mark.gate ? GATE_OPTIONS : OPTIONS).map((o) => {
         const on = mark.rounding === o.value
         const autoPick = auto && o.value === resolved
         return (
@@ -27,8 +34,8 @@ export function RoundingToggle({ mark, compact = false, small = false }: { mark:
             key={o.value}
             role="radio"
             aria-checked={on}
-            aria-label={o.value === 'auto' ? `Auto (currently ${resolved})` : o.long}
-            title={o.value === 'auto' ? 'Follow the turn, so there is no loop around the mark' : undefined}
+            aria-label={o.value === 'auto' ? `Auto (currently ${mark.gate ? (resolved === 'port' ? 'left mark' : 'right mark') : resolved})` : o.long}
+            title={o.value === 'auto' ? (mark.gate ? 'Go round the gate mark on the inside of the turn' : 'Follow the turn, so there is no loop around the mark') : mark.gate ? `Exit round the ${o.long.toLowerCase()} (${o.value} rounding)` : undefined}
             onClick={(e) => {
               e.stopPropagation()
               if (!on) setRounding(mark.id, o.value)

@@ -1,4 +1,4 @@
-import { finishOf, type Course, type Point, type Rounding } from './model'
+import { finishOf, gateEnds, type Course, type Point, type Rounding } from './model'
 
 /** Distance between a leg line and the mark it rounds (world units). */
 export const LEG_OFFSET = 36
@@ -530,12 +530,43 @@ export function buildLapRoute(
   return { d, arrows, labelDir, lead: { d: leadD, from, to: E }, legs }
 }
 
-/** The route as drawn for a course: laps round the pin with one mark, else start, marks, finish. */
-export function courseRoute(course: Course): Route {
+/**
+ * The points the route turns round, in order, each with its resolved side. A gate turns
+ * round one of its two marks: the left-hand one (seen arriving) for port, the right-hand
+ * one for starboard, so the route passes between them. Laps add the pin at the end.
+ */
+export function routeMarksOf(course: Course): RouteMark[] {
   const sides = resolveRoundings(course)
   const { marks } = course
+  const loop = closedLoop(course)
+  const start = course.startLine ? lineCrossingPoint(course.startLine) : null
+  const out: RouteMark[] = []
+  marks.forEach((m, i) => {
+    const rounding = sides[m.id]
+    const ends = gateEnds(m)
+    if (!ends) {
+      out.push({ ...m, rounding })
+      return
+    }
+    // Heading in: from the previous turning point (or the start); with none, towards the next mark.
+    const prev = i > 0 ? out[i - 1] : loop ? marks[marks.length - 1] : start
+    const next = i < marks.length - 1 ? marks[i + 1] : loop ? marks[0] : null
+    const d = prev ? sub(m, prev) : next ? sub(next, m) : { x: 0, y: -1 }
+    const left = (p: Point) => d.y * (p.x - m.x) - d.x * (p.y - m.y) > 0
+    const [a, b] = ends
+    const leftEnd = left(a) ? a : b
+    const rightEnd = leftEnd === a ? b : a
+    out.push({ ...m, ...(rounding === 'port' ? leftEnd : rightEnd), rounding })
+  })
   const pin = lapPin(course)
-  const routeMarks: RouteMark[] = [...marks.map((m) => ({ ...m, rounding: sides[m.id] })), ...(pin ? [pin] : [])]
+  return pin ? [...out, pin] : out
+}
+
+/** The route as drawn for a course: laps round the pin with one mark, else start, marks, finish. */
+export function courseRoute(course: Course): Route {
+  const pin = lapPin(course)
+  const { marks } = course
+  const routeMarks = routeMarksOf(course)
   const start = startCrossing(course)
   const finish = finishCrossing(course)
   if (closedLoop(course)) return buildLoopRoute(routeMarks)

@@ -58,6 +58,7 @@ export default function App() {
     placeStartLine,
     removeStartLine,
     deleteMark,
+    setGate,
     select,
     clearCourse,
   } = useCourse.getState();
@@ -168,6 +169,24 @@ export default function App() {
                 )}
               </span>
               <RoundingToggle mark={selected} small />
+              {selected.id !== PIN_ID && (
+                <button
+                  onClick={() => setGate(selected.id, !selected.gate)}
+                  aria-pressed={!!selected.gate}
+                  aria-label={selected.gate ? "Make a single mark" : "Make a gate"}
+                  title={selected.gate ? "Gate: tap for a single mark" : "Make a gate (two marks)"}
+                  className={`flex h-8 shrink-0 items-center gap-1 rounded-md border px-1.5 text-xs font-medium ${
+                    selected.gate ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 text-neutral-600"
+                  }`}
+                >
+                  <svg width="18" height="12" viewBox="0 0 18 12" aria-hidden>
+                    <circle cx="3" cy="6" r="2.4" fill="currentColor" />
+                    <circle cx="15" cy="6" r="2.4" fill="currentColor" />
+                    <path d="M6 6 H12" stroke="currentColor" strokeWidth="1.2" strokeDasharray="1.5 1.5" />
+                  </svg>
+                  <span className="hidden sm:inline">Gate</span>
+                </button>
+              )}
               {selected.id !== PIN_ID && (
                 <button
                   onClick={() => deleteMark(selected.id)}

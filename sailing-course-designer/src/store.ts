@@ -7,6 +7,8 @@ import { lapPin, PIN_ID } from './geometry'
 import type { Course, Line, LineKind, Mark, Point, RoundingSetting } from './model'
 
 const HISTORY_LIMIT = 100
+/** Half the width of a new gate (world units): two marks 80 apart. */
+const GATE_HALF_WIDTH = 40
 const emptyCourse: Course = { startLine: null, marks: [], separateFinish: false, finishLine: null, windFrom: 0, beach: true, pavilionAt: 0, nameByRole: true, pinRounding: 'auto', startSide: 'auto' }
 
 /** A line square to the wind, committee boat on the starboard end (right, looking upwind). */
@@ -92,6 +94,10 @@ type State = {
   /** Live update without history; pair with checkpoint(). */
   moveMark: (id: string, p: Point) => void
   setRounding: (id: string, rounding: RoundingSetting) => void
+  /** Turn a mark into a gate (two marks square to the wind) or back into a single mark. */
+  setGate: (id: string, on: boolean) => void
+  /** Live update without history; pair with checkpoint(). Moves one gate mark, the other stays. */
+  moveGateEnd: (id: string, end: 0 | 1, p: Point) => void
   renameMark: (id: string, name: string) => void
   deleteMark: (id: string) => void
   reorderMarks: (fromIndex: number, toIndex: number) => void
@@ -179,6 +185,33 @@ export const useCourse = create<State>()(
             ? // Lapping: how the pin is rounded. Otherwise: which side it is kept on at the start.
               commit((c) => (lapPin(c) ? { ...c, pinRounding: rounding } : { ...c, startSide: rounding }))
             : updateMark(id, { rounding }),
+        setGate: (id, on) =>
+          commit((c) => ({
+            ...c,
+            marks: c.marks.map((m) => {
+              if (m.id !== id) return m
+              if (!on) {
+                const { gate: _gate, ...single } = m
+                return single
+              }
+              const up = upwindVector(c.windFrom)
+              return { ...m, gate: { x: -up.y * GATE_HALF_WIDTH, y: up.x * GATE_HALF_WIDTH } }
+            }),
+          })),
+        moveGateEnd: (id, end, p) =>
+          set((s) => ({
+            course: {
+              ...s.course,
+              marks: s.course.marks.map((m) => {
+                if (m.id !== id || !m.gate) return m
+                // The other gate mark stays put; the gate's centre is midway between them.
+                const sign = end === 0 ? -1 : 1
+                const other = { x: m.x + sign * m.gate.x, y: m.y + sign * m.gate.y }
+                const half = { x: (p.x - other.x) / 2, y: (p.y - other.y) / 2 }
+                return { ...m, x: other.x + half.x, y: other.y + half.y, gate: end === 0 ? half : { x: -half.x, y: -half.y } }
+              }),
+            },
+          })),
         renameMark: (id, name) => updateMark(id, { name }),
         deleteMark: (id) => {
           commit((c) => ({ ...c, marks: c.marks.filter((m) => m.id !== id) }))
