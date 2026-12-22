@@ -28,9 +28,23 @@ export function lineCrossingPoint(line: { boat: Point; pin: Point; pavilion?: bo
 
 export type Arrow = Point & { angle: number }
 /** A mark with its side already decided (see resolveRoundings). */
-/** `radius`: turning circle (default the usual offset); a gate uses half its width, so the
- * legs in and out pass through the middle of the gate. */
-export type RouteMark = Point & { id: string; rounding: Rounding; radius?: number }
+/**
+ * `radius`: turning circle (default the usual offset). A gate also has `via`, its middle: the
+ * route sails in through it, then curves off (radius `viaRadius`) towards the gate mark.
+ */
+export type RouteMark = Point & { id: string; rounding: Rounding; radius?: number; via?: Point; viaRadius?: number }
+
+/** Route items: a gate is two, its middle (`via`) and then its mark. */
+type Item = { m: RouteMark; i: number; via: boolean }
+const itemsOf = (marks: RouteMark[]): Item[] =>
+  marks.flatMap((m, i) => [...(m.via ? [{ m, i, via: true }] : []), { m, i, via: false }])
+
+/** The turning circle a gate's route curves off on: through the gate's middle, heading dIn. */
+const viaStop = (m: RouteMark, dIn: Point): { c: Point; k: number } => {
+  const r = m.viaRadius ?? LEG_OFFSET
+  const port = m.rounding === 'port'
+  return { c: add(m.via!, mul(port ? leftOf(dIn) : rightOf(dIn), r)), k: port ? r : -r }
+}
 
 /** Id used for the pin end when it acts as a mark. */
 export const PIN_ID = 'pin'
@@ -272,7 +286,13 @@ export function buildRoute(
     ? pick(lineStops(finish), (o) => sweptAround(o, onCircle(o, legDir(last, o)), finish.at))
     : null
 
-  const stops: Stop[] = [...(startStop ? [startStop] : []), ...marks.map(markStop), ...(finishStop ? [finishStop] : [])]
+  // A gate's middle needs the heading in, from the stop before it (none: sail straight to the mark).
+  const items = itemsOf(marks).filter((it, n) => !it.via || n > 0 || startStop)
+  const stops: Stop[] = startStop ? [startStop] : []
+  for (const it of items) {
+    stops.push(it.via ? viaStop(it.m, legDir(stops[stops.length - 1], { c: it.m.via!, k: 0 })) : markStop(it.m))
+  }
+  if (finishStop) stops.push(finishStop)
   const legDirs: Point[] = stops.slice(1).map((b, j) => legDir(stops[j], b))
 
   const arrows: Arrow[] = []
@@ -314,12 +334,13 @@ export function buildRoute(
 
   const pieces: NonNullable<Route['pieces']> = {}
   const markOffset = startStop ? 1 : 0
-  marks.forEach((mark, i) => {
-    const pieceFrom = pos
-    let pieceArc = ''
-    const s = i + markOffset
+  let pieceFrom: Point = pos
+  let pieceStart = 0
+  items.forEach(({ m: mark, i, via }, n) => {
+    const s = n + markOffset
     const stop = stops[s]
     const port = mark.rounding === 'port'
+    const afterVia = n > 0 && items[n - 1].via
     const dIn: Point | null = s > 0 ? legDirs[s - 1] : null
     // Last mark without a finish: towards the next lap, or a quarter turn in the rounding direction.
     const dOut: Point | null =
@@ -333,20 +354,26 @@ export function buildRoute(
       const entry = onCircle(stop, dIn)
       d += ` L ${f(entry.x)} ${f(entry.y)}`
       legs.push({ a: pos, b: entry, index: i })
-      arrows.push({ ...midpoint(pos, entry), angle: angleOf(dIn) })
+      // No arrow on the short way from a gate's middle to its mark.
+      if (!afterVia) arrows.push({ ...midpoint(pos, entry), angle: angleOf(dIn) })
       pos = entry
     }
+    // A mark's piece starts where it is entered (a gate: at its middle).
+    if (!afterVia) {
+      pieceFrom = pos
+      pieceStart = d.length
+    }
 
-    if (dIn && dOut) {
+    if (dIn && dOut && via) {
+      arcTo(stop, onCircle(stop, dOut))
+    } else if (dIn && dOut) {
       // Label goes opposite the middle of the rounding arc.
-      const arcStart = d.length
       const mid = arcTo(stop, onCircle(stop, dOut))
-      pieceArc = d.slice(arcStart)
       if (s + 1 < stops.length) {
         const exit = pos
         const next = onCircle(stops[s + 1], legDirs[s])
         pieces[mark.id] = {
-          d: `M ${f(pieceFrom.x)} ${f(pieceFrom.y)} L ${f(onCircle(stop, dIn).x)} ${f(onCircle(stop, dIn).y)}${pieceArc} L ${f(next.x)} ${f(next.y)}`,
+          d: `M ${f(pieceFrom.x)} ${f(pieceFrom.y)}${d.slice(pieceStart)} L ${f(next.x)} ${f(next.y)}`,
           arrow: { ...midpoint(exit, next), angle: angleOf(legDirs[s]) },
         }
       }
@@ -360,7 +387,7 @@ export function buildRoute(
         }
         arrows.push({ ...pos, angle: angleOf(dOut) })
       }
-    } else if (dOut) {
+    } else if (dOut && !via) {
       // First mark with no start line: label on the side away from the path.
       labelDir[mark.id] = mul(rightOf(dOut), port ? -1 : 1)
     }
@@ -392,12 +419,7 @@ export function buildRoute(
  * (last mark back to the first) has `index` marks.length, so a mark placed on it goes last.
  */
 export function buildLoopRoute(marks: RouteMark[], offset = LEG_OFFSET): Route {
-  const n = marks.length
-  if (n < 2) return { d: '', arrows: [], labelDir: {}, lead: null, legs: [] }
-  const stops: Stop[] = marks.map((m) => {
-    const r = m.radius ?? offset
-    return { c: m, k: m.rounding === 'port' ? r : -r }
-  })
+  if (marks.length < 2) return { d: '', arrows: [], labelDir: {}, lead: null, legs: [] }
   const legDir = (a: Stop, b: Stop): Point => {
     const diff = sub(b.c, a.c)
     const dist = len(diff)
@@ -405,12 +427,26 @@ export function buildLoopRoute(marks: RouteMark[], offset = LEG_OFFSET): Route {
     const angle = Math.atan2(diff.y, diff.x) + Math.asin(ratio)
     return { x: Math.cos(angle), y: Math.sin(angle) }
   }
+  const markStop = (m: RouteMark): Stop => {
+    const r = m.radius ?? offset
+    return { c: m, k: m.rounding === 'port' ? r : -r }
+  }
+  const items = itemsOf(marks)
+  const n = items.length
+  // A gate's middle needs the heading in from the stop before it (wrapping round the loop).
+  const lastMark = markStop(marks[marks.length - 1])
+  const stops: Stop[] = []
+  for (const it of items) {
+    const prev = stops.length ? stops[stops.length - 1] : lastMark
+    stops.push(it.via ? viaStop(it.m, legDir(prev, { c: it.m.via!, k: 0 })) : markStop(it.m))
+  }
   const onCircle = (stop: Stop, dir: Point) => add(stop.c, mul(rightOf(dir), stop.k))
-  // legDirs[i]: from mark i to mark i + 1 (the last one closes the loop).
-  const legDirs = stops.map((a, i) => legDir(a, stops[(i + 1) % n]))
+  // legDirs[j]: from stop j to stop j + 1 (the last one closes the loop).
+  const legDirs = stops.map((a, j) => legDir(a, stops[(j + 1) % n]))
   const arrows: Arrow[] = []
   const labelDir: Record<string, Point> = {}
   const legs: Leg[] = []
+  const pieces: NonNullable<Route['pieces']> = {}
   let pos = onCircle(stops[0], legDirs[0])
   let d = `M ${f(pos.x)} ${f(pos.y)}`
   const arcTo = (stop: Stop, to: Point) => {
@@ -422,23 +458,30 @@ export function buildLoopRoute(marks: RouteMark[], offset = LEG_OFFSET): Route {
     pos = to
     return anticlockwise ? aFrom - swept / 2 : aFrom + swept / 2
   }
-  const pieces: NonNullable<Route['pieces']> = {}
+  let pieceFrom = pos
+  let pieceStart = d.length
   for (let j = 1; j <= n; j++) {
-    const i = j % n
+    const k = j % n
+    const { m, i, via } = items[k]
+    const afterVia = items[j - 1].via
     const dIn = legDirs[j - 1]
-    const pieceFrom = pos
-    const entry = onCircle(stops[i], dIn)
+    const entry = onCircle(stops[k], dIn)
     d += ` L ${f(entry.x)} ${f(entry.y)}`
-    legs.push({ a: pos, b: entry, index: j })
-    arrows.push({ ...midpoint(pos, entry), angle: angleOf(dIn) })
+    // The closing leg (into the first mark) goes last in the order.
+    legs.push({ a: pos, b: entry, index: k === 0 || (k === 1 && afterVia) ? marks.length : i })
+    if (!afterVia) arrows.push({ ...midpoint(pos, entry), angle: angleOf(dIn) })
     pos = entry
-    const arcStart = d.length
-    const mid = arcTo(stops[i], onCircle(stops[i], legDirs[i]))
-    labelDir[marks[i].id] = { x: -Math.cos(mid), y: -Math.sin(mid) }
-    const next = onCircle(stops[(i + 1) % n], legDirs[i])
-    pieces[marks[i].id] = {
-      d: `M ${f(pieceFrom.x)} ${f(pieceFrom.y)} L ${f(entry.x)} ${f(entry.y)}${d.slice(arcStart)} L ${f(next.x)} ${f(next.y)}`,
-      arrow: { ...midpoint(pos, next), angle: angleOf(legDirs[i]) },
+    if (!afterVia) {
+      pieceFrom = pos
+      pieceStart = d.length
+    }
+    const mid = arcTo(stops[k], onCircle(stops[k], legDirs[k]))
+    if (via) continue
+    labelDir[m.id] = { x: -Math.cos(mid), y: -Math.sin(mid) }
+    const next = onCircle(stops[(k + 1) % n], legDirs[k])
+    pieces[m.id] = {
+      d: `M ${f(pieceFrom.x)} ${f(pieceFrom.y)}${d.slice(pieceStart)} L ${f(next.x)} ${f(next.y)}`,
+      arrow: { ...midpoint(pos, next), angle: angleOf(legDirs[k]) },
     }
   }
   return { d: d + ' Z', arrows, labelDir, lead: null, legs, pieces }
@@ -587,7 +630,17 @@ export function routeMarksOf(course: Course): RouteMark[] {
     const [a, b] = ends
     const leftEnd = left(a) ? a : b
     const rightEnd = leftEnd === a ? b : a
-    out.push({ ...m, ...(rounding === 'port' ? leftEnd : rightEnd), rounding, radius: Math.hypot(m.gate!.x, m.gate!.y) })
+    // In through the middle, then round the mark no wider than any other mark (nor than the
+    // gate allows), turning off the middle on a smaller curve.
+    const half = Math.hypot(m.gate!.x, m.gate!.y)
+    out.push({
+      ...m,
+      ...(rounding === 'port' ? leftEnd : rightEnd),
+      rounding,
+      radius: Math.min(LEG_OFFSET, half * 0.8),
+      via: { x: m.x, y: m.y },
+      viaRadius: Math.min(LEG_OFFSET, half * 0.4),
+    })
   })
   const pin = lapPin(course)
   return pin ? [...out, pin] : out

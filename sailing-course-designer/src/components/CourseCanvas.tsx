@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
-import { closedLoop, courseRoute, gateAlternatives, routeMarksOf, crossing, finishCrossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, pinSelectable, resolveRoundings } from '../geometry'
+import { closedLoop, courseRoute, gateAlternatives, routeMarksOf, crossing, finishCrossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, pinSelectable } from '../geometry'
 import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, TACK_ANGLE, upwindVector } from '../wind'
 import { boomAngle, offWind, pointOfSail, tackNear, type Segment } from '../tack'
@@ -162,7 +162,6 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const { scale, vw, vh, left, top } = view
 
   const center = (l: Line | null) => (l ? lineCrossingPoint(l) : null)
-  const sides = resolveRoundings(course)
   const names = displayNames(course)
   const gybes = gybeMarks(course)
   const marks = course.marks
@@ -608,11 +607,13 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
       )}
 
       {/* Gybes: a circled G where the rounding swings through dead downwind */}
-      {[...marks, ...(pin ? [pin] : [])]
+      {routeMarks
         .filter((m) => gybes.has(m.id))
         .map((m) => {
           const down = { x: -up.x, y: -up.y }
-          const k = sides[m.id] === 'port' ? LEG_OFFSET : -LEG_OFFSET
+          // On the mark's own turning circle (for a gate, the gate mark it rounds).
+          const r = m.radius ?? LEG_OFFSET
+          const k = m.rounding === 'port' ? r : -r
           // On the turning circle the path heading `down` sits at m + k * rightOf(down).
           const at = { x: m.x - down.y * k, y: m.y + down.x * k }
           return <GybeBadge key={m.id} at={at} />
