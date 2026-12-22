@@ -102,7 +102,7 @@ It opens in your browser and works offline. Your course is saved in that browser
   its own). The bar at the bottom says **Gybe**, how many degrees more turn would make it one
   (e.g. "12° to gybe", within 20°), or **No gybe**.
 - **Legend** (top left): explains the G, laylines and estimated beat when they are on the map.
-- **Order** (hammer and wrench button with the mark count, opens the side panel; always visible on wide screens): drag the ⋮⋮ handle to reorder
+- **Order** (on phones: settings sliders button with the mark count, opens the side panel; always visible on wide screens): drag the ⋮⋮ handle to reorder
   marks, tap a name to rename it.
 - The course fades in at the start, crosses the start line square-on (with a short run-in) and curves smoothly
   towards the first mark; it approaches the finish on a curve and crosses it square-on
