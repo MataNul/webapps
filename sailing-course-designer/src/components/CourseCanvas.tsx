@@ -5,7 +5,7 @@ import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y
 import { beats, TACK_ANGLE, upwindVector } from '../wind'
 import { boomAngle, offWind, pointOfSail, tackNear, type Segment } from '../tack'
 import { type Line, type LineKind, type Point } from '../model'
-import { displayNames, gybeMarks, lineTurnGybes, nearGybe, roundingAngles, type RoundingAngles } from '../roles'
+import { displayNames, GYBE_NEAR, gybeMarks, lineTurnGybes, nearGybe, roundingAngles, type RoundingAngles } from '../roles'
 import { useCourse } from '../store'
 
 type View = { scale: number; vw: number; vh: number; left: number; top: number }
@@ -736,7 +736,7 @@ const SAND_DOTS: [number, number, number][] = [
   [15.2, 8.2, 1.0],
 ]
 
-const PROTRACTOR_R = 80
+const PROTRACTOR_R = 56
 
 /**
  * Around a mark: dead downwind, the headings in and out
@@ -744,30 +744,52 @@ const PROTRACTOR_R = 80
  * far it is from becoming one.
  */
 function GybeProtractor({ at, angles }: { at: Point; angles: RoundingAngles }) {
-  const { into, downwind, gybe, toGybe } = angles
+  const { out, port, downwind, turn, toDownwind, gybe, toGybe } = angles
   const R = PROTRACTOR_R
   const ray = (theta: number, r: number) => ({ x: at.x + Math.cos(theta) * r, y: at.y + Math.sin(theta) * r })
   const deg = (rad: number) => Math.round((rad * 180) / Math.PI)
-  const inHeading = Math.atan2(into.y, into.x)
-  // Threshold: the wind line through the mark. Turning the bow past it is a gybe.
-  const end = ray(downwind, R)
-  const tip = ray(downwind, R + 8)
-  const side = (s: number) => ray(downwind + s * 0.09, R - 2)
-  const inEnd = ray(inHeading, R * 0.8)
-  const labelAt = ray(downwind, R + 22)
-  const text = gybe ? 'gybe' : toGybe !== null ? `${deg(toGybe)}° to gybe` : null
+  // Port roundings turn anticlockwise on screen (heading angle falling), starboard clockwise.
+  const dirSign = port ? -1 : 1
+  // Not a gybe: the arc runs on from the outgoing heading by the turn still left before the
+  // bow reaches dead downwind. A gybe: from dead downwind to the outgoing heading (how far past).
+  const [from, span] = gybe
+    ? [downwind, turn - toDownwind]
+    : [Math.atan2(out.y, out.x), toGybe ?? 0]
+  if (!gybe && toGybe === null) return null
+  const to = from + dirSign * span
+  const p1 = ray(from, R)
+  const p2 = ray(to, R)
+  const large = span > Math.PI ? 1 : 0
+  const sweep = dirSign > 0 ? 1 : 0
+  // Closer to a gybe = stronger.
+  const closeness = gybe ? 1 : Math.max(0, 1 - span / GYBE_NEAR)
+  const labelAt = ray(from + (dirSign * span) / 2, R + 14)
   return (
     <g pointerEvents="none">
-      {/* Wind line (threshold) with an arrow pointing downwind */}
-      <line x1={at.x} y1={at.y} x2={end.x} y2={end.y} stroke={COLORS.ink} strokeWidth={1} strokeDasharray="3 3" opacity={0.6} />
-      <path d={`M ${tip.x} ${tip.y} L ${side(1).x} ${side(1).y} L ${side(-1).x} ${side(-1).y} Z`} fill={COLORS.ink} opacity={0.6} />
-      {/* Incoming heading carried on through the mark */}
-      <line x1={at.x} y1={at.y} x2={inEnd.x} y2={inEnd.y} stroke={COLORS.ink} strokeWidth={1} opacity={0.45} />
-      {text && (
-        <text x={labelAt.x} y={labelAt.y} dy="0.35em" textAnchor="middle" fontSize={11} fontWeight={gybe ? 600 : 500} fill={gybe ? COLORS.course : COLORS.muted}>
-          {text}
-        </text>
-      )}
+      <path
+        d={`M ${at.x} ${at.y} L ${p1.x} ${p1.y} A ${R} ${R} 0 ${large} ${sweep} ${p2.x} ${p2.y} Z`}
+        fill={COLORS.course}
+        opacity={0.04 + 0.08 * closeness}
+      />
+      <path
+        d={`M ${p1.x} ${p1.y} A ${R} ${R} 0 ${large} ${sweep} ${p2.x} ${p2.y}`}
+        fill="none"
+        stroke={COLORS.course}
+        strokeWidth={2.5}
+        strokeLinecap="round"
+        opacity={0.2 + 0.45 * closeness}
+      />
+      <text
+        x={labelAt.x}
+        y={labelAt.y}
+        dy="0.35em"
+        textAnchor="middle"
+        fontSize={11}
+        fontWeight={gybe ? 600 : 500}
+        fill={gybe ? COLORS.course : COLORS.muted}
+      >
+        {gybe ? 'gybe' : `${deg(span)}°`}
+      </text>
     </g>
   )
 }

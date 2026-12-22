@@ -83,10 +83,10 @@ It opens in your browser and works offline. Your course is saved in that browser
   the course there, sail eased to leeward for the point of sail, with a label such as
   **Stbd tack · broad reach** (in irons, close-hauled, close reach, beam reach, broad reach, run).
   Reaches and runs use the legs as drawn; beats use the estimated zig-zag (even when hidden).
-- **Gybe angles**: a faint diagram on each mark (and the pin end when lapping) shows the gybe
-  threshold: the wind line through the mark (dashed, arrow pointing downwind) and the incoming
-  heading carried on through the mark. It is labelled **gybe**, or "N° to gybe"; marks more than 45°
-  from a gybe show no diagram.
+- **Gybe angles**: a subtle red arc on each mark within 45° of a gybe (and the pin end when
+  lapping). It runs from the outgoing leg round to dead downwind, labelled with the degrees of
+  turn left before a gybe, and gets stronger the closer it is. On a gybe mark it covers how far
+  past dead downwind the rounding goes, labelled **gybe**.
   The third button on the left edge turns them off for all marks (the selected mark still shows
   its own). The bar at the bottom says **Gybe**, how many degrees more turn would make it one
   (e.g. "12° to gybe", within 45°), or **No gybe**.
