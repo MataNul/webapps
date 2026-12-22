@@ -5,7 +5,7 @@ import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y
 import { beats, TACK_ANGLE, upwindVector } from '../wind'
 import { boomAngle, offWind, pointOfSail, tackNear, type Segment } from '../tack'
 import { type Line, type LineKind, type Point } from '../model'
-import { displayNames, GYBE_NEAR, gybeMarks, lineTurnGybes, nearGybe, roundingAngles, type RoundingAngles } from '../roles'
+import { displayNames, GYBE_NEAR, gybeMargin, gybeMarks, lineTurnGybes, nearGybe, roundingAngles, type RoundingAngles } from '../roles'
 import { useCourse } from '../store'
 
 type View = { scale: number; vw: number; vh: number; left: number; top: number }
@@ -744,53 +744,22 @@ const PROTRACTOR_R = 56
  * far it is from becoming one.
  */
 function GybeProtractor({ at, angles }: { at: Point; angles: RoundingAngles }) {
-  const { into, out, port, downwind, turn, toDownwind, gybe, toGybe, inMargin } = angles
+  const { downwind, gybe } = angles
+  const margin = gybeMargin(angles)
   const R = PROTRACTOR_R
-  const ray = (theta: number, r: number) => ({ x: at.x + Math.cos(theta) * r, y: at.y + Math.sin(theta) * r })
-  const deg = (rad: number) => Math.round((rad * 180) / Math.PI)
-  // Port roundings turn anticlockwise on screen (heading angle falling), starboard clockwise.
-  const dirSign = port ? -1 : 1
-  /** Wedge from heading `from` turning by `span` (signed by `sign`), with a label. */
-  const wedge = (key: string, from: number, span: number, sign: number, text: string, strength: number) => {
-    if (span < 1e-3) {
-      // Right on the edge: just the label.
-      const l = ray(from, R + 16)
-      return (
-        <text key={key} x={l.x} y={l.y} dy="0.35em" textAnchor="middle" fontSize={11} fontWeight={600} fill={COLORS.course}>
-          {text}
-        </text>
-      )
-    }
-    const p1 = ray(from, R)
-    const p2 = ray(from + sign * span, R)
-    const arc = `A ${R} ${R} 0 ${span > Math.PI ? 1 : 0} ${sign > 0 ? 1 : 0} ${p2.x} ${p2.y}`
-    const labelAt = ray(from + (sign * span) / 2, R + 16)
-    return (
-      <g key={key}>
-        <path d={`M ${at.x} ${at.y} L ${p1.x} ${p1.y} ${arc} Z`} fill={COLORS.course} opacity={0.05 + 0.12 * strength} />
-        <path d={`M ${p1.x} ${p1.y} ${arc}`} fill="none" stroke={COLORS.course} strokeWidth={2.5} strokeLinecap="round" opacity={0.25 + 0.5 * strength} />
-        <text x={labelAt.x} y={labelAt.y} dy="0.35em" textAnchor="middle" fontSize={11} fontWeight={600} fill={strength >= 1 ? COLORS.course : COLORS.muted}>
-          {text}
-        </text>
-      </g>
-    )
-  }
-  const near = (m: number) => Math.max(0, 1 - m / GYBE_NEAR)
+  const ray = (r: number) => ({ x: at.x + Math.cos(downwind) * r, y: at.y + Math.sin(downwind) * r })
+  // Just the gybe line: dead downwind from the mark. The legs either side of the mark are
+  // already drawn, so the gap between a leg and this line is the margin before a gybe.
+  const strength = gybe ? 1 : Math.max(0, 1 - (margin ?? GYBE_NEAR) / GYBE_NEAR)
+  const start = ray(MARK_RADIUS + 3)
+  const end = ray(R)
+  const labelAt = ray(R + 12)
   return (
     <g pointerEvents="none">
-      {gybe
-        ? // A gybe: how far past dead downwind the outgoing leg goes.
-          wedge('past', downwind, turn - toDownwind, dirSign, 'gybe', 1)
-        : [
-            // Outgoing leg: turn it this much further and the rounding passes dead downwind.
-            toGybe !== null && toGybe <= GYBE_NEAR
-              ? wedge('out', Math.atan2(out.y, out.x), toGybe, dirSign, `${deg(toGybe)}° to gybe`, near(toGybe))
-              : null,
-            // Incoming leg (a run): swing it this much back across dead downwind and it gybes.
-            inMargin !== null && inMargin <= GYBE_NEAR
-              ? wedge('in', Math.atan2(into.y, into.x), inMargin, -dirSign, `${deg(inMargin)}° to gybe`, near(inMargin))
-              : null,
-          ]}
+      <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={COLORS.course} strokeWidth={1.5} strokeLinecap="round" opacity={0.35 + 0.55 * strength} />
+      <text x={labelAt.x} y={labelAt.y} dy="0.35em" textAnchor="middle" fontSize={11} fontWeight={600} fill={gybe ? COLORS.course : COLORS.muted}>
+        {gybe ? 'gybe' : `${Math.round(((margin ?? 0) * 180) / Math.PI)}° to gybe`}
+      </text>
     </g>
   )
 }
