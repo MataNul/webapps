@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
-import { closedLoop, courseRoute, routeMarksOf, crossing, finishCrossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, pinSelectable } from '../geometry'
+import { closedLoop, courseCrossings, courseRoute, routeMarksOf, crossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, pinSelectable } from '../geometry'
 import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, TACK_ANGLE, upwindVector } from '../wind'
 import { boomAngle, offWind, pointOfSail, tackNear, type Segment } from '../tack'
@@ -171,9 +171,10 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   // Turning points in order; a gate turns round whichever of its two marks it is rounded by.
   const routeMarks = routeMarksOf(course)
   const route = courseRoute(course)
-  const startPoint = center(course.startLine)
+  const crossings = courseCrossings(course)
+  const startPoint = crossings.start?.at ?? center(course.startLine)
   // Beat up to the finish too, when the last leg heads upwind to the line.
-  const finishPoint = finishCrossing(course)?.at ?? null
+  const finishPoint = crossings.finish?.at ?? null
   // A closed loop (no lines) beats back to the first mark too.
   const loopBack = closedLoop(course) ? [routeMarks[0]] : []
   const beatGuides = beats(

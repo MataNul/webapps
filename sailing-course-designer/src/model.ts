@@ -52,6 +52,9 @@ export type Course = {
   pinRounding: RoundingSetting
   /** Which side the pin is kept on when crossing the start line (when not lapping the pin). */
   startSide?: RoundingSetting
+  /** Straighten the legs: cross the start and finish lines where the first and last legs run
+   * straight to and from their marks, instead of curving from the middle of the line. */
+  straightLegs?: boolean
 }
 
 /** The line boats finish on, or null when there is none. */

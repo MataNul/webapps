@@ -1,4 +1,4 @@
-import { finishOf, gateEnds, type Course, type Point, type Rounding } from './model'
+import { finishOf, gateEnds, type Course, type Line, type Point, type Rounding } from './model'
 
 /** Distance between a leg line and the mark it rounds (world units). */
 export const LEG_OFFSET = 36
@@ -286,6 +286,40 @@ export function finishCrossing(course: Course): Crossing | null {
   const at = add(line.pin, mul(along, LEG_OFFSET / (len(along) || 1)))
   return { at, dir: start.dir, around: line.pin }
 }
+
+/**
+ * The start and finish crossings as sailed. With straight legs, each slides along its line
+ * (keeping clear of the ends) to where the boat can sail square-on straight to the first mark,
+ * or straight from the last, with no curve at the line.
+ */
+export function courseCrossings(course: Course): { start: Crossing | null; finish: Crossing | null } {
+  const start = startCrossing(course)
+  const finish = finishCrossing(course)
+  if (!course.straightLegs || lapPin(course)) return { start, finish }
+  const marks = routeMarksOf(course)
+  const slide = (cr: Crossing | null, line: Line | null, m: RouteMark | undefined, ahead: 1 | -1): Crossing | null => {
+    if (!cr || !line || !m || cr.around) return cr
+    const r = m.radius ?? LEG_OFFSET
+    // Where the path passes the mark heading cr.dir (a gate: through its middle).
+    const p0 = m.via ?? add(m, mul(rightOf(cr.dir), m.rounding === 'port' ? r : -r))
+    const u = sub(line.boat, line.pin)
+    const l2 = u.x * u.x + u.y * u.y
+    if (l2 < 1) return cr
+    const margin = Math.min(0.45, LINE_END_CLEAR / Math.sqrt(l2))
+    const t = Math.max(margin, Math.min(1 - margin, ((p0.x - line.pin.x) * u.x + (p0.y - line.pin.y) * u.y) / l2))
+    const at = add(line.pin, mul(u, t))
+    // Only when the mark is still on the right side of the line (ahead of the start, behind the finish).
+    const rel = sub(m, at)
+    return (rel.x * cr.dir.x + rel.y * cr.dir.y) * ahead > 0 ? { ...cr, at } : cr
+  }
+  return {
+    start: slide(start, course.startLine, marks[0], 1),
+    finish: slide(finish, finishOf(course), marks[marks.length - 1], -1),
+  }
+}
+
+/** Straight legs keep the crossing at least this far from either end of a line. */
+const LINE_END_CLEAR = 14
 
 /** The pin end can be selected: to set its rounding when lapping, else the start side. */
 /** No start and no finish line: the course is a closed loop round all the marks. */
@@ -727,8 +761,7 @@ export function courseRoute(course: Course): Route {
   const pin = lapPin(course)
   const { marks } = course
   const routeMarks = routeMarksOf(course)
-  const start = startCrossing(course)
-  const finish = finishCrossing(course)
+  const { start, finish } = courseCrossings(course)
   if (closedLoop(course)) return buildLoopRoute(routeMarks)
   return (
     (pin && course.startLine && buildLapRoute(course.startLine, routeMarks[0], pin)) ||

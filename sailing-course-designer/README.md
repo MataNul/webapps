@@ -42,6 +42,11 @@ It opens in your browser and works offline. Your course is saved in that browser
   after a small gap a single leg on from between the two towards the next mark. **Left** or **Right** (as seen sailing in) fixes the gate mark.
   Drag a gate to move it; once it is selected, drag either of its marks to change its width and
   angle. Tap the gate button again to make it a single mark.
+- **Legs: Curved / Straight** (side panel): with Straight, the start and finish crossings slide
+  along their lines (keeping clear of the ends) to where the first leg can run square-on straight
+  from the line to the first mark, and the last leg straight from the last mark over the finish.
+  Where the line is not long enough for that, the crossing goes as close as it can, so the curve
+  at the line is as small as possible. Curved (the default) crosses at the middle of the line.
 - **View**: beach and open water use the same scale and framing, so switching only swaps the
   sand for water. When a mark or line end is off screen, the view zooms out (never in) to fit the
   whole course; while you drag, the view holds still and refits when you let go.

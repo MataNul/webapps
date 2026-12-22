@@ -86,6 +86,7 @@ type State = {
 
   setBeach: (on: boolean) => void
   setNameByRole: (on: boolean) => void
+  setStraightLegs: (on: boolean) => void
   /** Live update without history; pair with checkpoint(). */
   movePavilion: (along: number) => void
 
@@ -163,6 +164,7 @@ export const useCourse = create<State>()(
         setWind: (windFrom) => set((s) => ({ course: { ...s.course, windFrom: ((Math.round(windFrom) % 360) + 360) % 360 } })),
 
         setNameByRole: (nameByRole) => commit((c) => ({ ...c, nameByRole })),
+        setStraightLegs: (straightLegs) => commit((c) => ({ ...c, straightLegs })),
         setBeach: (beach) => commit((c) => syncPavilion({ ...c, beach })),
         movePavilion: (along) => set((s) => ({ course: syncPavilion({ ...s.course, pavilionAt: Math.round(along) }) })),
 

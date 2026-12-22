@@ -23,7 +23,8 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
   const course = useCourse((s) => s.course)
   const names = displayNames(course)
   const gybes = gybeMarks(course)
-  const { reorderMarks, clearCourse, setSeparateFinish, setBeach, setNameByRole } = useCourse.getState()
+  const straightLegs = useCourse((s) => !!s.course.straightLegs)
+  const { reorderMarks, clearCourse, setSeparateFinish, setBeach, setNameByRole, setStraightLegs } = useCourse.getState()
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -94,6 +95,19 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
             options={[
               { value: 'number', label: 'Numbers' },
               { value: 'role', label: 'By role' },
+            ]}
+          />
+        </div>
+
+        <div className="mt-6 space-y-2 px-1">
+          <div className="px-2 text-xs tracking-widest text-neutral-500">LEGS</div>
+          <Segmented
+            label="Legs"
+            value={straightLegs ? 'straight' : 'curved'}
+            onChange={(v) => setStraightLegs(v === 'straight')}
+            options={[
+              { value: 'curved', label: 'Curved' },
+              { value: 'straight', label: 'Straight' },
             ]}
           />
         </div>
