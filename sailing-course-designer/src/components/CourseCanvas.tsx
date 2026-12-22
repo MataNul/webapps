@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { COLORS, GRID, WORLD_MIN } from '../constants'
-import { courseRoute, crossing, finishCrossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, pinSelectable, resolveRoundings } from '../geometry'
+import { closedLoop, courseRoute, crossing, finishCrossing, lapPin, legAt, LEG_OFFSET, lineCrossingPoint, PIN_ID, pinSelectable, resolveRoundings } from '../geometry'
 import { BEACH_SHARE, BEACH_VIEW_HEIGHT, PAVILION_INLAND, pavilionPoint, SHORE_Y } from '../beach'
 import { beats, TACK_ANGLE, upwindVector } from '../wind'
 import { boomAngle, offWind, pointOfSail, tackNear, type Segment } from '../tack'
@@ -173,11 +173,13 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
   const startPoint = center(course.startLine)
   // Beat up to the finish too, when the last leg heads upwind to the line.
   const finishPoint = finishCrossing(course)?.at ?? null
+  // A closed loop (no lines) beats back to the first mark too.
+  const loopBack = closedLoop(course) ? [routeMarks[0]] : []
   const beatGuides = beats(
-    [...(startPoint ? [startPoint] : []), ...routeMarks, ...(finishPoint ? [finishPoint] : [])],
+    [...(startPoint ? [startPoint] : []), ...routeMarks, ...loopBack, ...(finishPoint ? [finishPoint] : [])],
     course.windFrom,
     course.startLine,
-    [...(startPoint ? [undefined] : []), ...routeMarks.map((m) => m.rounding)],
+    [...(startPoint ? [undefined] : []), ...routeMarks.map((m) => m.rounding), ...loopBack.map((m) => m.rounding)],
   )
   // No laylines for the finish: boats can finish anywhere along the line.
   const isFinishBeat = (b: { path: Point[] }) => {

@@ -1,4 +1,4 @@
-import { courseRoute, lapPin, lineCrossingPoint, PIN_ID, resolveRoundings, type Leg } from './geometry'
+import { closedLoop, courseRoute, lapPin, lineCrossingPoint, PIN_ID, resolveRoundings, type Leg } from './geometry'
 import { finishOf, type Course, type Mark, type Point } from './model'
 import { upwindVector } from './wind'
 import { DEAD_ZONE } from './tack'
@@ -46,6 +46,7 @@ function analyse(course: Course): { roles: Record<string, string>; gybes: Set<st
   }
   const upness = (v: Point) => v.x * up.x + v.y * up.y
   const angles = roundingAngles(course)
+  const loop = closedLoop(course)
 
   // The mark furthest downwind.
   const lowest = marks.reduce<Mark | null>((lo, m) => (!lo || upness(m) < upness(lo) ? m : lo), null)
@@ -53,11 +54,14 @@ function analyse(course: Course): { roles: Record<string, string>; gybes: Set<st
   const roles: (string | null)[] = []
   const gybe: boolean[] = []
   marks.forEach((m, i) => {
-    const before = i > 0 ? marks[i - 1] : start
-    const after = i < marks.length - 1 ? marks[i + 1] : finish
+    // A closed loop (no lines) wraps round: the first mark follows the last.
+    const n = marks.length
+    const at = (k: number) => marks[(k + n) % n]
+    const before = i > 0 ? marks[i - 1] : loop ? at(i - 1) : start
+    const after = i < n - 1 ? marks[i + 1] : loop ? at(i + 1) : finish
     const into = dir(before, m)
     const out = dir(m, after)
-    const prevLeg = i > 0 ? dir(i > 1 ? marks[i - 2] : start, marks[i - 1]) : null
+    const prevLeg = i > 1 ? dir(marks[i - 2], marks[i - 1]) : loop ? dir(at(i - 2), at(i - 1)) : i > 0 ? dir(start, marks[i - 1]) : null
     let role: string | null = null
     if (into && upness(into) > BEAT) role = 'Windward'
     else if (into && roles[i - 1] === 'Windward' && prevLeg && into.l < prevLeg.l * SPREADER_SHARE) role = 'Spreader'
@@ -143,17 +147,20 @@ export function roundingAngles(course: Course): Record<string, RoundingAngles> {
   const offRun = (v: Point) => Math.abs(Math.atan2(Math.sin(angle(v) - downwind), Math.cos(angle(v) - downwind)))
   // A dead run can be sailed on either tack: the boat keeps the tack it had as it bore away
   // onto the run at the previous mark, so it only gybes when the next leg needs the other one.
-  const intos = stops.map((_, i) => along(leg(i)))
+  // In a closed loop the first mark is reached by the closing leg (index marks.length).
+  const loop = closedLoop(course)
+  const intos = stops.map((_, i) => along(leg(i) ?? (loop && i === 0 ? leg(marks.length) : null)))
   stops.forEach((m, i) => {
     let into = intos[i]
     const leave = pin && m === pin ? along(leg(0)) : along(leg(i + 1))
     if (!into || !leave) return
     const port = sides[m.id] === 'port'
     // Arriving on a dead run: treat the heading as just on the tack carried down the run.
-    if (offRun(into) < DEAD_RUN && i > 0) {
+    const prev = i > 0 ? stops[i - 1] : loop ? stops[stops.length - 1] : null
+    if (offRun(into) < DEAD_RUN && prev) {
       // Rounding the previous mark the bow swung onto the run from one side: port roundings
       // turn anticlockwise (heading angle falling), so the boat came from just above it.
-      const prevPort = sides[stops[i - 1].id] === 'port'
+      const prevPort = sides[prev.id] === 'port'
       const s = prevPort ? 1 : -1
       into = { x: Math.cos(downwind + s * 1e-3), y: Math.sin(downwind + s * 1e-3) }
     }

@@ -31,6 +31,10 @@ It opens in your browser and works offline. Your course is saved in that browser
   the saved course and settings.
 - **Fits the window** on PC: the page never scrolls; the buttons, text and side panel scale down
   with the window height so they fit.
+- **No start or finish line**: with two or more marks the course is a closed loop: after the
+  last mark it sails back to the first and round again, each mark rounded its own way (Auto
+  picks the side from the marks either side, wrapping round). Beats, laylines and gybes include
+  the leg back to the first mark.
 - **View**: beach and open water use the same scale and framing, so switching only swaps the
   sand for water. When a mark or line end is off screen, the view zooms out (never in) to fit the
   whole course; while you drag, the view holds still and refits when you let go.

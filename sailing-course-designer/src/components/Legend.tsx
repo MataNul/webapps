@@ -1,5 +1,5 @@
 import { COLORS } from '../constants'
-import { finishCrossing, lineCrossingPoint } from '../geometry'
+import { closedLoop, finishCrossing, lineCrossingPoint } from '../geometry'
 import { gybeMarks, lineTurnGybes } from '../roles'
 import { useCourse } from '../store'
 import { beats } from '../wind'
@@ -12,7 +12,7 @@ export function Legend() {
   const showBeat = useCourse((s) => s.showBeat)
   const showLaylines = useCourse((s) => s.showLaylines)
   const finish = finishCrossing(course)?.at
-  const hasBeat = beats([...(start ? [start] : []), ...course.marks, ...(finish ? [finish] : [])], course.windFrom, course.startLine).length > 0
+  const hasBeat = beats([...(start ? [start] : []), ...course.marks, ...(closedLoop(course) ? course.marks.slice(0, 1) : []), ...(finish ? [finish] : [])], course.windFrom, course.startLine).length > 0
   const beatLine = hasBeat && showBeat
   const laylines = hasBeat && showLaylines
   if (!hasGybe && !beatLine && !laylines) return null

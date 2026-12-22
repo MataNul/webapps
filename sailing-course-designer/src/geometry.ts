@@ -68,8 +68,10 @@ export function resolveRoundings(course: Course): Record<string, Rounding> {
       out[m.id] = m.rounding
       return
     }
-    const before = i > 0 ? marks[i - 1] : start
-    const after = i < marks.length - 1 ? marks[i + 1] : finish
+    const loop = closedLoop(course)
+    const n = marks.length
+    const before = i > 0 ? marks[i - 1] : loop ? marks[n - 1] : start
+    const after = i < n - 1 ? marks[i + 1] : loop ? marks[0] : finish
     if (!before || !after) {
       out[m.id] = 'port'
       return
@@ -196,6 +198,9 @@ export function finishCrossing(course: Course): Crossing | null {
 }
 
 /** The pin end can be selected: to set its rounding when lapping, else the start side. */
+/** No start and no finish line: the course is a closed loop round all the marks. */
+export const closedLoop = (course: Course) => !course.startLine && !finishOf(course) && course.marks.length >= 2
+
 export const pinSelectable = (course: Course) => !!course.startLine && course.marks.length > 0
 
 /** A turning circle: the path point for direction `dir` is c + k * rightOf(dir). */
@@ -361,6 +366,53 @@ export function buildRoute(
   return { d, arrows, labelDir, lead, legs, lineTurns }
 }
 
+/**
+ * A closed loop round every mark in order and back to the first, each rounded its own way,
+ * with tangent legs between the turning circles (no start or finish). The closing leg
+ * (last mark back to the first) has `index` marks.length, so a mark placed on it goes last.
+ */
+export function buildLoopRoute(marks: RouteMark[], offset = LEG_OFFSET): Route {
+  const n = marks.length
+  if (n < 2) return { d: '', arrows: [], labelDir: {}, lead: null, legs: [] }
+  const stops: Stop[] = marks.map((m) => ({ c: m, k: m.rounding === 'port' ? offset : -offset }))
+  const legDir = (a: Stop, b: Stop): Point => {
+    const diff = sub(b.c, a.c)
+    const dist = len(diff)
+    const ratio = dist < 1e-6 ? 0 : Math.max(-1, Math.min(1, (b.k - a.k) / dist))
+    const angle = Math.atan2(diff.y, diff.x) + Math.asin(ratio)
+    return { x: Math.cos(angle), y: Math.sin(angle) }
+  }
+  const onCircle = (stop: Stop, dir: Point) => add(stop.c, mul(rightOf(dir), stop.k))
+  // legDirs[i]: from mark i to mark i + 1 (the last one closes the loop).
+  const legDirs = stops.map((a, i) => legDir(a, stops[(i + 1) % n]))
+  const arrows: Arrow[] = []
+  const labelDir: Record<string, Point> = {}
+  const legs: Leg[] = []
+  let pos = onCircle(stops[0], legDirs[0])
+  let d = `M ${f(pos.x)} ${f(pos.y)}`
+  const arcTo = (stop: Stop, to: Point) => {
+    const aFrom = Math.atan2(pos.y - stop.c.y, pos.x - stop.c.x)
+    const aTo = Math.atan2(to.y - stop.c.y, to.x - stop.c.x)
+    const anticlockwise = stop.k > 0
+    const swept = mod(anticlockwise ? aFrom - aTo : aTo - aFrom, 2 * Math.PI)
+    if (swept > 1e-3) d += ` A ${offset} ${offset} 0 ${swept > Math.PI ? 1 : 0} ${anticlockwise ? 0 : 1} ${f(to.x)} ${f(to.y)}`
+    pos = to
+    return anticlockwise ? aFrom - swept / 2 : aFrom + swept / 2
+  }
+  for (let j = 1; j <= n; j++) {
+    const i = j % n
+    const dIn = legDirs[j - 1]
+    const entry = onCircle(stops[i], dIn)
+    d += ` L ${f(entry.x)} ${f(entry.y)}`
+    legs.push({ a: pos, b: entry, index: j })
+    arrows.push({ ...midpoint(pos, entry), angle: angleOf(dIn) })
+    pos = entry
+    const mid = arcTo(stops[i], onCircle(stops[i], legDirs[i]))
+    labelDir[marks[i].id] = { x: -Math.cos(mid), y: -Math.sin(mid) }
+  }
+  return { d: d + ' Z', arrows, labelDir, lead: null, legs }
+}
+
 /** How far the start runs straight on from the line before curving onto the lap leg. */
 const LAP_START_RUN = 12
 
@@ -486,6 +538,7 @@ export function courseRoute(course: Course): Route {
   const routeMarks: RouteMark[] = [...marks.map((m) => ({ ...m, rounding: sides[m.id] })), ...(pin ? [pin] : [])]
   const start = startCrossing(course)
   const finish = finishCrossing(course)
+  if (closedLoop(course)) return buildLoopRoute(routeMarks)
   return (
     (pin && course.startLine && buildLapRoute(course.startLine, routeMarks[0], pin)) ||
     buildRoute(
