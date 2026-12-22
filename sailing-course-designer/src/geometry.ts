@@ -41,14 +41,20 @@ export const PIN_ID = 'pin'
  */
 export function lapPin(course: Course): RouteMark | null {
   const line = course.startLine
-  if (!line || course.separateFinish || course.marks.length !== 1) return null
+  if (!pinSelectable(course) || !line) return null
+  const forced = course.pinRounding && course.pinRounding !== 'auto' ? course.pinRounding : null
+  // With more marks the line is just crossed between laps unless the pin is set to be rounded.
+  if (course.marks.length > 1) return forced ? { ...line.pin, id: PIN_ID, rounding: forced } : null
   const m = course.marks[0]
   const a = sub(line.pin, m)
   const outside = sub(line.pin, line.boat)
   const r = rightOf(a)
   const auto: Rounding = r.x * outside.x + r.y * outside.y > 0 ? 'port' : 'starboard'
-  return { ...line.pin, id: PIN_ID, rounding: course.pinRounding && course.pinRounding !== 'auto' ? course.pinRounding : auto }
+  return { ...line.pin, id: PIN_ID, rounding: forced ?? auto }
 }
+
+/** The pin end can be picked (and set to be rounded) whenever the course finishes on the start line. */
+export const pinSelectable = (course: Course) => !!course.startLine && !course.separateFinish && course.marks.length > 0
 
 /**
  * The side each mark is actually rounded on. 'auto' marks follow the turn the course makes
@@ -420,7 +426,7 @@ export function courseRoute(course: Course): Route {
   const routeMarks: RouteMark[] = [...marks.map((m) => ({ ...m, rounding: sides[m.id] })), ...(pin ? [pin] : [])]
   const finishLine = finishOf(course)
   return (
-    (pin && course.startLine && buildLapRoute(course.startLine, routeMarks[0], pin)) ||
+    (pin && marks.length === 1 && course.startLine && buildLapRoute(course.startLine, routeMarks[0], pin)) ||
     buildRoute(
       course.startLine && marks.length ? crossing(course.startLine, marks[0], 'towards') : null,
       routeMarks,
