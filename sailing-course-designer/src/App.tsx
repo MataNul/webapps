@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { CourseCanvas } from './components/CourseCanvas'
 import { WORLD_MIN } from './constants'
 import { MarkPanel } from './components/MarkPanel'
@@ -168,14 +168,14 @@ export default function App() {
       </div>
 
       <nav className="flex justify-around gap-2 border-t border-neutral-200 bg-white px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <ToolButton onClick={toggleStart}>
-          {course.startLine ? 'Remove start' : 'Start line'}
+        <ToolButton onClick={toggleStart} label={course.startLine ? 'Remove start line' : 'Add start line'}>
+          <StartLineIcon remove={!!course.startLine} />
         </ToolButton>
-        <ToolButton active={addMode} onClick={() => setAddMode((v) => !v)}>
-          {addMode ? 'Done adding' : '+ Mark'}
+        <ToolButton active={addMode} onClick={() => setAddMode((v) => !v)} label={addMode ? 'Done adding marks' : 'Add marks'}>
+          <BuoyIcon done={addMode} />
         </ToolButton>
-        <ToolButton className="md:hidden" onClick={() => setPanelOpen(true)}>
-          Order ({course.marks.length})
+        <ToolButton className="md:hidden" onClick={() => setPanelOpen(true)} label={`Course order and settings (${course.marks.length} marks)`}>
+          <ToolkitIcon count={course.marks.length} />
         </ToolButton>
       </nav>
     </div>
@@ -185,18 +185,24 @@ export default function App() {
 function ToolButton({
   active = false,
   className = '',
+  label,
   onClick,
   children,
 }: {
   active?: boolean
   className?: string
+  label: string
   onClick: () => void
   children: ReactNode
 }) {
   return (
     <button
       onClick={onClick}
-      className={`min-h-10 flex-1 rounded-md border px-2 text-sm font-medium whitespace-nowrap ${
+      aria-label={label}
+      title={label}
+      // Badge marks are drawn in the button's background colour.
+      style={{ '--badge-ink': active ? '#171717' : '#ffffff' } as CSSProperties}
+      className={`flex min-h-10 flex-1 items-center justify-center rounded-md border px-2 text-sm font-medium whitespace-nowrap ${
         active ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 bg-white text-neutral-800'
       } ${className}`}
     >
@@ -227,5 +233,80 @@ function IconButton({
         {children}
       </svg>
     </button>
+  )
+}
+
+/** Toolbar icons: drawn in em so they scale with the interface. */
+const iconProps = {
+  width: '1.75em',
+  height: '1.75em',
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.6,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  'aria-hidden': true,
+}
+
+/** Small corner badge on a toolbar icon: + / - / tick or a number. */
+function Badge({ children }: { children: ReactNode }) {
+  return (
+    <g>
+      <circle cx="19" cy="5" r="4.6" fill="currentColor" stroke="none" />
+      <g stroke="var(--badge-ink, white)" fill="var(--badge-ink, white)">{children}</g>
+    </g>
+  )
+}
+
+/** Committee boat flying a race flag; with a minus badge to remove the line. */
+function StartLineIcon({ remove }: { remove: boolean }) {
+  return (
+    <svg {...iconProps}>
+      {/* Hull and cabin */}
+      <path d="M2.5 17.5 H20 L17.5 21 H4.5 Z" />
+      <path d="M6 17.5 V15 H11 V17.5" />
+      {/* Mast and flag */}
+      <path d="M13 17.5 V5" />
+      <path d="M13 5.5 H6 V10 H13" fill="currentColor" fillOpacity={0.25} />
+      <path d="M8.3 5.5 V10 M10.6 5.5 V10" strokeWidth={1} />
+      <Badge>
+        {remove ? <path d="M16.6 5 H21.4" strokeWidth={1.6} /> : <path d="M19 2.6 V7.4 M16.6 5 H21.4" strokeWidth={1.6} />}
+      </Badge>
+    </svg>
+  )
+}
+
+/** A racing buoy on the water with a plus (a tick while placing marks). */
+function BuoyIcon({ done }: { done: boolean }) {
+  return (
+    <svg {...iconProps}>
+      <path d="M3 20.5 C5 19.3 7 19.3 9 20.5 S13 21.7 15 20.5 S19 19.3 21 20.5" />
+      <path d="M8.5 19 L10.5 9.5 H13.5 L15.5 19 Z" />
+      <path d="M9.4 14.8 H14.6" />
+      <path d="M12 9.5 V7" />
+      <Badge>
+        {done ? <path d="M17 5 L18.5 6.6 L21.2 3.6" strokeWidth={1.6} fill="none" /> : <path d="M19 2.6 V7.4 M16.6 5 H21.4" strokeWidth={1.6} />}
+      </Badge>
+    </svg>
+  )
+}
+
+/** Toolbox (course order and settings), with the number of marks. */
+function ToolkitIcon({ count }: { count: number }) {
+  return (
+    <svg {...iconProps}>
+      <path d="M3 10 H18 V20 H3 Z" />
+      <path d="M8 10 V7.5 H13 V10" />
+      <path d="M3 14 H18" />
+      <path d="M9 13 V15 M12 13 V15" />
+      {count > 0 && (
+        <Badge>
+          <text x="19" y="5" dy="0.35em" textAnchor="middle" fontSize="6.5" fontWeight="700" stroke="none">
+            {count > 9 ? '9+' : count}
+          </text>
+        </Badge>
+      )}
+    </svg>
   )
 }

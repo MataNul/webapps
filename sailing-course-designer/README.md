@@ -44,14 +44,14 @@ It opens in your browser and works offline. Your course is saved in that browser
   you drag; drag it back onto the water and it is the committee boat again. While a line ends
   at the pavilion, dragging the line swings it about the pavilion. The course crosses a pavilion line one
   rounding distance in from the pin (the same gap as at a mark), not at the middle of the line.
-- **Start line**: places a start line. Drag the committee boat (right) or the pin (left)
+- **Start line** (committee boat and flag button; minus badge to remove): places a start line. Drag the committee boat (right) or the pin (left)
   to angle it (any angle; snaps onto the grid when within 6° of horizontal or vertical), or drag the line itself to move it.
 - **Finish**: by default the start line is also the finish line (labelled START / FINISH) and
   the course ends back there. In the Order panel, set Finish to **Separate** to get its own
   draggable finish line.
 - **Double-tap** the water to drop a mark there (added at the end of the course). Double-tap
   **on a leg** to insert a mark into the course at that point, between the leg's two ends.
-- **+ Mark**: while on, every tap on the water drops a new mark (named 1, 2, 3…).
+- **Add marks** (buoy button with a plus; a tick while on): while on, every tap on the water drops a new mark (named 1, 2, 3…).
   Tap **Done adding** to stop.
 - **Double tap** a mark, or **tap and hold** it (about half a second, without dragging), to delete it; Undo brings it back.
 - **Drag** any mark to move it. It snaps gently into line (level with, or straight above/below)
@@ -99,7 +99,7 @@ It opens in your browser and works offline. Your course is saved in that browser
   its own). The bar at the bottom says **Gybe**, how many degrees more turn would make it one
   (e.g. "12° to gybe", within 20°), or **No gybe**.
 - **Legend** (top left): explains the G, laylines and estimated beat when they are on the map.
-- **Order** (side panel; always visible on wide screens): drag the ⋮⋮ handle to reorder
+- **Order** (toolbox button with the mark count, opens the side panel; always visible on wide screens): drag the ⋮⋮ handle to reorder
   marks, tap a name to rename it.
 - The course fades in at the start, crosses the start line square-on (with a short run-in) and curves smoothly
   towards the first mark; it approaches the finish on a curve and crosses it square-on
