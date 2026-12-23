@@ -168,6 +168,7 @@ export function CourseCanvas({ addMode }: { addMode: boolean }) {
     course.windFrom,
     course.startLine,
     [...(startPoint ? [undefined] : []), ...routeMarks.map((m) => m.rounding), ...loopBack.map((m) => m.rounding)],
+    crossings.start?.dir ?? null,
   )
   // No laylines for the finish: boats can finish anywhere along the line.
   const isFinishBeat = (b: { path: Point[] }) => {

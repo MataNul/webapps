@@ -46,6 +46,8 @@ export function beats(
   windFrom: number,
   startLine: Line | null = null,
   roundings: (Rounding | undefined)[] = [],
+  /** Heading as the start line is crossed: a beat from the start begins on that tack. */
+  startDir: Point | null = null,
 ): Beat[] {
   const found: Beat[] = []
   const up = upwindVector(windFrom)
@@ -87,6 +89,11 @@ export function beats(
       if (n.x * d.x + n.y * d.y < 0) n = { x: ly, y: -lx }
       const into = (v: Point) => v.x * n.x + v.y * n.y
       if (into(port) - into(stbd) > 1e-3 * Math.hypot(lx, ly)) startTack = port
+      // Crossing the line heading off one side of the wind: carry on on that tack.
+      if (startDir) {
+        const along = (v: Point) => v.x * startDir.x + v.y * startDir.y
+        if (Math.abs(along(port) - along(stbd)) > 1e-6) startTack = along(port) > along(stbd) ? port : stbd
+      }
       courseSide = (q) => into({ x: q.x - from.x, y: q.y - from.y })
     }
     const solve = (a: Point, b: Point, v: Point) => {
