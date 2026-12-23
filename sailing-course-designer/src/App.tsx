@@ -124,11 +124,17 @@ export default function App() {
         <main className="relative min-w-0 flex-1">
           <CourseCanvas addMode={addMode} />
 
-          <div className="pointer-events-none absolute top-3 left-3">
+          {/* Top left, in one column: the start-up hint, the legend, then the guide toggles,
+              so the toggles always sit below the legend, clear of the pier on the left. */}
+          <div className="pointer-events-none absolute top-3 right-24 left-3 flex flex-col items-start gap-2">
+            {empty && (
+              <div className="w-full rounded-lg border border-neutral-200 bg-white/95 p-3 text-center text-sm text-neutral-600">
+                Tap <ButtonHint icon={<StartLineIcon remove={false} />} label="Start line" /> to place
+                the start, then double-tap the water (or use{" "}
+                <ButtonHint icon={<BuoyIcon done={false} />} label="+ Mark" />) to drop marks.
+              </div>
+            )}
             <Legend />
-          </div>
-
-          <div className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
             <GuideToggles />
           </div>
 
@@ -139,13 +145,6 @@ export default function App() {
             <WindControl />
           </div>
 
-          {empty && (
-            <div className="pointer-events-none absolute top-4 right-24 left-4 rounded-lg border border-neutral-200 bg-white/95 p-3 text-center text-sm text-neutral-600">
-              Tap <ButtonHint icon={<StartLineIcon remove={false} />} label="Start line" /> to place
-              the start, then double-tap the water (or use{" "}
-              <ButtonHint icon={<BuoyIcon done={false} />} label="+ Mark" />) to drop marks.
-            </div>
-          )}
           {addMode && !empty && (
             <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
               <span className="rounded-full bg-neutral-900 px-3 py-1 text-xs font-medium text-white">
