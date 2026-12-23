@@ -106,10 +106,9 @@ It opens in your browser and works offline. Your course is saved in that browser
   the course there, sail eased to leeward for the point of sail, with a label such as
   **Stbd tack · broad reach** (in irons, close-hauled, close reach, beam reach, broad reach, run).
   Reaches and runs use the legs as drawn; beats use the estimated zig-zag (even when hidden).
-  On a phone or tablet, hold a finger on the water by a leg (about a quarter of a second) to show
-  the boat there; slide along the course to move it, and the tack and point of sail show in a
-  pill at the bottom. Letting go hides it (and does not count as a tap). The fourth button on
-  the left edge turns the boat on or off.
+  On a phone or tablet (no hover), little boats sit along every reaching and running leg instead
+  (not the beats): one per leg, more on long legs, each with its sail set for its tack and point
+  of sail. The fourth button on the left edge turns the boats on or off.
 - **Gybe angles**: a faint dashed red wind line centred on each mark (only on roundings within 20° of
   a gybe). The legs either side of the mark are already drawn, so the gap between a
   leg and this line is how far it could swing before forcing a gybe: the label gives the smallest

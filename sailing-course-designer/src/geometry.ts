@@ -191,7 +191,8 @@ export type Route = {
 
 export type LineTurn = { kind: 'start' | 'finish'; c: Point; k: number; from: Point; to: Point }
 
-export type Leg = { a: Point; b: Point; index: number }
+/** `gap`: not drawn (a gate's two roundings, before the route carries on from between them). */
+export type Leg = { a: Point; b: Point; index: number; gap?: boolean }
 
 /** The leg nearest to p within `reach`, if any. */
 export function legAt(legs: Leg[], p: Point, reach: number): Leg | null {
@@ -460,7 +461,7 @@ export function buildRoute(
     if (kind === 'out') {
       // A gap between the two roundings and the way on from between them.
       if (n > 0 && items[n - 1].kind === 'in' && s > 0) forks.push(...forkPaths(mark, legDirs[s - 2] ?? legDirs[s - 1], roughNext(n)))
-      legs.push({ a: pos, b: stop.c, index: i })
+      legs.push({ a: pos, b: stop.c, index: i, gap: true })
       d += ` M ${f(stop.c.x)} ${f(stop.c.y)}`
       pos = stop.c
       return
@@ -568,7 +569,7 @@ export function buildLoopRoute(marks: RouteMark[], offset = LEG_OFFSET): Route {
     const dIn = legDirs[j - 1]
     if (kind === 'out') {
       forks.push(...forkPaths(m, legDirs[(j - 2 + n) % n], roughNext(k)))
-      legs.push({ a: pos, b: all[k].c, index: legIndex(k, i) })
+      legs.push({ a: pos, b: all[k].c, index: legIndex(k, i), gap: true })
       d += ` M ${f(all[k].c.x)} ${f(all[k].c.y)}`
       pos = all[k].c
       continue
