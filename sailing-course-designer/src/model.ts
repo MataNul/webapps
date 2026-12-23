@@ -55,6 +55,8 @@ export type Course = {
   /** Straighten the legs: cross the start and finish lines where the first and last legs run
    * straight to and from their marks, instead of curving from the middle of the line. */
   straightLegs?: boolean
+  /** 45° mode: legs run only horizontally, vertically or at 45° on screen, with rounded bends. */
+  octilinear?: boolean
 }
 
 /** The line boats finish on, or null when there is none. */

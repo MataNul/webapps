@@ -84,6 +84,49 @@ const arcCmd = (stop: { c: Point; k: number }, p: Point, q: Point) => {
   return swept > 1e-3 ? ` A ${r} ${r} 0 ${swept > Math.PI ? 1 : 0} ${anticlockwise ? 0 : 1} ${f(q.x)} ${f(q.y)}` : ''
 }
 
+/**
+ * 45° mode: how a leg from turning circle A to B is sailed. Straight legs run only at 0°, 45°
+ * or 90° on screen (any multiple of 45°): when the direct tangent is not one of those, the leg
+ * becomes two such pieces (the two directions either side of it) joined by a rounded bend
+ * (`elbow`, a turning circle no wider than `r`). `out` leaves A, `in` arrives at B.
+ */
+type Join = { out: Point; in: Point; elbow: { c: Point; k: number } | null }
+const EIGHTH = Math.PI / 4
+const straightJoin = (dir: Point): Join => ({ out: dir, in: dir, elbow: null })
+function octJoin(a: { c: Point; k: number }, b: { c: Point; k: number }, r: number): Join {
+  const dir = tangentDir(a, b)
+  const phi = Math.atan2(dir.y, dir.x)
+  const steps = phi / EIGHTH
+  if (Math.abs(steps - Math.round(steps)) < 1e-4) return straightJoin(dir)
+  const lo = Math.floor(steps) * EIGHTH
+  const dirs = [lo, lo + EIGHTH].map((t) => ({ x: Math.cos(t), y: Math.sin(t) }))
+  let best: { d1: Point; d2: Point; t: number; p1: Point; m: number } | null = null
+  for (const [d1, d2] of [
+    [dirs[0], dirs[1]],
+    [dirs[1], dirs[0]],
+  ]) {
+    // Leave A along d1 and arrive at B along d2: the two lines meet at the corner.
+    const p1 = circlePoint(a, d1)
+    const w = sub(circlePoint(b, d2), p1)
+    const det = d1.x * d2.y - d1.y * d2.x
+    const t = (w.x * d2.y - w.y * d2.x) / det
+    const u = (d1.x * w.y - d1.y * w.x) / det
+    if (t <= 0 || u <= 0) continue
+    // Prefer the split whose shorter piece is longest (the most even bend).
+    if (!best || Math.min(t, u) > best.m) best = { d1, d2, t, p1, m: Math.min(t, u) }
+  }
+  if (!best) return straightJoin(dir)
+  const { d1, d2 } = best
+  const corner = add(best.p1, mul(d1, best.t))
+  const tanHalf = Math.tan(EIGHTH / 2)
+  const re = Math.min(r, best.m / tanHalf)
+  if (re < 1) return { out: d1, in: d2, elbow: { c: corner, k: 0 } }
+  const back = re * tanHalf
+  // Screen y points down: a negative cross product turns left (anticlockwise, k > 0).
+  const k = d1.x * d2.y - d1.y * d2.x < 0 ? re : -re
+  return { out: d1, in: d2, elbow: { c: sub(sub(corner, mul(d1, back)), mul(rightOf(d1), k)), k } }
+}
+
 /** How far each rounding of a forked gate runs on, and the gap before the route carries on. */
 const FORK_TAIL = 14
 const FORK_GAP = 14
@@ -191,8 +234,11 @@ export type Route = {
 
 export type LineTurn = { kind: 'start' | 'finish'; c: Point; k: number; from: Point; to: Point }
 
-/** `gap`: not drawn (a gate's two roundings, before the route carries on from between them). */
-export type Leg = { a: Point; b: Point; index: number; gap?: boolean }
+/**
+ * `gap`: not drawn (a gate's two roundings, before the route carries on from between them).
+ * `inner`: the short way from a gate's middle to its mark, part of the gate rather than a leg.
+ */
+export type Leg = { a: Point; b: Point; index: number; gap?: boolean; inner?: boolean }
 
 /** The leg nearest to p within `reach`, if any. */
 export function legAt(legs: Leg[], p: Point, reach: number): Leg | null {
@@ -348,6 +394,8 @@ export function buildRoute(
   finish: Crossing | null = null,
   offset = LEG_OFFSET,
   lapTo: Point | null = null,
+  /** 45° mode: legs only at multiples of 45° on screen (see octJoin). */
+  octilinear = false,
 ): Route {
   if (marks.length === 0) return { d: '', arrows: [], labelDir: {}, lead: null, legs: [] }
   if (!start && !finish && marks.length < 2) return { d: '', arrows: [], labelDir: {}, lead: null, legs: [] }
@@ -412,6 +460,11 @@ export function buildRoute(
   })
   if (finishStop) stops.push(finishStop)
   const legDirs: Point[] = stops.slice(1).map((b, j) => legDir(stops[j], b))
+  // Gate middles keep their exact way in and out (their curve is set by the heading in).
+  const isVia = [...(startStop ? [false] : []), ...items.map((it) => it.kind === 'via'), ...(finishStop ? [false] : [])]
+  const joins: Join[] = legDirs.map((dir, j) =>
+    octilinear && !isVia[j] && !isVia[j + 1] ? octJoin(stops[j], stops[j + 1], offset) : straightJoin(dir),
+  )
 
   const arrows: Arrow[] = []
   const labelDir: Record<string, Point> = {}
@@ -438,16 +491,39 @@ export function buildRoute(
     const from = add(start.at, mul(start.dir, -LINE_RUN))
     d = `M ${f(from.x)} ${f(from.y)} L ${f(start.at.x)} ${f(start.at.y)}`
     pos = start.at
-    arcTo(startStop, onCircle(startStop, legDirs[0]))
-    // Fade in up to a little way along the first leg; the rest is drawn solid from there.
-    const legLength = len(sub(onCircle(stops[1], legDirs[0]), pos))
-    const to = add(pos, mul(legDirs[0], legLength * LEAD_SHARE))
+    arcTo(startStop, onCircle(startStop, joins[0].out))
+    // Fade in up to a little way along the first leg (or its first piece); the rest is solid.
+    const firstEnd = joins[0].elbow ? onCircle(joins[0].elbow, joins[0].out) : onCircle(stops[1], joins[0].in)
+    const legLength = len(sub(firstEnd, pos))
+    const to = add(pos, mul(joins[0].out, legLength * LEAD_SHARE))
     lead = { d: `${d} L ${f(to.x)} ${f(to.y)}`, from, to }
     d = `M ${f(to.x)} ${f(to.y)}`
     pos = to
   } else {
-    pos = onCircle(stops[0], legDirs[0])
+    pos = onCircle(stops[0], joins[0].out)
     d = `M ${f(pos.x)} ${f(pos.y)}`
+  }
+
+  /** The leg `j` from where we are to `entry`, with its bend in 45° mode. */
+  const drawLeg = (j: number, entry: Point, index: number, arrow: boolean) => {
+    const { out, in: dIn, elbow } = joins[j]
+    const pieces: { a: Point; b: Point; dir: Point }[] = []
+    if (elbow) {
+      const bendStart = onCircle(elbow, out)
+      d += ` L ${f(bendStart.x)} ${f(bendStart.y)}`
+      pieces.push({ a: pos, b: bendStart, dir: out })
+      pos = bendStart
+      arcTo(elbow, onCircle(elbow, dIn))
+    }
+    d += ` L ${f(entry.x)} ${f(entry.y)}`
+    pieces.push({ a: pos, b: entry, dir: dIn })
+    pos = entry
+    for (const p of pieces) legs.push({ a: p.a, b: p.b, index, ...(arrow ? {} : { inner: true }) })
+    // One arrow per leg, on its longest piece.
+    if (arrow) {
+      const longest = pieces.reduce((x, y) => (len(sub(y.b, y.a)) > len(sub(x.b, x.a)) ? y : x))
+      arrows.push({ ...midpoint(longest.a, longest.b), angle: angleOf(longest.dir) })
+    }
   }
 
   const forks: NonNullable<Route['forks']> = []
@@ -460,28 +536,24 @@ export function buildRoute(
     const afterVia = n > 0 && items[n - 1].kind === 'via'
     if (kind === 'out') {
       // A gap between the two roundings and the way on from between them.
-      if (n > 0 && items[n - 1].kind === 'in' && s > 0) forks.push(...forkPaths(mark, legDirs[s - 2] ?? legDirs[s - 1], roughNext(n)))
+      if (n > 0 && items[n - 1].kind === 'in' && s > 0) forks.push(...forkPaths(mark, (joins[s - 2] ?? joins[s - 1]).in, roughNext(n)))
       legs.push({ a: pos, b: stop.c, index: i, gap: true })
       d += ` M ${f(stop.c.x)} ${f(stop.c.y)}`
       pos = stop.c
       return
     }
-    const dIn: Point | null = s > 0 ? legDirs[s - 1] : null
+    const dIn: Point | null = s > 0 ? joins[s - 1].in : null
     // Last mark without a finish: towards the next lap, or a quarter turn in the rounding direction.
     const dOut: Point | null =
       s < legDirs.length
-        ? legDirs[s]
+        ? joins[s].out
         : lapTo
           ? legDir(stop, { c: lapTo, k: 0 })
           : dIn && (port ? leftOf(dIn) : rightOf(dIn))
 
     if (dIn) {
-      const entry = onCircle(stop, dIn)
-      d += ` L ${f(entry.x)} ${f(entry.y)}`
-      legs.push({ a: pos, b: entry, index: i })
       // No arrow on the short way from a gate's middle to its mark.
-      if (!afterVia) arrows.push({ ...midpoint(pos, entry), angle: angleOf(dIn) })
-      pos = entry
+      drawLeg(s - 1, onCircle(stop, dIn), i, !afterVia)
     }
 
     if (dIn && dOut && via) {
@@ -506,12 +578,8 @@ export function buildRoute(
   })
 
   if (finish && finishStop) {
-    const dIn = legDirs[legDirs.length - 1]
-    const entry = onCircle(finishStop, dIn)
-    d += ` L ${f(entry.x)} ${f(entry.y)}`
-    legs.push({ a: pos, b: entry, index: marks.length })
-    arrows.push({ ...midpoint(pos, entry), angle: angleOf(dIn) })
-    pos = entry
+    const last = legDirs.length - 1
+    drawLeg(last, onCircle(finishStop, joins[last].in), marks.length, true)
     arcTo(finishStop, finish.at)
     const out = add(finish.at, mul(finish.dir, LINE_RUN))
     d += ` L ${f(out.x)} ${f(out.y)}`
@@ -519,9 +587,9 @@ export function buildRoute(
   }
 
   const lineTurns: LineTurn[] = []
-  if (start && startStop && legDirs.length) lineTurns.push({ kind: 'start', c: startStop.c, k: startStop.k, from: start.dir, to: legDirs[0] })
+  if (start && startStop && legDirs.length) lineTurns.push({ kind: 'start', c: startStop.c, k: startStop.k, from: start.dir, to: joins[0].out })
   if (finish && finishStop && legDirs.length)
-    lineTurns.push({ kind: 'finish', c: finishStop.c, k: finishStop.k, from: legDirs[legDirs.length - 1], to: finish.dir })
+    lineTurns.push({ kind: 'finish', c: finishStop.c, k: finishStop.k, from: joins[legDirs.length - 1].in, to: finish.dir })
   return { d, arrows, labelDir, lead, legs, lineTurns, forks }
 }
 
@@ -530,7 +598,7 @@ export function buildRoute(
  * with tangent legs between the turning circles (no start or finish). The closing leg
  * (last mark back to the first) has `index` marks.length, so a mark placed on it goes last.
  */
-export function buildLoopRoute(marks: RouteMark[], offset = LEG_OFFSET): Route {
+export function buildLoopRoute(marks: RouteMark[], offset = LEG_OFFSET, octilinear = false): Route {
   if (marks.length < 2) return { d: '', arrows: [], labelDir: {}, lead: null, legs: [] }
   const markStop = (m: RouteMark): Stop => {
     const r = m.radius ?? offset
@@ -554,11 +622,14 @@ export function buildLoopRoute(marks: RouteMark[], offset = LEG_OFFSET): Route {
   const onCircle = (stop: Stop, dir: Point) => add(stop.c, mul(rightOf(dir), stop.k))
   // legDirs[j]: from stop j to stop j + 1 (the last one closes the loop).
   const legDirs = all.map((a, j) => tangentDir(a, all[(j + 1) % n]))
+  const joins: Join[] = legDirs.map((dir, j) =>
+    octilinear && items[j].kind !== 'via' && items[(j + 1) % n].kind !== 'via' ? octJoin(all[j], all[(j + 1) % n], offset) : straightJoin(dir),
+  )
   const arrows: Arrow[] = []
   const labelDir: Record<string, Point> = {}
   const legs: Leg[] = []
   const forks: NonNullable<Route['forks']> = []
-  let pos = onCircle(all[0], legDirs[0])
+  let pos = onCircle(all[0], joins[0].out)
   let d = `M ${f(pos.x)} ${f(pos.y)}`
   // The closing leg (into the first mark) goes last in the order.
   const legIndex = (k: number, i: number) => (k === 0 || (k === 1 && items[0].kind !== 'mark') ? marks.length : i)
@@ -566,20 +637,34 @@ export function buildLoopRoute(marks: RouteMark[], offset = LEG_OFFSET): Route {
     const k = j % n
     const { m, i, kind } = items[k]
     const prevKind = items[j - 1].kind
-    const dIn = legDirs[j - 1]
+    const { in: dIn, out: dBend, elbow } = joins[j - 1]
     if (kind === 'out') {
-      forks.push(...forkPaths(m, legDirs[(j - 2 + n) % n], roughNext(k)))
+      forks.push(...forkPaths(m, joins[(j - 2 + n) % n].in, roughNext(k)))
       legs.push({ a: pos, b: all[k].c, index: legIndex(k, i), gap: true })
       d += ` M ${f(all[k].c.x)} ${f(all[k].c.y)}`
       pos = all[k].c
       continue
     }
     const entry = onCircle(all[k], dIn)
+    // 45° mode: the first piece and the bend, then the last piece into the stop.
+    const pieces: { a: Point; b: Point; dir: Point }[] = []
+    if (elbow) {
+      const bendStart = onCircle(elbow, dBend)
+      d += ` L ${f(bendStart.x)} ${f(bendStart.y)}`
+      pieces.push({ a: pos, b: bendStart, dir: dBend })
+      const bendEnd = onCircle(elbow, dIn)
+      d += arcCmd(elbow, bendStart, bendEnd)
+      pos = bendEnd
+    }
     d += ` L ${f(entry.x)} ${f(entry.y)}`
-    legs.push({ a: pos, b: entry, index: legIndex(k, i) })
-    if (prevKind !== 'via') arrows.push({ ...midpoint(pos, entry), angle: angleOf(dIn) })
+    pieces.push({ a: pos, b: entry, dir: dIn })
+    for (const p of pieces) legs.push({ a: p.a, b: p.b, index: legIndex(k, i), ...(prevKind === 'via' ? { inner: true } : {}) })
+    if (prevKind !== 'via') {
+      const longest = pieces.reduce((x, y) => (len(sub(y.b, y.a)) > len(sub(x.b, x.a)) ? y : x))
+      arrows.push({ ...midpoint(longest.a, longest.b), angle: angleOf(longest.dir) })
+    }
     pos = entry
-    const exit = onCircle(all[k], legDirs[k])
+    const exit = onCircle(all[k], joins[k].out)
     const a1 = Math.atan2(pos.y - all[k].c.y, pos.x - all[k].c.x)
     d += arcCmd(all[k], pos, exit)
     pos = exit
@@ -763,7 +848,7 @@ export function courseRoute(course: Course): Route {
   const { marks } = course
   const routeMarks = routeMarksOf(course)
   const { start, finish } = courseCrossings(course)
-  if (closedLoop(course)) return buildLoopRoute(routeMarks)
+  if (closedLoop(course)) return buildLoopRoute(routeMarks, undefined, !!course.octilinear)
   return (
     (pin && course.startLine && buildLapRoute(course.startLine, routeMarks[0], pin)) ||
     buildRoute(
@@ -772,6 +857,7 @@ export function courseRoute(course: Course): Route {
       finish,
       undefined,
       pin ? marks[0] : null,
+      !!course.octilinear,
     )
   )
 }

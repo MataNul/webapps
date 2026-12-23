@@ -139,7 +139,9 @@ export function roundingAngles(course: Course): Record<string, RoundingAngles> {
   // Headings come from the legs as drawn (tangents round each mark), so the verdict always
   // matches the curve on the map. legs[index i] runs into mark i, index i + 1 out of it.
   const route = courseRoute(course)
-  const leg = (index: number) => route.legs.find((l) => l.index === index) ?? null
+  // Into a mark: the last piece of its leg (a 45° leg can have two); out: the first piece.
+  const leg = (index: number) => route.legs.find((l) => l.index === index && !l.gap) ?? null
+  const legIn = (index: number) => route.legs.filter((l) => l.index === index && !l.gap && !l.inner).pop() ?? null
   const along = (l: Leg | null) => (l ? unit(l.a, l.b) : null)
   // Laps round the pin: the pin (stop 1) is rounded too, from the mark and back up to it.
   const pin = lapPin(course)
@@ -149,7 +151,7 @@ export function roundingAngles(course: Course): Record<string, RoundingAngles> {
   // onto the run at the previous mark, so it only gybes when the next leg needs the other one.
   // In a closed loop the first mark is reached by the closing leg (index marks.length).
   const loop = closedLoop(course)
-  const intos = stops.map((_, i) => along(leg(i) ?? (loop && i === 0 ? leg(marks.length) : null)))
+  const intos = stops.map((_, i) => along(legIn(i) ?? (loop && i === 0 ? legIn(marks.length) : null)))
   stops.forEach((m, i) => {
     let into = intos[i]
     const leave = pin && m === pin ? along(leg(0)) : along(leg(i + 1))

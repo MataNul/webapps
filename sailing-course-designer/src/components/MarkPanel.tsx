@@ -24,8 +24,8 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
   const course = useCourse((s) => s.course)
   const names = displayNames(course)
   const gybes = gybeMarks(course)
-  const straightLegs = useCourse((s) => !!s.course.straightLegs)
-  const { reorderMarks, clearCourse, setSeparateFinish, setBeach, setNameByRole, setStraightLegs } = useCourse.getState()
+  const legStyle = useCourse((s) => (s.course.octilinear ? 'octilinear' : s.course.straightLegs ? 'straight' : 'curved'))
+  const { reorderMarks, clearCourse, setSeparateFinish, setBeach, setNameByRole, setLegStyle } = useCourse.getState()
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -104,11 +104,12 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
           <div className="px-2 text-xs tracking-widest text-neutral-500">LEGS</div>
           <Segmented
             label="Legs"
-            value={straightLegs ? 'straight' : 'curved'}
-            onChange={(v) => setStraightLegs(v === 'straight')}
+            value={legStyle}
+            onChange={(v) => setLegStyle(v as 'curved' | 'straight' | 'octilinear')}
             options={[
               { value: 'curved', label: 'Curved' },
               { value: 'straight', label: 'Straight' },
+              { value: 'octilinear', label: '45°' },
             ]}
           />
         </div>
