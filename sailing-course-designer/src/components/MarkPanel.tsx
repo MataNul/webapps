@@ -13,6 +13,7 @@ import type { Mark } from '../model'
 import { displayNames, gybeMarks } from '../roles'
 import { useCourse } from '../store'
 import { RoundingToggle } from './RoundingToggle'
+import { BuoyIcon, ButtonHint } from './ToolbarIcons'
 
 export function MarkPanel({ onClose }: { onClose: () => void }) {
   const marks = useCourse((s) => s.course.marks)
@@ -50,7 +51,7 @@ export function MarkPanel({ onClose }: { onClose: () => void }) {
       <div className="flex-1 overflow-y-auto p-3">
         {hasStart && <div className="mb-2 px-3 py-1 text-xs tracking-widest text-neutral-500">START</div>}
         {marks.length === 0 ? (
-          <p className="px-1 py-4 text-sm text-neutral-500">No marks yet. Tap “+ Mark”, then tap the water to place marks.</p>
+          <p className="px-1 py-4 text-sm text-neutral-500">No marks yet. Tap <ButtonHint icon={<BuoyIcon done={false} />} label="+ Mark" />, then tap the water to place marks.</p>
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={marks.map((m) => m.id)} strategy={verticalListSortingStrategy}>
