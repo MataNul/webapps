@@ -5,13 +5,17 @@ import { cfdSupported } from './cfd/lbm'
 import { FlowField, type Wake } from './components/FlowField'
 import { PointsOfSailDiagram } from './components/PointsOfSailDiagram'
 import { WindField } from './components/WindField'
-import { contourStreamlines, particlePath, sailField, stepParticles, type Field, type Particle } from './exactFlow'
-import { solveSail, streamlines, velocity, type Vortex } from './flow'
+import { WindyLayer } from './components/WindyLayer'
+import { contourStreamlines, sailField, withWake, type Field } from './exactFlow'
+import { solveSail, velocity, type Vortex } from './flow'
 import { sailPoints, sailShape } from './sail'
 import {
   BY_THE_LEE,
   FLOW_TEXT,
   boomEase,
+  sailCoefficients,
+  speedFromDrive,
+  WIND_KNOTS,
   flowState,
   APPARENT_MAX,
   apparentAngle,
@@ -29,9 +33,11 @@ const VIEW = { x: -300, y: -362, w: 600, h: 664 }
 const RING = 285
 
 /** Seconds for the boom to get most of the way to its new trim; a gybe slams across faster. */
-const TRIM_TIME = 0.45
+const TRIM_TIME = 0.2
 const GYBE_TIME = 0.09
 const RUDDER_TIME = 0.15
+/** Seconds for the boat to get most of the way to the speed its sail can hold. */
+const SPEED_TIME = 1.8
 
 /** Screen units per second the air moves at true wind speed (for the eddies and the smoke). */
 const AIR_SPEED = 130
@@ -47,8 +53,7 @@ const sheetLimit = (sheet: number | null, heading: number, speed: number) =>
 const sheetPercent = (sheet: number | null, heading: number, speed: number) =>
   Math.round((sheetLimit(sheet, heading, speed) / MAX_BOOM) * 100)
 
-type LineStyle = 'exact' | 'particles' | 'traced'
-const PARTICLES = 450
+type LineStyle = 'windy' | 'lines'
 
 /** Beyond this far off the wind a stalled sail shows still dead air rather than eddies. */
 const DOWNWIND = 135
@@ -61,14 +66,23 @@ const DOWNWIND = 135
 export default function App() {
   const [heading, setHeading] = useState(60)
   const headingRef = useRef(heading)
-  const [pose, setPose] = useState<DinghyPose & { boomSide: number }>({ heading, boom: 30, draft: 14, rudder: 0, crewX: -26, boomSide: 1 })
+  const [pose, setPose] = useState<DinghyPose & { boomSide: number; boatV: number; feel: number }>({
+    heading,
+    boom: 30,
+    draft: 14,
+    rudder: 0,
+    crewX: -26,
+    boomSide: 1,
+    boatV: 0.45,
+    feel: 0,
+  })
   const [flash, setFlash] = useState<{ text: string; key: number } | null>(null)
   const svgRef = useRef<SVGSVGElement>(null)
   const grab = useRef<{ offset: number; id: number } | null>(null)
   const [dragging, setDragging] = useState(false)
   const [mode, setMode] = useState<'flow' | 'cfd' | 'wind'>('flow')
   // How the Flow view draws the air: exact streamlines, smoke particles, or traced (the first try).
-  const [lineStyle, setLineStyle] = useState<LineStyle>('exact')
+  const [lineStyle, setLineStyle] = useState<LineStyle>('windy')
   const lineStyleRef = useRef(lineStyle)
   useEffect(() => {
     lineStyleRef.current = lineStyle
@@ -85,6 +99,14 @@ export default function App() {
   // The mainsheet: how far out the boom may go (degrees), or null for automatic best trim.
   // The mainsheet, 0..100% (how far out it lets the boom go), or null for the best trim.
   const [sheet, setSheet] = useState<number | null>(null)
+  // Pushing the boom out by hand: it stays out at the sheet setting even where the wind would
+  // swing it in (backing the sail).
+  const [pushOut, setPushOut] = useState(false)
+  const pushRef = useRef(pushOut)
+  useEffect(() => {
+    pushRef.current = pushOut
+  }, [pushOut])
+  const getField = useCallback(() => sim.current.field, [])
   // How much of the boat's own speed goes into the wind the sail feels (0: the true wind alone).
   const [apparent, setApparent] = useState(0)
   const apparentRef = useRef(apparent)
@@ -102,7 +124,6 @@ export default function App() {
     state: FlowState
     attack: number
     speed: number
-    particles?: boolean
   }>({
     lines: [],
     eddies: [],
@@ -126,8 +147,8 @@ export default function App() {
     shedLuff: true,
     flowKey: '',
     flowClock: 0,
-    field: null as Field | null,
-    particles: [] as Particle[],
+    boatV: 0.45,
+    field: null as (Field & { velAt: (p: { x: number; y: number }, t: number) => { x: number; y: number } }) | null,
     lines: [] as string[],
   })
 
@@ -162,10 +183,11 @@ export default function App() {
       // Best: the sheet set for a steady angle of attack. By the lee the boom stays squared out
       // on its old side, as far as the sheet lets it.
       // (All against the wind the sail feels: the apparent wind, scaled by the slider.)
-      const boost = apparentRef.current
-      const limit = sheetLimit(sheetRef.current, h, boost)
-      const free = Math.min(apparentAngle(h, boost), MAX_BOOM)
-      const target = s.boomSide * (side === s.boomSide ? Math.min(limit, free) : limit)
+      // The boat speed the sail is making, felt as apparent wind as far as the slider says.
+      const feel = apparentRef.current * s.boatV
+      const limit = sheetLimit(sheetRef.current, h, feel)
+      const free = Math.min(apparentAngle(h, feel), MAX_BOOM)
+      const target = s.boomSide * (side === s.boomSide && !pushRef.current ? Math.min(limit, free) : limit)
       const k = 1 - Math.exp(-dt / (s.gybing > 0 ? GYBE_TIME : TRIM_TIME))
       s.boom += (target - s.boom) * k
       s.gybing = Math.max(0, s.gybing - dt)
@@ -182,7 +204,7 @@ export default function App() {
 
       // Angle of attack: between the wind and the sail's chord, positive when the wind
       // fills it from the windward side.
-      const stream = apparentWind(h, boost)
+      const stream = apparentWind(h, feel)
       const sp = Math.hypot(stream.x, stream.y) || 1
       const a = { x: stream.x / sp, y: stream.y / sp }
       const shape = sailShape(s.boom, 14)
@@ -198,6 +220,20 @@ export default function App() {
       const attack =
         (Math.sign(across || 1) * Math.acos(Math.max(-1, Math.min(1, (a.x * chord.x + a.y * chord.y) / cl))) * 180) / Math.PI
       const state: FlowState = off < 35 ? 'luffing' : flowState(attack)
+
+      // Boat speed from the sail: lift (across the wind, to leeward) and drag (with the wind),
+      // and the part of that pointing along the heading drives the boat. It speeds up or slows
+      // towards the speed that drive can hold, over a couple of seconds.
+      {
+        const co = state === 'luffing' ? { lift: 0, drag: 0.05 } : sailCoefficients(attack)
+        const q = sp * sp
+        const perp = { x: -a.y, y: a.x }
+        const toLee = perp.x * lee.x + perp.y * lee.y >= 0 ? 1 : -1
+        const fx = (co.lift * perp.x * toLee + co.drag * a.x) * q
+        const fy = (co.lift * perp.y * toLee + co.drag * a.y) * q
+        const drive = fx * Math.sin(rad) - fy * Math.cos(rad)
+        s.boatV += (speedFromDrive(drive) - s.boatV) * (1 - Math.exp(-dt / SPEED_TIME))
+      }
 
       // Sail draft: full to leeward when drawing; flapping when luffing.
       const luffing = state === 'luffing'
@@ -239,24 +275,23 @@ export default function App() {
         // While the boat turns or the sail re-trims, every frame; with only eddies moving, on the
         // slower clock.
         const method = lineStyleRef.current
-        const key = `${h}|${s.boom.toFixed(1)}|${state}|${downwind}|${method}|${boost}`
+        const key = `${h}|${s.boom.toFixed(1)}|${state}|${downwind}|${method}|${feel.toFixed(3)}`
         const moving = key !== s.flowKey
         const rebuild = moving || (s.shed.length > 0 && s.flowClock <= 0)
-        if (rebuild || method === 'particles') {
-          if (rebuild) {
-            s.flowKey = key
-            s.flowClock = FLOW_REFRESH
-            s.field = null
-          }
+        if (rebuild) {
+          s.flowKey = key
+          s.flowClock = FLOW_REFRESH
           // Exact field: the Kutta condition attached; a stalled sail carries less circulation.
-          const field = method === 'traced' ? null : (s.field ??= sailField(pts, stream, state === 'stalled' ? 0.6 : 1, s.shed))
-          if (method === 'particles') {
-            s.particles = stepParticles(s.particles, field!, VIEW, dt, AIR_SPEED, PARTICLES)
-            s.lines = [particlePath(s.particles)]
-          } else if (rebuild) {
-            s.lines = method === 'exact' ? contourStreamlines(field!, VIEW, 26) : streamlines(stream, [...bound, ...s.shed], VIEW, 26)
-          }
-          const lines = s.lines
+          // The windy layer reads it each frame; Lines draws its streamlines.
+          // Deep stall (sail across the wind) carries little circulation: the air no longer races
+          // round the mast; the wind shadow behind it churns instead.
+          const circulation = state !== 'stalled' ? 1 : attack > 60 ? 0.15 : 0.6
+          const exact = sailField(pts, stream, circulation, s.shed)
+          const lines = method === 'lines' ? contourStreamlines(exact, VIEW, 26) : []
+          s.field = withWake(
+            exact,
+            state === 'stalled' ? { luff: pts[0], leech: pts[SAIL_PANELS], dir: a, reach: 300 } : null,
+          )
           // Wind shadow: the dead, turbulent air behind any stalled sail (over-sheeted or downwind).
           let wake: Wake | null = null
           if (state === 'stalled') {
@@ -280,7 +315,7 @@ export default function App() {
               to: { x: mid.x + a.x * reach, y: mid.y + a.y * reach },
             }
           }
-          setFlow({ lines, eddies: s.shed, wake, state, attack, speed: sp * AIR_SPEED, particles: method === 'particles' })
+          setFlow({ lines, eddies: s.shed, wake, state, attack, speed: sp * AIR_SPEED })
         } else {
           setFlow((f) =>
             f.state === state && Math.abs(f.attack - attack) < 0.05 && f.eddies === s.shed ? f : { ...f, eddies: s.shed, state, attack },
@@ -293,11 +328,13 @@ export default function App() {
       }
 
       setPose((p) => {
-        const next = { heading: h, boom: s.boom, draft, rudder: s.rudder, crewX: s.crewX, boomSide: s.boomSide }
+        const next = { heading: h, boom: s.boom, draft, rudder: s.rudder, crewX: s.crewX, boomSide: s.boomSide, boatV: s.boatV, feel }
         const still =
           !luffing &&
           p.heading === next.heading &&
           p.boomSide === next.boomSide &&
+          Math.abs(p.boatV - next.boatV) < 0.0005 &&
+          Math.abs(p.feel - next.feel) < 0.0005 &&
           Math.abs(p.boom - next.boom) < 0.01 &&
           Math.abs(p.rudder - next.rudder) < 0.01 &&
           Math.abs(p.crewX - next.crewX) < 0.01
@@ -350,8 +387,8 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft') turnTo(headingRef.current - (e.shiftKey ? 15 : 3))
       else if (e.key === 'ArrowRight') turnTo(headingRef.current + (e.shiftKey ? 15 : 3))
-      else if (e.key === 'ArrowUp') setSheet((v) => Math.max(0, (v ?? sheetPercent(null, headingRef.current, apparentRef.current)) - 2))
-      else if (e.key === 'ArrowDown') setSheet((v) => Math.min(100, (v ?? sheetPercent(null, headingRef.current, apparentRef.current)) + 2))
+      else if (e.key === 'ArrowUp') setSheet((v) => Math.max(0, (v ?? sheetPercent(null, headingRef.current, apparentRef.current * sim.current.boatV)) - 2))
+      else if (e.key === 'ArrowDown') setSheet((v) => Math.min(100, (v ?? sheetPercent(null, headingRef.current, apparentRef.current * sim.current.boatV)) + 2))
       else return
       e.preventDefault()
     }
@@ -359,7 +396,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const stream = useMemo(() => apparentWind(heading, apparent), [heading, apparent])
+  const stream = useMemo(() => apparentWind(heading, pose.feel), [heading, pose.feel])
   // The CFD sail: steady (flat while luffing), from the drawn boom angle.
   const cfdSail = useMemo(
     () => sailPoints(pose.boom, flow.state === 'luffing' ? 0 : 14, pose.heading, SAIL_PANELS),
@@ -393,10 +430,13 @@ export default function App() {
           aria-label={`Dinghy heading ${off}° off the wind: ${pos.name}, ${tack}`}
         >
           {mode === 'wind' && <WindField left={VIEW.x - 400} top={VIEW.y - 200} width={VIEW.w + 800} height={VIEW.h + 400} />}
-          <PointsOfSailDiagram radius={RING} current={pos.name} />
+
           {mode === 'cfd' && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} />}
           <Dinghy pose={pose} onGrab={onGrab} layer="hull" />
-          {mode === 'flow' && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} particles={!!flow.particles} />}
+          {mode === 'flow' && lineStyle === 'windy' && <WindyLayer box={VIEW} getField={getField} airSpeed={AIR_SPEED} />}
+          {mode === 'flow' && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} />}
+          {/* The diagram over the flow, so its names stay readable. */}
+          <PointsOfSailDiagram radius={RING} current={pos.name} />
           {/* Wind from the top */}
           <g pointerEvents="none" transform={`translate(0 ${-RING - 52})`} fill={COLORS.ink}>
             <text textAnchor="middle" fontSize={12} fontWeight={600} letterSpacing={1.5} y={-14}>
@@ -419,6 +459,10 @@ export default function App() {
           <div className="text-xs text-neutral-600">
             {tack} · {off}° off the wind
           </div>
+          <div className="text-xs text-neutral-600">
+            Speed ≈ <span className="font-semibold tabular-nums text-neutral-800">{(pose.boatV * WIND_KNOTS).toFixed(1)} kn</span> in{' '}
+            {WIND_KNOTS} kn of wind
+          </div>
           <div className="mt-1.5 border-t border-neutral-200 pt-1.5 text-xs">
             <span className="font-semibold" style={{ color: flow.state === 'attached' ? COLORS.ink : COLORS.course }}>
               {FLOW_TEXT[flow.state].name}
@@ -429,7 +473,7 @@ export default function App() {
             </span>
             <div className="text-neutral-600 md:max-w-52">{FLOW_TEXT[flow.state].what}</div>
             {apparent > 0 && (
-              <div className="mt-1 text-[11px] text-neutral-500">Apparent wind {Math.round(apparentAngle(heading, apparent))}° off the bow</div>
+              <div className="mt-1 text-[11px] text-neutral-500">Apparent wind {Math.round(apparentAngle(heading, pose.feel))}° off the bow</div>
             )}
             {mode === 'cfd' && (
               <div className="mt-1 text-[11px] text-neutral-500 md:max-w-52">
@@ -491,9 +535,8 @@ export default function App() {
               <div className="flex rounded-md border border-neutral-300 p-0.5" role="group" aria-label="Lines">
                 {(
                   [
-                    ['exact', 'Exact'],
-                    ['particles', 'Particles'],
-                    ['traced', 'Traced'],
+                    ['windy', 'Windy'],
+                    ['lines', 'Lines'],
                   ] as const
                 ).map(([value, label]) => (
                   <button
@@ -516,19 +559,19 @@ export default function App() {
                 min={0}
                 max={100}
                 step={1}
-                value={sheetPercent(sheet, heading, apparent)}
+                value={sheetPercent(sheet, heading, pose.feel)}
                 onChange={(e) => setSheet(Number(e.target.value))}
                 className="w-24 accent-neutral-900 sm:w-28"
                 aria-label="Mainsheet: how far out it lets the boom go, 0 to 100%"
               />
               <span className="hidden text-neutral-500 sm:inline">out</span>
               <span className="w-10 text-right tabular-nums text-neutral-600">
-                {sheetPercent(sheet, heading, apparent)}%
+                {sheetPercent(sheet, heading, pose.feel)}%
               </span>
             </label>
             <span className="w-24 tabular-nums text-neutral-500">
               boom {Math.round(Math.abs(pose.boom))}°
-              {Math.abs(pose.boom) < sheetLimit(sheet, heading, apparent) - 2 ? ' · slack' : ''}
+              {Math.abs(pose.boom) < sheetLimit(sheet, heading, pose.feel) - 2 ? ' · slack' : ''}
             </span>
             <button
               type="button"
@@ -540,7 +583,16 @@ export default function App() {
               <span className="sm:hidden">Best</span>
               <span className="hidden sm:inline">Best trim</span>
             </button>
-            <label className="flex items-center gap-2" title="Adds the wind from the boat's own speed: 0 is the true wind, 1 a dinghy's real speed">
+            <button
+              type="button"
+              onClick={() => setPushOut((v) => !v)}
+              aria-pressed={pushOut}
+              title="Push the boom out by hand: it stays at the sheet setting even where the wind would swing it in"
+              className={`rounded-md border px-2 py-1 font-medium ${pushOut ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`}
+            >
+              Push out
+            </button>
+            <label className="flex items-center gap-2" title="How much of the boat's own speed the sail feels as wind: 0 is the true wind alone, 1 the real apparent wind">
               <span className="font-medium">Apparent</span>
               <input
                 type="range"

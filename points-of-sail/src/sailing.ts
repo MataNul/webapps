@@ -31,32 +31,42 @@ export const pointOfSail = (heading: number) => {
 }
 
 /**
- * Boat speed as a share of the wind speed, by angle off the wind: nothing in the no-go zone,
- * fastest on a beam reach, slower running. A rough dinghy polar, enough for the apparent wind.
+ * Sail force coefficients by angle of attack (degrees), for a single soft sail: lift rises to
+ * about 1.4 at 22°, then the sail stalls and works more like a flat plate (lift falls, drag
+ * grows to about 1.3 square to the wind). Luffing or backed (attack ≤ 0): no useful force.
  */
-export function boatSpeed(heading: number): number {
-  const off = offWind(heading)
-  if (off < 35) return 0
-  if (off < 90) return 0.6 * Math.sin((((off - 35) / 55) * Math.PI) / 2)
-  return 0.6 - ((off - 90) / 90) * 0.15
+export function sailCoefficients(attack: number): { lift: number; drag: number } {
+  if (attack <= 0) return { lift: 0, drag: 0.05 }
+  const a = (attack * Math.PI) / 180
+  if (attack <= 22) return { lift: 1.4 * (attack / 22), drag: 0.05 + 0.25 * (attack / 22) ** 2 }
+  return { lift: Math.max(0, 1.1 * Math.sin(2 * a)), drag: 0.1 + 1.2 * Math.sin(a) ** 2 }
 }
 
 /**
- * The apparent wind: the air the boat (and its sail) actually feels, the true wind from the north
- * minus the boat's own motion. A flow vector on screen (y down), true wind speed 1.
+ * Boat speed (share of the wind speed) the forward drive can hold against the water: speed
+ * grows with the square root of the drive, scaled so a well-trimmed beam reach makes about 0.6.
  */
-export function apparentWind(heading: number, speed = 1): { x: number; y: number } {
+export const speedFromDrive = (drive: number) => Math.min(1, 0.526 * Math.sqrt(Math.max(0, drive)))
+
+/** Wind speed (knots) the readout assumes, to show the boat speed in knots. */
+export const WIND_KNOTS = 12
+
+/**
+ * The apparent wind: the air the boat (and its sail) actually feels, the true wind from the north
+ * minus the boat's own motion (speed `v`, a share of the wind speed). A flow vector on screen
+ * (y down), true wind speed 1.
+ */
+export function apparentWind(heading: number, v = 0): { x: number; y: number } {
   const t = (heading * Math.PI) / 180
-  const v = boatSpeed(heading) * speed
   return { x: -Math.sin(t) * v, y: 1 + Math.cos(t) * v }
 }
 
 /**
- * Angle between the bow and where the apparent wind comes from (0..180°). `speed` scales the
- * boat's speed: 0 is the true wind alone.
+ * Angle between the bow and where the apparent wind comes from (0..180°), for a boat speed `v`
+ * (share of the wind speed; 0 is the true wind alone).
  */
-export function apparentAngle(heading: number, speed = 1): number {
-  const a = apparentWind(heading, speed)
+export function apparentAngle(heading: number, v = 0): number {
+  const a = apparentWind(heading, v)
   const from = (Math.atan2(-a.x, a.y) * 180) / Math.PI
   return Math.abs(wrap(from - heading))
 }
@@ -74,8 +84,9 @@ export const IDEAL_ATTACK = 20
  */
 export function boomEase(heading: number, speed = 0): number {
   const awa = apparentAngle(heading, speed)
-  if (awa < 35) return awa
-  return Math.max(0, Math.min(85, awa - IDEAL_ATTACK))
+  // In irons the sail just luffs; sailing, sheet in to the ideal attack, hard in close-hauled.
+  if (offWind(heading) < 35) return awa
+  return Math.max(0, Math.min(85, Math.max(awa - IDEAL_ATTACK, Math.min(awa, 8))))
 }
 
 export type FlowState = 'luffing' | 'attached' | 'stalled'

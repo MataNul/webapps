@@ -32,7 +32,7 @@ export function PointsOfSailDiagram({ radius, current }: { radius: number; curre
           const b = side * p.to
           const on = p.name === current
           const fill = 'noGo' in p && p.noGo ? COLORS.course : COLORS.ink
-          const opacity = 'noGo' in p && p.noGo ? (on ? 0.12 : 0.06) : on ? 0.09 : i % 2 ? 0.02 : 0.04
+          const opacity = 'noGo' in p && p.noGo ? (on ? 0.08 : 0.035) : on ? 0.06 : i % 2 ? 0.01 : 0.022
           return (
             <path
               key={`${p.name}-${side}`}
@@ -61,6 +61,12 @@ export function PointsOfSailDiagram({ radius, current }: { radius: number; curre
               textAnchor="middle"
               fontSize={15}
               fontWeight={on ? 600 : 400}
+              // A soft halo keeps the names readable over the flow.
+              stroke="#ededed"
+              strokeOpacity={0.85}
+              strokeWidth={4}
+              strokeLinejoin="round"
+              paintOrder="stroke"
               fill={'noGo' in p && p.noGo ? COLORS.course : on ? COLORS.ink : COLORS.muted}
             >
               {'noGo' in p && p.noGo ? 'No-go zone' : p.name}

@@ -23,13 +23,10 @@ export function FlowField({
   lines,
   eddies,
   wake,
-  particles = false,
 }: {
   lines: string[]
   eddies: Vortex[]
   wake: Wake | null
-  /** Lines are short particle trails, drawn finer. */
-  particles?: boolean
 }) {
   return (
     <g pointerEvents="none" fill="none" strokeLinecap="round">
@@ -45,7 +42,7 @@ export function FlowField({
         </>
       )}
       {lines.map((d, i) => (
-        <path key={i} d={d} stroke={COLORS.layline} strokeOpacity={particles ? 0.55 : 0.4} strokeWidth={particles ? 1.3 : 1.1} />
+        <path key={i} d={d} stroke={COLORS.layline} strokeOpacity={0.28} strokeWidth={1} />
       ))}
       {/* Eddies in a stalled sail's wake: spinning the way they turn, fading as they drift. */}
       {eddies.map((e, i) => {
@@ -58,7 +55,7 @@ export function FlowField({
             d={SPIRAL}
             transform={`translate(${e.x.toFixed(1)} ${e.y.toFixed(1)}) rotate(${spin.toFixed(0)}) scale(${Math.sign(e.g) || 1} 1) scale(${scale.toFixed(2)})`}
             stroke={COLORS.course}
-            strokeOpacity={Math.max(0, 0.55 * (1 - age / 5))}
+            strokeOpacity={Math.max(0, 0.4 * (1 - age / 5))}
             strokeWidth={1.4}
           />
         )

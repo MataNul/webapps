@@ -82,3 +82,28 @@ Caveats: the simulated air is at a small-model scale (Reynolds number a few hund
 about a million for a real sail), so the flow stalls earlier and the eddies are bigger and
 more regular than on a real sail; smoke smears downstream. It runs on the GPU (battery on
 phones), and the toggle hides itself where WebGL2 float rendering is not available.
+
+## Boat speed and apparent wind
+
+The readout estimates the boat's speed (in knots, for 12 knots of wind) from the sail itself.
+Each frame the sail's angle of attack gives lift and drag coefficients (lift rising to about
+1.4 at 22°, then stalling towards flat-plate drag). Lift acts across the apparent wind and drag
+along it, both scaled by the apparent wind speed squared; the part of that force along the
+heading is the drive. The boat speeds up or slows (over about two seconds) towards the speed
+that drive can hold against the water, speed ∝ √drive, scaled so a well-trimmed beam reach makes
+about 0.6 of the wind speed. So over-sheeting (stall) or easing out (luffing) visibly slows it.
+
+The **Apparent** slider says how much of that speed the sail feels as wind: ×0 is the true wind
+alone, ×1 the real apparent wind (the wind swings forward and the boom sheets in as the boat
+speeds up), ×2 exaggerates it.
+
+## Windy flow, Push out
+
+- **Lines → Windy** (default): wind-map style particles drift with the exact flow and leave
+  fading trails, darker where the air is faster. Behind a stalled sail the air slows and churns
+  in a turbulent wind shadow (curl-noise swirls), and a sail across the wind carries little
+  circulation, so the air no longer races round the mast. **Lines** shows the exact streamlines.
+- **Push out**: holds the boom out at the sheet setting by hand, even where the wind would swing
+  it in (the sail can be backed).
+- The points of sail diagram is drawn above the flow, lighter, with haloed names.
+

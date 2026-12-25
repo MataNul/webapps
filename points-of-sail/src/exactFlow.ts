@@ -217,44 +217,50 @@ export function contourStreamlines(field: Field, box: { x: number; y: number; w:
   return out
 }
 
-/** Smoke particles with short trails, carried by the flow. */
-export type Particle = { x: number; y: number; trail: Point[]; age: number; life: number }
+/** The wind shadow behind a stalled sail: luff, leech, the flow direction and how far it runs. */
+export type WakeShape = { luff: Point; leech: Point; dir: Point; reach: number }
 
-export function stepParticles(
-  ps: Particle[],
-  field: Field,
-  box: { x: number; y: number; w: number; h: number },
-  dt: number,
-  airSpeed: number,
-  count: number,
-  trail = 7,
-): Particle[] {
-  const spawn = (): Particle => {
-    const p = { x: box.x + Math.random() * box.w, y: box.y + Math.random() * box.h }
-    return { ...p, trail: [p], age: 0, life: 2 + Math.random() * 3 }
+/**
+ * A stalled sail's wind shadow, laid over the exact flow: behind the sail the air slows right
+ * down and churns (a turbulent wake) instead of flowing smoothly round it. Inside the shadow the
+ * velocity blends to a slow drift downwind plus swirling (curl-noise) eddies that move with
+ * time. `vel` takes the time in seconds; ψ is left as the exact flow (for the Lines view).
+ */
+export function withWake(field: Field, wake: WakeShape | null): Field & { velAt: (p: Point, t: number) => Point } {
+  if (!wake) return { ...field, velAt: (p) => field.vel(p) }
+  const { luff, leech, dir, reach } = wake
+  const ex = leech.x - luff.x
+  const ey = leech.y - luff.y
+  const det = ex * dir.y - ey * dir.x
+  const U = field.speed
+  /** 0 outside the shadow, 1 deep inside: where the air coming down `dir` would hit the sail. */
+  const mask = (p: Point): number => {
+    if (Math.abs(det) < 1e-6) return 0
+    // p - t·dir = luff + s·(leech - luff)
+    const rx = p.x - luff.x
+    const ry = p.y - luff.y
+    const s = (rx * dir.y - ry * dir.x) / det
+    const t = (ex * ry - ey * rx) / det
+    if (t <= 0 || t > reach) return 0
+    const spread = 0.25 * (t / reach)
+    const edge = Math.min(s + spread, 1 + spread - s) / 0.18
+    const along = Math.min(t / 12, (reach - t) / (reach * 0.35))
+    return Math.max(0, Math.min(1, edge, along))
   }
-  while (ps.length < count) ps.push(spawn())
-  return ps.map((p) => {
+  const velAt = (p: Point, time: number): Point => {
+    const m = mask(p)
     const v = field.vel(p)
-    const s = Math.hypot(v.x, v.y)
-    // Keep a particle from jumping through the sail where the speed spikes at the edges.
-    const k = s > 4 * field.speed ? (4 * field.speed) / s : 1
-    const x = p.x + v.x * k * airSpeed * dt
-    const y = p.y + v.y * k * airSpeed * dt
-    const age = p.age + dt
-    if (age > p.life || x < box.x - 20 || x > box.x + box.w + 20 || y < box.y - 20 || y > box.y + box.h + 20) return spawn()
-    const tr = [...p.trail, { x, y }]
-    if (tr.length > trail) tr.shift()
-    return { x, y, trail: tr, age, life: p.life }
-  })
-}
-
-export function particlePath(ps: Particle[]): string {
-  let d = ''
-  for (const p of ps) {
-    if (p.trail.length < 2) continue
-    d += `M ${p.trail[0].x.toFixed(1)} ${p.trail[0].y.toFixed(1)}`
-    for (let i = 1; i < p.trail.length; i++) d += ` L ${p.trail[i].x.toFixed(1)} ${p.trail[i].y.toFixed(1)}`
+    if (m <= 0) return v
+    // Curl noise from a few drifting waves: swirls that turn over and drift downwind.
+    const k1 = 0.07
+    const k2 = 0.045
+    const w = time * 1.6
+    const dpdx = k1 * Math.cos(k1 * p.x + w) * Math.sin(k1 * p.y - 0.7 * w) + k2 * Math.cos(k2 * p.x - w * 0.6 + 1.3) * Math.cos(k2 * p.y + w * 0.9)
+    const dpdy = k1 * Math.sin(k1 * p.x + w) * Math.cos(k1 * p.y - 0.7 * w) - k2 * Math.sin(k2 * p.x - w * 0.6 + 1.3) * Math.sin(k2 * p.y + w * 0.9)
+    const amp = 0.45 * U / Math.max(k1, k2)
+    const turb = { x: dpdy * amp, y: -dpdx * amp }
+    const slow = { x: dir.x * 0.2 * U + turb.x, y: dir.y * 0.2 * U + turb.y }
+    return { x: v.x * (1 - m) + slow.x * m, y: v.y * (1 - m) + slow.y * m }
   }
-  return d
+  return { ...field, velAt }
 }
