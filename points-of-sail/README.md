@@ -214,4 +214,9 @@ round, so panels, text and borders follow without separate dark classes.
   Windy particles and the telltales) and the CFD tunnel all use this shape.
 - The luffing waves are gentler: smaller (3.5 units) and slower. The Windy particles drift 30%
   slower than the air speed the flow is drawn at.
+- Oversheeting in the Flow view now behaves like a real sail: above 18° of attack the circulation
+  falls short of the ideal (Kutta) value (down to 60% at 30°), so the stagnation point stays near
+  the luff and the windward telltale keeps streaming aft; from 22° the flow separates at the leech
+  first and the churning creeps forward (`WakeShape.from`), reaching right up to the sail's lee
+  side, so it's the leeward telltale that wanders first and then hangs once the sail stalls.
 

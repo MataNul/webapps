@@ -422,12 +422,19 @@ export default function App() {
           // The windy layer reads it each frame; Lines draws its streamlines.
           // Deep stall (sail across the wind) carries little circulation: the air no longer races
           // round the mast; the wind shadow behind it churns instead.
-          const circulation = state !== 'stalled' ? 1 : attack > 60 ? 0.15 : 0.6
+          // Oversheeted but still attached, the boundary layer thickens and the circulation falls
+          // short of the Kutta value (so the windward air keeps streaming aft past the telltale).
+          const circulation =
+            state !== 'stalled' ? 1 - 0.4 * Math.max(0, Math.min(1, (attack - 18) / 12)) : attack > 60 ? 0.15 : 0.6
+          // Trailing-edge separation: from 22° the flow breaks away at the leech, creeping forward.
+          const sepFrom = state === 'stalled' ? 0 : 1 - Math.max(0, Math.min(1, (attack - 22) / 8))
           const exact = sailField(pts, stream, circulation, s.shed)
           const lines = method === 'lines' ? contourStreamlines(exact, VIEW, 26) : []
           s.field = withWake(
             exact,
-            state === 'stalled' ? { luff: pts[0], leech: pts[SAIL_PANELS], dir: a, reach: 300 } : null,
+            state === 'stalled' || (state === 'attached' && sepFrom < 0.95 && !downwind)
+              ? { luff: pts[0], leech: pts[SAIL_PANELS], dir: a, reach: 300, from: sepFrom }
+              : null,
           )
           // Wind shadow: the dead, turbulent air behind any stalled sail (over-sheeted or downwind).
           let wake: Wake | null = null

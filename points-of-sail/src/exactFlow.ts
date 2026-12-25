@@ -217,8 +217,12 @@ export function contourStreamlines(field: Field, box: { x: number; y: number; w:
   return out
 }
 
-/** The wind shadow behind a stalled sail: luff, leech, the flow direction and how far it runs. */
-export type WakeShape = { luff: Point; leech: Point; dir: Point; reach: number }
+/**
+ * The wind shadow behind a stalled sail: luff, leech, the flow direction and how far it runs.
+ * `from` (0 luff .. 1 leech, default 0) is where the flow separates: just before a stall it
+ * breaks away near the leech first and creeps forward as the sail is sheeted harder.
+ */
+export type WakeShape = { luff: Point; leech: Point; dir: Point; reach: number; from?: number }
 
 /**
  * A stalled sail's wind shadow, laid over the exact flow: behind the sail the air slows right
@@ -228,7 +232,7 @@ export type WakeShape = { luff: Point; leech: Point; dir: Point; reach: number }
  */
 export function withWake(field: Field, wake: WakeShape | null): Field & { velAt: (p: Point, t: number) => Point } {
   if (!wake) return { ...field, velAt: (p) => field.vel(p) }
-  const { luff, leech, dir, reach } = wake
+  const { luff, leech, dir, reach, from = 0 } = wake
   const ex = leech.x - luff.x
   const ey = leech.y - luff.y
   const det = ex * dir.y - ey * dir.x
@@ -243,8 +247,9 @@ export function withWake(field: Field, wake: WakeShape | null): Field & { velAt:
     const t = (ex * ry - ey * rx) / det
     if (t <= 0 || t > reach) return 0
     const spread = 0.25 * (t / reach)
-    const edge = Math.min(s + spread, 1 + spread - s) / 0.18
-    const along = Math.min(t / 12, (reach - t) / (reach * 0.35))
+    const edge = Math.min(s - from + spread, 1 + spread - s) / 0.18
+    // Right up against the sail's lee side: the separated air churns there too (the leeward telltale).
+    const along = Math.min(t / 4, (reach - t) / (reach * 0.35))
     return Math.max(0, Math.min(1, edge, along))
   }
   const velAt = (p: Point, time: number): Point => {
