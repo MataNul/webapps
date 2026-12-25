@@ -6,7 +6,7 @@ import { FlowField, type Wake } from './components/FlowField'
 import { PointsOfSailDiagram } from './components/PointsOfSailDiagram'
 import { WindField } from './components/WindField'
 import { WindyLayer } from './components/WindyLayer'
-import { Sternway } from './components/Sternway'
+import { Sternway, type SternwayStyle } from './components/Sternway'
 import { HelmLayer } from './components/HelmLayer'
 import { helmTendency, LEE_COLOR } from './helm'
 import { Telltales } from './components/Telltales'
@@ -125,6 +125,9 @@ export default function App() {
   // swing it in (backing the sail).
   const [pushOut, setPushOut] = useState(false)
   const [showHelm, setShowHelm] = useState(false)
+  // Debug: switch between experimental visual styles.
+  const [debug, setDebug] = useState(false)
+  const [sternStyle, setSternStyle] = useState<SternwayStyle>('slide')
   const gybeRef = useRef(false)
   const pushRef = useRef(pushOut)
   useEffect(() => {
@@ -587,7 +590,7 @@ export default function App() {
           {/* Going astern: chevrons streaming back from the transom */}
           {pose.boatV < -0.005 && (
             <g transform={`rotate(${pose.heading})`}>
-              <Sternway speed={-pose.boatV} />
+              <Sternway speed={-pose.boatV} style={sternStyle} />
             </g>
           )}
           {/* Telltales on the sail, either side, in the boat's frame */}
@@ -788,6 +791,29 @@ export default function App() {
             >
               Gybe
             </button>
+            <button
+              type="button"
+              onClick={() => setDebug((v) => !v)}
+              aria-pressed={debug}
+              title="Debug: try out different visual styles"
+              className={`rounded-md border px-2 py-1 text-neutral-500 ${debug ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`}
+            >
+              Debug
+            </button>
+            {debug && (
+              <label className="flex items-center gap-1 text-neutral-600">
+                Astern
+                <select
+                  value={sternStyle}
+                  onChange={(e) => setSternStyle(e.target.value as SternwayStyle)}
+                  className="rounded border border-neutral-300 bg-white px-1 py-0.5"
+                >
+                  <option value="slide">Slide</option>
+                  <option value="pulse">Pulse</option>
+                  <option value="static">Static</option>
+                </select>
+              </label>
+            )}
             <label className="flex items-center gap-2" title="How much of the boat's own speed the sail feels as wind: 0 is the true wind alone, 1 the real apparent wind">
               <span className="font-medium">Apparent</span>
               <input

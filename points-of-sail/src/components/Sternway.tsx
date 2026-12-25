@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react'
 import { COLORS } from '../theme'
 
+export type SternwayStyle = 'slide' | 'pulse' | 'static'
+
 /**
- * Going astern: three chevrons fixed just behind the transom, pointing aft (in boat units, drawn
- * inside the boat's rotation). They glow and pulse, a wave running aft, brighter and faster the
- * quicker the boat reverses. `speed` is the sternway, a share of the wind speed (positive).
+ * Going astern: three small chevrons just behind the transom, pointing aft (in boat units, drawn
+ * inside the boat's rotation), stronger the quicker the boat reverses. `speed` is the sternway, a
+ * share of the wind speed (positive). Styles (switchable in Debug): `slide` they ease a little
+ * way out from the stern and fade, over and over; `pulse` a gentle brightness wave runs aft;
+ * `static` they just sit there.
  */
-export function Sternway({ speed }: { speed: number }) {
+export function Sternway({ speed, style = 'slide' }: { speed: number; style?: SternwayStyle }) {
   const [t, setT] = useState(0)
   useEffect(() => {
+    if (style === 'static') return
     let frame = 0
     const tick = (now: number) => {
       setT(now / 1000)
@@ -16,29 +21,24 @@ export function Sternway({ speed }: { speed: number }) {
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [])
+  }, [style])
   const strength = Math.min(1, speed / 0.08)
   if (strength < 0.03) return null
-  const rate = 1 + 3 * strength
   return (
-    <g pointerEvents="none">
-      <defs>
-        <filter id="sternway-glow" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation={3 + 3 * strength} />
-        </filter>
-      </defs>
+    <g pointerEvents="none" fill="none" stroke={COLORS.ink} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
       {[0, 1, 2].map((i) => {
-        const y = 156 + i * 20
-        // A pulse running aft along the chevrons.
-        const pulse = 0.5 + 0.5 * Math.sin(2 * Math.PI * (t * rate - i * 0.25))
-        const glow = (0.25 + 0.75 * pulse) * strength
-        const d = `M -16 ${y - 10} L 0 ${y} L 16 ${y - 10}`
-        return (
-          <g key={i} fill="none" strokeLinecap="round" strokeLinejoin="round">
-            <path d={d} stroke={COLORS.course} strokeWidth={9} opacity={glow * 0.8} filter="url(#sternway-glow)" />
-            <path d={d} stroke={COLORS.course} strokeWidth={3.5} opacity={0.35 + 0.65 * glow} />
-          </g>
-        )
+        let y = 150 + i * 11
+        let opacity = 0.3 + 0.5 * strength
+        if (style === 'slide') {
+          // Each cycle the chevrons drift ~8 units aft and fade; quicker when going faster.
+          const phase = (t * (0.5 + 0.7 * strength)) % 1
+          y += phase * 8
+          opacity *= Math.sin(Math.PI * phase)
+        } else if (style === 'pulse') {
+          const pulse = 0.5 + 0.5 * Math.sin(2 * Math.PI * (t * (0.4 + 0.5 * strength) - i * 0.2))
+          opacity *= 0.35 + 0.65 * pulse
+        }
+        return <path key={i} d={`M -8 ${y - 5} L 0 ${y} L 8 ${y - 5}`} opacity={opacity} />
       })}
     </g>
   )
