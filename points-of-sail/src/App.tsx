@@ -37,6 +37,11 @@ const SAIL_PANELS = 16
 const MAX_BOOM = 95
 /** Streamlines refresh at this rate, on their own clock, not every animation frame. */
 const FLOW_REFRESH = 1 / 8
+/** How far out (degrees) the mainsheet lets the boom go: from a 0..100% setting, or the best trim. */
+const sheetLimit = (sheet: number | null, heading: number) => (sheet === null ? boomEase(heading) : (sheet / 100) * MAX_BOOM)
+/** The mainsheet as 0..100% (the best trim's setting when automatic). */
+const sheetPercent = (sheet: number | null, heading: number) => Math.round((sheetLimit(sheet, heading) / MAX_BOOM) * 100)
+
 /** Beyond this far off the wind a stalled sail shows still dead air rather than eddies. */
 const DOWNWIND = 135
 
@@ -64,6 +69,7 @@ export default function App() {
     modeRef.current = mode
   }, [mode])
   // The mainsheet: how far out the boom may go (degrees), or null for automatic best trim.
+  // The mainsheet, 0..100% (how far out it lets the boom go), or null for the best trim.
   const [sheet, setSheet] = useState<number | null>(null)
   const sheetRef = useRef(sheet)
   useEffect(() => {
@@ -119,13 +125,14 @@ export default function App() {
           setFlash({ text: 'Gybe!', key: now })
         }
       }
-      // By the lee: the boom stays squared out on its old side.
-      // The sheet sets the boom angle directly, 0..MAX_BOOM on any point of sail (eased past the
-      // wind the sail luffs; the readout says so). Automatic: the best trim, which in the no-go
-      // zone lines the sail up with the wind.
-      const sheetLimit = sheetRef.current
-      const trimmed = sheetLimit === null ? boomEase(h) : Math.min(sheetLimit, MAX_BOOM)
-      const target = s.boomSide * (side === s.boomSide ? trimmed : Math.min(sheetLimit ?? 85, MAX_BOOM))
+      // The wind blows the boom out until the sail lines up with it (luffing, at the angle off
+      // the wind); the mainsheet only stops it going further. Sheeted to 50%, the boom goes out at
+      // most 50%; turn towards the wind and the sheet goes slack as the boom swings in by itself.
+      // Best: the sheet set for a steady angle of attack. By the lee the boom stays squared out
+      // on its old side, as far as the sheet lets it.
+      const limit = sheetLimit(sheetRef.current, h)
+      const free = Math.min(off, MAX_BOOM)
+      const target = s.boomSide * (side === s.boomSide ? Math.min(limit, free) : limit)
       const k = 1 - Math.exp(-dt / (s.gybing > 0 ? GYBE_TIME : TRIM_TIME))
       s.boom += (target - s.boom) * k
       s.gybing = Math.max(0, s.gybing - dt)
@@ -296,8 +303,8 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft') turnTo(headingRef.current - (e.shiftKey ? 15 : 3))
       else if (e.key === 'ArrowRight') turnTo(headingRef.current + (e.shiftKey ? 15 : 3))
-      else if (e.key === 'ArrowUp') setSheet((v) => Math.max(0, (v ?? Math.round(Math.abs(sim.current.boom))) - 2))
-      else if (e.key === 'ArrowDown') setSheet((v) => Math.min(MAX_BOOM, (v ?? Math.round(Math.abs(sim.current.boom))) + 2))
+      else if (e.key === 'ArrowUp') setSheet((v) => Math.max(0, (v ?? sheetPercent(null, headingRef.current)) - 2))
+      else if (e.key === 'ArrowDown') setSheet((v) => Math.min(100, (v ?? sheetPercent(null, headingRef.current)) + 2))
       else return
       e.preventDefault()
     }
@@ -421,18 +428,22 @@ export default function App() {
               <input
                 type="range"
                 min={0}
-                max={MAX_BOOM}
+                max={100}
                 step={1}
-                value={sheet ?? Math.round(Math.abs(pose.boom))}
+                value={sheetPercent(sheet, heading)}
                 onChange={(e) => setSheet(Number(e.target.value))}
                 className="w-24 accent-neutral-900 sm:w-28"
-                aria-label="Sheet: how far the sail is eased out, 0 to 100%"
+                aria-label="Mainsheet: how far out it lets the boom go, 0 to 100%"
               />
               <span className="hidden text-neutral-500 sm:inline">out</span>
-              <span className="w-16 text-right tabular-nums text-neutral-600">
-                {Math.round((Math.abs(pose.boom) / MAX_BOOM) * 100)}% · {Math.round(Math.abs(pose.boom))}°
+              <span className="w-10 text-right tabular-nums text-neutral-600">
+                {sheetPercent(sheet, heading)}%
               </span>
             </label>
+            <span className="w-24 tabular-nums text-neutral-500">
+              boom {Math.round(Math.abs(pose.boom))}°
+              {Math.abs(pose.boom) < sheetLimit(sheet, heading) - 2 ? ' · slack' : ''}
+            </span>
             <button
               type="button"
               onClick={() => setSheet(null)}

@@ -22,10 +22,13 @@ the top (north) shown by animated streaks.
   wind tunnel round the sail: smoke streamlines in the true wind from the north. (The apparent
   wind, adding the wind of the boat's own speed, is in `sailing.ts` but switched off for now:
   `flowWind` returns the true wind, and the trim and CFD use it too.)
-- **Sheet** slider (or ↑ ↓): eases the sail from 0% (sheeted hard in) to 100% (95°, a little
-  past square), on any point of sail; the percentage and the boom angle show beside it. Eased
-  past the wind the sail luffs. **Best** (on by default) trims automatically: a steady 20° to the
-  wind as you turn. The readout shows the angle of attack and the flow:
+- **Sheet** slider (or ↑ ↓): the mainsheet, 0–100%. The wind blows the boom out until the sail
+  lines up with it (the neutral, luffing position, at the angle off the wind); the sheet only
+  stops it going further: at 50% the boom goes out at most 50% (about 47°). Turn towards the
+  wind and the sheet goes slack: the boom swings in by itself and the sail luffs ("slack" shows
+  next to the boom angle). 100% lets the boom out to 95°, a little past square, if the wind
+  takes it there. **Best** (on by default) sets the sheet for a steady 20° angle of attack as
+  you turn. The readout shows the angle of attack and the flow:
   - **Attached flow** (laminar, 4–27°): streamlines bend smoothly round the sail; it lifts.
   - **Stalled** (over 27°): the flow breaks away and eddies spin off the luff and leech into a
     turbulent wake. Downwind (more than 135° off the wind) the flow is drawn still instead: the
