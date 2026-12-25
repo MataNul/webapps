@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dinghy, type DinghyPose } from './components/Dinghy'
+import { CfdLayer } from './cfd/CfdLayer'
+import { cfdSupported } from './cfd/lbm'
 import { FlowField } from './components/FlowField'
 import { PointsOfSailDiagram } from './components/PointsOfSailDiagram'
 import { WindField } from './components/WindField'
@@ -31,9 +33,11 @@ const RUDDER_TIME = 0.15
 
 /** Screen units per second the air moves at true wind speed (for the eddies and the smoke). */
 const AIR_SPEED = 130
-/** How far the sheet can be pulled in (negative) or eased (positive) from the best trim. */
-const SHEET_RANGE = 30
 const SAIL_PANELS = 16
+/** The boom can be eased a little past square (90°). */
+const MAX_BOOM = 95
+/** Streamlines refresh at this rate, on their own clock, not every animation frame. */
+const FLOW_REFRESH = 1 / 8
 
 /**
  * Points of sail visualiser: a dinghy in the middle of a points of sail diagram, wind from the
@@ -48,12 +52,18 @@ export default function App() {
   const svgRef = useRef<SVGSVGElement>(null)
   const grab = useRef<{ offset: number; id: number } | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [mode, setMode] = useState<'flow' | 'wind'>('flow')
+  const [mode, setMode] = useState<'flow' | 'cfd' | 'wind'>('flow')
+  const [cfdOk, setCfdOk] = useState(() => cfdSupported())
+  const cfdFailed = useCallback(() => {
+    setCfdOk(false)
+    setMode('flow')
+  }, [])
   const modeRef = useRef(mode)
   useEffect(() => {
     modeRef.current = mode
   }, [mode])
-  const [sheet, setSheet] = useState(0)
+  // The mainsheet: how far out the boom may go (degrees), or null for automatic best trim.
+  const [sheet, setSheet] = useState<number | null>(null)
   const sheetRef = useRef(sheet)
   useEffect(() => {
     sheetRef.current = sheet
@@ -79,6 +89,7 @@ export default function App() {
     shedClock: 0,
     shedLuff: true,
     flowKey: '',
+    flowClock: 0,
   })
 
   useEffect(() => {
@@ -107,11 +118,13 @@ export default function App() {
         }
       }
       // By the lee: the boom stays squared out on its old side.
-      // The sheet control eases or over-sheets from the best trim (not in the no-go zone,
-      // where the sail just flaps).
-      const ease = off < 35 ? 0 : sheetRef.current
-      const trimmed = Math.max(0, Math.min(85, boomEase(h) + ease))
-      const target = s.boomSide * (side === s.boomSide ? trimmed : 85)
+      // The sheet limits how far out the boom can go; the wind pushes it out to that limit
+      // but never past the apparent wind (eased further, the sail just lines up and luffs).
+      // Automatic: the best trim. In the no-go zone the sail always lines up with the wind.
+      const sheetLimit = sheetRef.current
+      const awa = apparentAngle(h)
+      const trimmed = off < 35 ? Math.min(awa, sheetLimit ?? 90) : sheetLimit === null ? boomEase(h) : Math.min(sheetLimit, awa, MAX_BOOM)
+      const target = s.boomSide * (side === s.boomSide ? trimmed : Math.min(sheetLimit ?? 85, MAX_BOOM))
       const k = 1 - Math.exp(-dt / (s.gybing > 0 ? GYBE_TIME : TRIM_TIME))
       s.boom += (target - s.boom) * k
       s.gybing = Math.max(0, s.gybing - dt)
@@ -151,7 +164,8 @@ export default function App() {
 
       // Wind tunnel: eddies shed off a stalled sail, then streamlines through the flow.
       if (modeRef.current === 'flow') {
-        const pts = sailPoints(s.boom, draft, h, SAIL_PANELS)
+        // The air sees a steady sail: flat while luffing (not the flapping), full otherwise.
+        const pts = sailPoints(s.boom, luffing ? 0 : draft, h, SAIL_PANELS)
         const bound = solveSail(pts, stream, s.shed, 2)
         const all = [...bound, ...s.shed]
         // Eddies drift with the air and fade.
@@ -176,13 +190,18 @@ export default function App() {
             s.shedClock = 0.26 / Math.max(0.5, sp)
           }
         }
-        const key = `${h}|${s.boom.toFixed(2)}|${draft.toFixed(2)}|${s.shed.length}`
-        if (key !== s.flowKey || s.shed.length) {
+        // Streamlines on their own slower clock; the eddies move every frame.
+        s.flowClock -= dt
+        const key = `${h}|${s.boom.toFixed(1)}|${luffing}|${s.shed.length}`
+        if (s.flowClock <= 0 && (key !== s.flowKey || s.shed.length)) {
           s.flowKey = key
-          const lines = streamlines(stream, [...solveSail(pts, stream, s.shed, 2), ...s.shed], VIEW, 26)
+          s.flowClock = FLOW_REFRESH
+          const lines = streamlines(stream, [...bound, ...s.shed], VIEW, 26)
           setFlow({ lines, eddies: s.shed, state, attack, speed: sp * AIR_SPEED })
         } else {
-          setFlow((f) => (f.state === state && Math.abs(f.attack - attack) < 0.05 ? f : { ...f, state, attack }))
+          setFlow((f) =>
+            f.state === state && Math.abs(f.attack - attack) < 0.05 && f.eddies === s.shed ? f : { ...f, eddies: s.shed, state, attack },
+          )
         }
       } else {
         s.shed = []
@@ -248,8 +267,8 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft') turnTo(headingRef.current - (e.shiftKey ? 15 : 3))
       else if (e.key === 'ArrowRight') turnTo(headingRef.current + (e.shiftKey ? 15 : 3))
-      else if (e.key === 'ArrowUp') setSheet((v) => Math.max(-SHEET_RANGE, v - 2))
-      else if (e.key === 'ArrowDown') setSheet((v) => Math.min(SHEET_RANGE, v + 2))
+      else if (e.key === 'ArrowUp') setSheet((v) => Math.max(0, (v ?? Math.round(Math.abs(sim.current.boom))) - 2))
+      else if (e.key === 'ArrowDown') setSheet((v) => Math.min(MAX_BOOM, (v ?? Math.round(Math.abs(sim.current.boom))) + 2))
       else return
       e.preventDefault()
     }
@@ -257,6 +276,12 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  const stream = useMemo(() => apparentWind(heading), [heading])
+  // The CFD sail: steady (flat while luffing), from the drawn boom angle.
+  const cfdSail = useMemo(
+    () => sailPoints(pose.boom, flow.state === 'luffing' ? 0 : 14, pose.heading, SAIL_PANELS),
+    [pose.boom, pose.heading, flow.state],
+  )
   const pos = pointOfSail(heading)
   const off = Math.round(offWind(heading))
   const tack = tackName(pose.boomSide, heading)
@@ -288,6 +313,7 @@ export default function App() {
           <PointsOfSailDiagram radius={RING} current={pos.name} />
           <Dinghy pose={pose} onGrab={onGrab} layer="hull" />
           {mode === 'flow' && <FlowField lines={flow.lines} speed={flow.speed} eddies={flow.eddies} />}
+          {mode === 'cfd' && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} />}
           {/* Wind from the top */}
           <g pointerEvents="none" transform={`translate(0 ${-RING - 52})`} fill={COLORS.ink}>
             <text textAnchor="middle" fontSize={12} fontWeight={600} letterSpacing={1.5} y={-14}>
@@ -319,7 +345,12 @@ export default function App() {
               · attack {Math.round(Math.max(0, flow.attack))}°
             </span>
             <div className="text-neutral-600 md:max-w-52">{FLOW_TEXT[flow.state].what}</div>
-            {mode === 'flow' && (
+            {mode === 'cfd' && (
+              <div className="mt-1 text-[11px] text-neutral-500 md:max-w-52">
+                Live CFD (experimental): simulated air at a small-model scale, so it stalls earlier than a real sail.
+              </div>
+            )}
+            {mode !== 'wind' && (
               <div className="mt-1 text-[11px] text-neutral-500">Apparent wind {Math.round(apparentAngle(heading))}° off the bow</div>
             )}
           </div>
@@ -336,14 +367,17 @@ export default function App() {
         )}
 
         <div className="m-3 mt-0 mb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col items-center gap-1.5 md:absolute md:right-3 md:bottom-3 md:left-3 md:m-0">
-          <div className="flex items-center justify-center gap-2.5 rounded-md bg-white/85 px-2.5 py-2 text-xs text-neutral-700 shadow-sm">
+          <div className="flex max-w-full flex-wrap items-center justify-center gap-x-2.5 gap-y-2 rounded-md bg-white/85 px-2.5 py-2 text-xs text-neutral-700 shadow-sm">
             <div className="flex rounded-md border border-neutral-300 p-0.5" role="group" aria-label="Show">
               {(
                 [
                   ['flow', 'Flow'],
+                  ['cfd', 'CFD'],
                   ['wind', 'Wind'],
                 ] as const
-              ).map(([value, label]) => (
+              )
+                .filter(([value]) => value !== 'cfd' || cfdOk)
+                .map(([value, label]) => (
                 <button
                   key={value}
                   type="button"
@@ -360,22 +394,23 @@ export default function App() {
               <span className="hidden text-neutral-500 sm:inline">in</span>
               <input
                 type="range"
-                min={-SHEET_RANGE}
-                max={SHEET_RANGE}
+                min={0}
+                max={MAX_BOOM}
                 step={1}
-                value={sheet}
+                value={sheet ?? Math.round(Math.abs(pose.boom))}
                 onChange={(e) => setSheet(Number(e.target.value))}
                 className="w-24 accent-neutral-900 sm:w-28"
-                aria-label="Sheet: pull in or ease out from the best trim"
+                aria-label="Sheet: how far out the boom can go"
               />
               <span className="hidden text-neutral-500 sm:inline">out</span>
+              <span className="w-8 text-right tabular-nums text-neutral-600">{Math.round(Math.abs(pose.boom))}°</span>
             </label>
             <button
               type="button"
-              disabled={sheet === 0}
-              onClick={() => setSheet(0)}
+              onClick={() => setSheet(null)}
+              aria-pressed={sheet === null}
               title="Best trim"
-              className="rounded-md border border-neutral-300 px-2 py-1 font-medium hover:bg-neutral-100 disabled:opacity-40"
+              className={`rounded-md border px-2 py-1 font-medium ${sheet === null ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`}
             >
               <span className="sm:hidden">Best</span>
               <span className="hidden sm:inline">Best trim</span>

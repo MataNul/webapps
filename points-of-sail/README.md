@@ -21,12 +21,21 @@ the top (north) shown by animated streaks.
 - **Flow / Wind** (bottom): *Wind* shows the true wind as streaks from the north. *Flow* is a
   wind tunnel round the sail: smoke streamlines in the **apparent wind** (the true wind plus the
   wind of the boat's own speed, from a rough dinghy polar), which is what the sail feels.
-- **Sheet** slider (or ↑ ↓): pull the sail in or ease it out from the best trim (a steady 20° to
-  the apparent wind). The readout shows the angle of attack and the flow:
+- **Sheet** slider (or ↑ ↓): works like a real mainsheet. It sets how far out the boom may go
+  (0–95°, a little past square); the wind pushes the boom out to that limit but never past the
+  apparent wind, so eased too far the sail lines up with the wind and luffs. **Best** (on by
+  default) trims automatically: a steady 20° to the apparent wind as you turn. The readout
+  shows the angle of attack and the flow:
   - **Attached flow** (laminar, 4–27°): streamlines bend smoothly round the sail; it lifts.
   - **Stalled** (over 27°, also running and on deep broad reaches): the flow breaks away and
     eddies spin off the luff and leech into a turbulent wake.
   - **Luffing** (under 4°, or in irons): the sail flaps and gives no drive.
+
+- **CFD** (experimental, shown when the browser supports WebGL2 float render targets): a live
+  fluid simulation instead of the model below. See *Live CFD*.
+
+Streamlines refresh about 8 times a second on their own clock (the eddies move every frame),
+and the air sees a steady sail: flat while luffing, so the lines don't shake with the flapping.
 
 How the flow is worked out (`src/flow.ts`): 2D potential flow, not full CFD. The sail is a chain
 of 16 small vortices whose strengths are solved every frame so the air runs along the sail, not
@@ -41,3 +50,17 @@ npm install
 npm run dev      # local server
 npm run build    # production build into dist/
 ```
+
+## Live CFD (experimental)
+
+`src/cfd/`: a lattice Boltzmann (D2Q9, BGK) wind tunnel on the GPU (WebGL2). The tunnel is a
+grid of about 300 × 230 cells lined up with the apparent wind and drawn turned to match it,
+under the sail. Air enters at the upwind edge; the sail is a solid wall the air bounces off
+(bounce-back); smoke stripes released upwind are carried along by the simulated air, and swirl
+(vorticity) is tinted red one way and blue-grey the other. Nothing about stalling is scripted:
+separation, the wake and shed eddies come out of the simulation.
+
+Caveats: the simulated air is at a small-model scale (Reynolds number a few hundred, against
+about a million for a real sail), so the flow stalls earlier and the eddies are bigger and
+more regular than on a real sail; smoke smears downstream. It runs on the GPU (battery on
+phones), and the toggle hides itself where WebGL2 float rendering is not available.
