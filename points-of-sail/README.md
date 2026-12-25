@@ -167,7 +167,8 @@ what they are telling you.
 - Going astern (out of irons with Push out), the sailor pushes the tiller toward the boom as
   well ("push-push"): with sternway the rudder helps swing the bow away from the wind.
 - Turn the boat by dragging the boat, the heading line, or anywhere ahead of the bow.
-- Going astern is made obvious: chevrons stream back from the transom and the readout says
+- Going astern is made obvious: three chevrons behind the transom glow and pulse (brighter and
+  faster the quicker it reverses) and the readout says
   "astern (going backwards)".
 - The points of sail diagram fades out toward the middle, so the area round the boat is clear,
   and the Windy particles are fewer and fainter.
