@@ -170,6 +170,7 @@ what they are telling you.
 - Going astern is made obvious: three chevrons behind the transom glow and pulse (brighter and
   faster the quicker it reverses) and the readout says
   "astern (going backwards)".
-- The points of sail diagram fades out toward the middle, so the area round the boat is clear,
+- Only the outer band of the points of sail diagram (zone edges and names) shows; it fades out
+  well before the middle, so the area round the boat is clear,
   and the Windy particles are fewer and fainter.
 
