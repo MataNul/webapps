@@ -18,10 +18,12 @@ export const BY_THE_LEE = 8
 /** The points of sail by angle off the wind (degrees), as in the course designer. */
 export const POINTS_OF_SAIL = [
   { name: 'In irons', from: 0, to: 35, noGo: true },
-  { name: 'Close-hauled', from: 35, to: 60 },
-  { name: 'Close reach', from: 60, to: 80 },
-  { name: 'Beam reach', from: 80, to: 105 },
-  { name: 'Broad reach', from: 105, to: 160 },
+  // Close-hauled and beam reach are narrow bands: sailing as close as the boat will go, and
+  // square across the wind.
+  { name: 'Close-hauled', from: 35, to: 40 },
+  { name: 'Close reach', from: 40, to: 86 },
+  { name: 'Beam reach', from: 86, to: 94 },
+  { name: 'Broad reach', from: 94, to: 160 },
   { name: 'Run', from: 160, to: 180 },
 ] as const
 
