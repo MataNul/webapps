@@ -42,7 +42,7 @@ const TRIM_TIME = 0.2
 const GYBE_TIME = 0.09
 const RUDDER_TIME = 0.15
 /** Seconds for the boat to get most of the way to the speed its sail can hold. */
-const SPEED_TIME = 1.8
+const SPEED_TIME = 1.2
 /** Seconds to lose most of that speed when the sail stops driving (the boat's momentum). */
 const COAST_TIME = 2.5
 /** A gybe can be called within this many degrees of a dead run (or any time by the lee). */
@@ -330,7 +330,8 @@ export default function App() {
       // The sailor holds the course with the rudder, but the rudder only bites with way on: its
       // turning power grows with the boat speed squared. Whatever moment it can't hold turns the
       // boat (in irons, backing the main swings the bow away). Not while being dragged.
-      const cap = RUDDER_POWER * s.boatV * s.boatV
+      // (A little steerage even from rest: the blade still bites as the boat starts to move.)
+      const cap = RUDDER_POWER * (s.boatV * s.boatV + 0.03)
       let hold: number
       // Stuck in irons for a while: suggest pushing the boom out.
       s.irons = off < 35 && !pushRef.current ? s.irons + dt : 0
@@ -352,7 +353,9 @@ export default function App() {
         s.hold = Math.max(-30, Math.min(30, (hold / (RUDDER_POWER * 0.36)) * 15))
       }
       if (grab.current) s.yaw = 0
-      else s.yaw += ((moment + hold) * YAW_GAIN - s.yaw * YAW_DAMP) * dt
+      // Sailing (not backing the main), the hull and daggerboard damp the sail's turning: a boat
+      // sheeting in from rest only luffs up a little, without needing a hard rudder.
+      else s.yaw += ((moment + hold) * (pushRef.current ? YAW_GAIN : YAW_GAIN * 0.3) - s.yaw * YAW_DAMP) * dt
       s.drift = 0
       if (Math.abs(s.yaw) > 0.05 && !grab.current) {
         s.drift = s.yaw * dt

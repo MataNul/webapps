@@ -149,7 +149,7 @@ what they are telling you.
   flutters, then the whole sail flaps, and its lift fades. The flapping is drawn as waves running
   through the cloth from luff to leech (`sailCurve` in `src/sail.ts`), strongest mid-sail; the
   telltales sit on that same curve, so they ride the waves. Sheeted hard in, the boom stays put.
-- The boat carries its way: it slows a little more gently (about 2.5 s) than it speeds up (1.8 s), so it carries
+- The boat carries its way: it slows a little more gently (about 2.5 s) than it speeds up (1.2 s), so it carries
   through a tack.
 - The sail always fills to the side the boom belongs to, even with the boom on the centreline.
 - A backed sail fills whatever the heading, even in the no-go zone: pushing the boom out in irons
@@ -190,4 +190,7 @@ round, so panels, text and borders follow without separate dark classes.
 - Going astern (chevrons, push-push tiller, the "astern" readout) only happens with **Push out**:
   without it a boat in irons just stops. Sitting in the no-go zone for a few seconds brings up a
   hint, with a button that pushes the boom out (easing the sheet to at least 60%).
+- Sailing normally, the hull and daggerboard damp the sail's turning moment (to 30%), and the
+  rudder keeps a little steerage even from rest, so sheeting in from a standstill only luffs the
+  boat up a degree or two without a hard rudder. Backing the main (Push out) keeps the full effect.
 
