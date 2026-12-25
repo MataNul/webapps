@@ -22,7 +22,7 @@ export function WindyLayer({ box, getField, airSpeed }: { box: Box; getField: ()
     let prev = performance.now()
     const count = 420
     /** Trail length in steps: each particle keeps its last few positions, redrawn every frame. */
-    const TRAIL = 14
+    const TRAIL = 20
     const spawn = (): P => {
       const x = box.x + Math.random() * box.w
       const y = box.y + Math.random() * box.h
