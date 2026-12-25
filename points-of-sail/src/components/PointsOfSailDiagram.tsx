@@ -15,8 +15,8 @@ function arc(a: number, b: number, r: number) {
 }
 
 /**
- * The points of sail round the boat, drawn as a clean ring: a hairline circle, short ticks (with
- * their angles) where one point of sail gives way to the next, the no-go zone as a red arc, the
+ * The points of sail round the boat, drawn as a clean ring: a hairline circle, short ticks where
+ * one point of sail gives way to the next, rough angles off the wind (≈45°, ≈90°, ≈160°), the no-go zone as a red arc, the
  * current point of sail (on the boat's side) as a bold arc, and the names just inside.
  */
 export function PointsOfSailDiagram({ radius, current, side }: { radius: number; current: string; side: number }) {
@@ -45,19 +45,25 @@ export function PointsOfSailDiagram({ radius, current, side }: { radius: number;
           strokeLinecap="round"
         />
       )}
-      {/* Ticks and their angles off the wind */}
+      {/* Ticks where one point of sail meets the next */}
       {boundaries.flatMap((b) =>
         [1, -1].map((s) => {
           const p0 = at(s * b, radius - 7)
           const p1 = at(s * b, radius + 7)
-          const t = at(s * b, radius + 18)
+          return <line key={`tick-${b}-${s}`} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke={COLORS.ink} strokeOpacity={0.35} strokeWidth={1} />
+        }),
+      )}
+      {/* Rough angles off the wind, outside the ring */}
+      {[45, 90, 160].flatMap((deg) =>
+        [1, -1].map((s) => {
+          // Out from the ring, anchored away from it at the sides so it never runs onto the ring.
+          const side = Math.abs(Math.sin((deg * Math.PI) / 180)) > 0.8
+          const t = at(s * deg, radius + (side ? 10 : 18))
+          const anchor = side ? (s > 0 ? 'start' : 'end') : 'middle'
           return (
-            <g key={`tick-${b}-${s}`}>
-              <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke={COLORS.ink} strokeOpacity={0.35} strokeWidth={1} />
-              <text x={t.x} y={t.y} dy="0.35em" textAnchor="middle" fontSize={9.5} fill={COLORS.muted} fillOpacity={0.8}>
-                {b}°
-              </text>
-            </g>
+            <text key={`deg-${deg}-${s}`} x={t.x} y={t.y} dy="0.35em" textAnchor={anchor} fontSize={10} fill={COLORS.muted} fillOpacity={0.85}>
+              ≈{deg}°
+            </text>
           )
         }),
       )}
@@ -65,7 +71,9 @@ export function PointsOfSailDiagram({ radius, current, side }: { radius: number;
       {POINTS_OF_SAIL.flatMap((p) =>
         ('noGo' in p && p.noGo ? [0] : [1, -1]).map((s) => {
           const mid = (s * (p.from + p.to)) / 2
-          const pos = at(mid, radius - 24)
+          // Names at the sides are anchored to the ring's inside edge, so long ones stay inside.
+          const beside = Math.abs(Math.sin((mid * Math.PI) / 180)) > 0.85
+          const pos = at(mid, radius - (beside ? 12 : 24))
           const on = p.name === current && ('noGo' in p || s === side)
           return (
             <text
@@ -73,7 +81,7 @@ export function PointsOfSailDiagram({ radius, current, side }: { radius: number;
               x={pos.x}
               y={pos.y}
               dy="0.35em"
-              textAnchor="middle"
+              textAnchor={beside ? (mid > 0 ? 'end' : 'start') : 'middle'}
               fontSize={13}
               fontWeight={on ? 600 : 500}
               letterSpacing={0.2}

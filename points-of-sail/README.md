@@ -172,8 +172,8 @@ what they are telling you.
 - Going astern is made obvious: three small chevrons behind the rudder ease a little way aft and
   fade, over and over (stronger the quicker it reverses; the pace changes smoothly), and the readout says
   "astern (going backwards)".
-- The points of sail diagram is a clean ring with no fills: a hairline circle, ticks with their
-  angles where one point of sail meets the next, the no-go zone as a red arc with the only fill
+- The points of sail diagram is a clean ring with no fills: a hairline circle, ticks where one
+  point of sail meets the next, rough angles off the wind (≈45°, ≈90°, ≈160°), the no-go zone as a red arc with the only fill
   (a soft red fading in toward the ring), the current point
   of sail as a bold arc on the boat's side, and the names just inside,
   and the Windy particles are fewer and fainter.
