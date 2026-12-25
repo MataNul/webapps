@@ -6,6 +6,8 @@ import { FlowField, type Wake } from './components/FlowField'
 import { PointsOfSailDiagram } from './components/PointsOfSailDiagram'
 import { WindField } from './components/WindField'
 import { WindyLayer } from './components/WindyLayer'
+import { Telltales } from './components/Telltales'
+import { TELLTALE, telltaleAdvice } from './telltale'
 import { contourStreamlines, sailField, withWake, type Field } from './exactFlow'
 import { solveSail, velocity, type Vortex } from './flow'
 import { sailPoints, sailShape } from './sail'
@@ -449,6 +451,10 @@ export default function App() {
           <line x1={0} y1={0} x2={marker.x} y2={marker.y} stroke={COLORS.course} strokeOpacity={0.35} strokeDasharray="4 5" pointerEvents="none" />
           <circle cx={marker.x} cy={marker.y} r={6} fill={COLORS.course} pointerEvents="none" />
           <Dinghy pose={pose} onGrab={onGrab} layer="rig" />
+          {/* Telltales on the sail, either side, in the boat's frame */}
+          <g transform={`rotate(${pose.heading})`}>
+            <Telltales boom={pose.boom} draft={pose.draft} attack={flow.attack} luffing={flow.state === 'luffing'} />
+          </g>
         </svg>
         </div>
 
@@ -472,6 +478,11 @@ export default function App() {
               · attack {Math.round(Math.max(0, flow.attack))}°
             </span>
             <div className="text-neutral-600 md:max-w-52">{FLOW_TEXT[flow.state].what}</div>
+            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-neutral-600 md:max-w-52">
+              <span className="inline-block h-0.5 w-3 shrink-0 rounded" style={{ background: TELLTALE.windward }} />
+              <span className="inline-block h-0.5 w-3 shrink-0 rounded" style={{ background: TELLTALE.leeward }} />
+              <span>{telltaleAdvice(flow.attack, flow.state === 'luffing')}</span>
+            </div>
             {apparent > 0 && (
               <div className="mt-1 text-[11px] text-neutral-500">Apparent wind {Math.round(apparentAngle(heading, pose.feel))}° off the bow</div>
             )}

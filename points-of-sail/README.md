@@ -107,3 +107,15 @@ speeds up), ×2 exaggerates it.
   it in (the sail can be backed).
 - The points of sail diagram is drawn above the flow, lighter, with haloed names.
 
+
+## Telltales
+
+A pair of telltales sits on the sail about a third of the way back from the mast: orange on the
+windward side, green on the leeward side (`src/components/Telltales.tsx`, `src/telltale.ts`).
+
+- **Well trimmed** (attack about 9–24°): both stream aft along the sail with a gentle wave.
+- **Over-sheeted** (stalling): the leeward one drops, falls forward and wanders.
+- **Under-sheeted or pinching**: the windward one lifts away from the sail and spins.
+- **Luffing**: both flap.
+
+The readout shows what they are telling you (ease the sheet, sheet in or bear away, or well trimmed).
