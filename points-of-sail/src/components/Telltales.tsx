@@ -55,9 +55,9 @@ export function Telltales({ boom, draft, attack, luffing }: { boom: number; draf
   }
 
   // Windward: lifts away from the sail (up to ~80°) and spins faster the worse it is.
-  const windward = tail(-1, 4 + lift * 75, 5 + lift * 45, 9 + lift * 10, LENGTH, 0)
+  const windward = tail(-1, lift * 75, 1 + lift * 45, 9 + lift * 10, LENGTH, 0)
   // Leeward: drops, falls forward and wanders; seen from above it also looks shorter (hanging).
-  const leeward2 = tail(1, 4 + stall * 120, 5 + stall * 40, 7 - stall * 3, LENGTH * (1 - 0.45 * stall), 1.7)
+  const leeward2 = tail(1, stall * 120, 1 + stall * 40, 7 - stall * 3, LENGTH * (1 - 0.45 * stall), 1.7)
 
   return (
     <g pointerEvents="none" fill="none" strokeLinecap="round" strokeLinejoin="round">
