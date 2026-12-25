@@ -84,11 +84,13 @@ function trace({ boom, draft, attack, luffing, heading, sample }: Props, t: numb
 
   // Fallback rules: windward lifts away and spins when under-sheeted; leeward drops and wanders
   // when over-sheeted.
-  const windward = tail(0, -1, lift * 75, 1 + lift * 45, 9 + lift * 10, LENGTH, 0)
-  const lee = tail(1, 1, stall * 120, 1 + stall * 40, 7 - stall * 3, LENGTH, 1.7)
+  // Each yarn keeps its own face of the sail (and its colour): index 0 port, 1 starboard.
+  const leeIsStarboard = boom >= 0
+  const windward = tail(leeIsStarboard ? 0 : 1, -1, lift * 75, 1 + lift * 45, 9 + lift * 10, LENGTH, 0)
+  const lee = tail(leeIsStarboard ? 1 : 0, 1, stall * 120, 1 + stall * 40, 7 - stall * 3, LENGTH, 1.7)
 
-  // Which side of the boat the leeward telltale is on (boat frame: starboard is +x).
-  return { windward, leeward: lee, at, leeIsStarboard: nrm.x >= 0 }
+  // Which face of the sail is leeward: the starboard face when the boom is out to starboard.
+  return { windward, leeward: lee, at, leeIsStarboard }
 }
 
 /**
