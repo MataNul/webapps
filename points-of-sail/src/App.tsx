@@ -318,9 +318,18 @@ export default function App() {
       // turning power grows with the boat speed squared. Whatever moment it can't hold turns the
       // boat (in irons, backing the main swings the bow away). Not while being dragged.
       const cap = RUDDER_POWER * s.boatV * s.boatV
-      const hold = Math.max(-cap, Math.min(cap, -moment))
-      // Drawn exaggerated, so the helm being held shows clearly on the tiller.
-      s.hold = Math.max(-30, Math.min(30, (hold / (RUDDER_POWER * 0.36)) * 15))
+      let hold: number
+      if (s.boatV < -0.005) {
+        // Going astern (out of irons, "push-push"): the sailor pushes the tiller toward the boom
+        // too, and with sternway the rudder helps swing the bow away from the wind.
+        const bearAway = wrap(h) >= 0 ? 1 : -1
+        hold = bearAway * cap
+        s.hold = -s.boomSide * 28 * Math.min(1, -s.boatV / 0.03)
+      } else {
+        hold = Math.max(-cap, Math.min(cap, -moment))
+        // Drawn exaggerated, so the helm being held shows clearly on the tiller.
+        s.hold = Math.max(-30, Math.min(30, (hold / (RUDDER_POWER * 0.36)) * 15))
+      }
       if (grab.current) s.yaw = 0
       else s.yaw += ((moment + hold) * YAW_GAIN - s.yaw * YAW_DAMP) * dt
       s.drift = 0

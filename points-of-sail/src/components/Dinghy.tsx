@@ -73,11 +73,11 @@ export function Dinghy({
 }
 
 const PIVOT = { x: 0, y: 98 }
-const TILLER = 50
+const TILLER = 35
 const EXTENSION = 46
 /**
  * Tiller and tiller extension: the tiller turns with the rudder; the extension swings on its
- * universal joint at the tiller's tip and ends at the sailor's hand, just in front of the body.
+ * universal joint at the tiller's tip and points at the sailor's hand, just in front of the body.
  */
 function Helm({ rudder, crewX }: { rudder: number; crewX: number }) {
   const a = (-rudder * Math.PI) / 180
@@ -88,8 +88,8 @@ function Helm({ rudder, crewX }: { rudder: number; crewX: number }) {
   const dx = hand.x - joint.x
   const dy = hand.y - joint.y
   const dist = Math.hypot(dx, dy) || 1
-  const len = Math.min(EXTENSION, dist)
-  const tip = { x: joint.x + (dx / dist) * len, y: joint.y + (dy / dist) * len }
+  // The extension is a fixed length, pointing at the hand.
+  const tip = { x: joint.x + (dx / dist) * EXTENSION, y: joint.y + (dy / dist) * EXTENSION }
   return (
     <g pointerEvents="none" strokeLinecap="round" strokeLinejoin="round">
       <line x1={PIVOT.x} y1={PIVOT.y} x2={joint.x} y2={joint.y} stroke={COLORS.ink} strokeWidth={4} />

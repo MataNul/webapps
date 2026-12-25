@@ -163,6 +163,8 @@ what they are telling you.
   speed the course holds (the tiller shows the helm being held, exaggerated); slow, in irons,
   the sail wins: pushing the main out swings the bow out of the wind.
 - Tiller and tiller extension: the tiller turns with the rudder; the extension swings on its
-  universal joint and ends at the sailor's hand, just in front of the body.
+  universal joint and points at the sailor's hand, just in front of the body (fixed length).
+- Going astern (out of irons with Push out), the sailor pushes the tiller toward the boom as
+  well ("push-push"): with sternway the rudder helps swing the bow away from the wind.
 - Turn the boat by dragging the boat, the heading line, or anywhere ahead of the bow.
 
