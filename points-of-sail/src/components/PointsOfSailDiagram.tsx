@@ -26,13 +26,6 @@ export function PointsOfSailDiagram({ radius, current, side }: { radius: number;
     <g pointerEvents="none">
       <circle r={radius} fill="none" stroke={COLORS.ink} strokeOpacity={0.16} strokeWidth={1} />
       {/* No-go zone: the one soft fill, fading in toward the ring */}
-      <defs>
-        <radialGradient id="nogo-fill" cx="0" cy="0" r={radius} gradientUnits="userSpaceOnUse">
-          <stop offset="0.3" stopColor={COLORS.course} stopOpacity={0} />
-          <stop offset="1" stopColor={COLORS.course} stopOpacity={0.13} />
-        </radialGradient>
-      </defs>
-      <path d={`M 0 0 L ${at(-35, radius).x} ${at(-35, radius).y} ${arc(-35, 35, radius).replace(/^M [^A]*/, '')} Z`} fill="url(#nogo-fill)" />
       <path d={arc(-35, 35, radius)} fill="none" stroke={COLORS.course} strokeOpacity={0.6} strokeWidth={3} strokeLinecap="round" />
       {/* Where the boat is now */}
       {now && !('noGo' in now && now.noGo) && (

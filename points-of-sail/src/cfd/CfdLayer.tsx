@@ -8,12 +8,12 @@ const UP = 250
 const DOWN = 420
 const ACROSS = 500
 /** Screen units per lattice cell. */
-const CELL = 2.2
+const CELL = 1.5
 const NX = Math.round((UP + DOWN) / CELL)
 const NY = Math.round(ACROSS / CELL)
 /**
  * Free-stream speed in lattice units, and base relaxation (1 / tau): a low viscosity (Reynolds
- * number about 2500 over the sail), kept stable by the Smagorinsky model in the shader.
+ * number about 3700 over the sail), kept stable by the Smagorinsky model in the shader.
  */
 const U0 = 0.09
 const OMEGA = 1 / 0.502
@@ -54,7 +54,8 @@ export function CfdLayer({ sail, stream, onFail }: { sail: Point[]; stream: Poin
         })),
       )
       // Faster apparent wind: more steps a frame.
-      sim.advance(Math.max(4, Math.min(18, Math.round(12 * sp))), U0, OMEGA)
+      // Steps scale with 1 / CELL, so the air crosses the screen at the same pace on a finer grid.
+      sim.advance(Math.max(6, Math.min(26, Math.round(17.6 * sp))), U0, OMEGA)
       if (count++ % 30 === 0) ink = inkRgb().map((c) => c / 255) as [number, number, number]
       sim.draw(U0, ink)
       frame = requestAnimationFrame(tick)

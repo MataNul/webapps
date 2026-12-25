@@ -51,14 +51,14 @@ export function Dinghy({
       {hull && (<>
       {/* Rudder blade, aft of the transom (the tiller is drawn on deck, with the rig) */}
       <g transform={`translate(0 98) rotate(${-pose.rudder})`}>
-        <path d="M -3.5 0 L 3.5 0 L 3 44 Q 0 49 -3 44 Z" fill={COLORS.ink} />
+        <path d="M -1.75 0 L 1.75 0 L 1.5 44 Q 0 47 -1.5 44 Z" fill={COLORS.ink} />
       </g>
       <path d={HULL} fill={COLORS.hull} stroke={COLORS.ink} strokeOpacity={0.4} strokeWidth={1.5} strokeLinejoin="round" />
       <path d={COCKPIT} fill={COLORS.cockpit} stroke={COLORS.ink} strokeOpacity={0.18} strokeWidth={1.2} />
       {/* Daggerboard case, just aft of the mast */}
       <rect x={-3} y={-26} width={6} height={30} rx={1.5} fill={COLORS.ink} />
       {/* Re-draw the rudder head over the transom edge */}
-      <circle cx={0} cy={98} r={3.5} fill={COLORS.ink} />
+      <circle cx={0} cy={98} r={1.75} fill={COLORS.ink} />
       </>)}
       {rig && (<>
       <Helm rudder={pose.rudder} crewX={pose.crewX} />
@@ -96,9 +96,9 @@ function Helm({ rudder, crewX }: { rudder: number; crewX: number }) {
   const tip = { x: joint.x + (dx / dist) * EXTENSION, y: joint.y + (dy / dist) * EXTENSION }
   return (
     <g pointerEvents="none" strokeLinecap="round" strokeLinejoin="round">
-      <line x1={PIVOT.x} y1={PIVOT.y} x2={joint.x} y2={joint.y} stroke={COLORS.ink} strokeWidth={4} />
-      <line x1={joint.x} y1={joint.y} x2={tip.x} y2={tip.y} stroke={COLORS.ink} strokeWidth={1.8} />
-      <circle cx={joint.x} cy={joint.y} r={2.4} fill={COLORS.hull} stroke={COLORS.ink} strokeWidth={1.2} />
+      <line x1={PIVOT.x} y1={PIVOT.y} x2={joint.x} y2={joint.y} stroke={COLORS.ink} strokeWidth={2} />
+      <line x1={joint.x} y1={joint.y} x2={tip.x} y2={tip.y} stroke={COLORS.ink} strokeWidth={0.9} />
+      <circle cx={joint.x} cy={joint.y} r={1.6} fill={COLORS.hull} stroke={COLORS.ink} strokeWidth={0.8} />
     </g>
   )
 }

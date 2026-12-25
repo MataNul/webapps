@@ -70,11 +70,11 @@ npm run build    # production build into dist/
 ## Live CFD (experimental)
 
 `src/cfd/`: a lattice Boltzmann (D2Q9, BGK) wind tunnel on the GPU (WebGL2). The tunnel is a
-grid of about 305 × 227 cells (2.2 screen units a cell) lined up with the wind and drawn turned to match it,
+grid of about 447 × 333 cells (1.5 screen units a cell, with proportionally more steps a frame) lined up with the wind and drawn turned to match it,
 under the sail. Air enters at the upwind edge; the sail is a solid wall the air bounces off
 (bounce-back); smoke stripes released upwind are carried along by the simulated air. Swirl
 (vorticity) is tinted red one way and blue-grey the other. To make it more accurate the base
-viscosity is low (a Reynolds number of about 2500 over the sail, against about 370 before), kept
+viscosity is low (a Reynolds number of about 3700 over the sail, against about 370 before), kept
 stable by a Smagorinsky subgrid model (the relaxation time grows locally where the flow shears
 hard), and the outflow edge is open (zero gradient) instead of being held at the free stream. Nothing about stalling is scripted:
 separation, the wake and shed eddies come out of the simulation.
@@ -197,6 +197,10 @@ round, so panels, text and borders follow without separate dark classes.
   tinted, so the thin shear of attached flow no longer reads as eddies. The sail in the tunnel is a
   little shallower than the drawn one, so it stays attached at the right trim.
 - The hull is drawn with a lighter outline, so the boom and sail stand out.
-- The scroll wheel (or a two-finger trackpad scroll) over the water works the mainsheet: up sheets
-  in, down eases out, 1% for every 25 px of scroll.
+- The scroll wheel (or a two-finger trackpad scroll) over the water works the mainsheet: down sheets
+  in, up eases out, 1% for every 25 px of scroll.
+- Gathering way forward, the same chevrons as going astern show ahead of the bow, stronger the
+  harder the boat accelerates.
+- The no-go zone is just its red arc now (its fill looked too much like the wind shadow).
+- Tiller, extension and rudder are drawn half as thick.
 

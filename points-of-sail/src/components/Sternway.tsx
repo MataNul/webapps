@@ -10,7 +10,7 @@ export type SternwayStyle = 'slide' | 'pulse' | 'static'
  * way out from the stern and fade, over and over; `pulse` a gentle brightness wave runs aft;
  * `static` they just sit there.
  */
-export function Sternway({ speed, style = 'slide' }: { speed: number; style?: SternwayStyle }) {
+export function Sternway({ speed, style = 'slide', ahead = false }: { speed: number; style?: SternwayStyle; ahead?: boolean }) {
   const latest = useRef(speed)
   useEffect(() => {
     latest.current = speed
@@ -40,17 +40,19 @@ export function Sternway({ speed, style = 'slide' }: { speed: number; style?: St
   return (
     <g pointerEvents="none" fill="none" stroke={COLORS.ink} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
       {[0, 1, 2].map((i) => {
-        let y = 150 + i * 11
+        // `ahead`: the same chevrons ahead of the bow, pointing forward (the boat gathering way).
+        const dir = ahead ? -1 : 1
+        let y = ahead ? -118 - i * 11 : 150 + i * 11
         let opacity = (0.3 + 0.5 * strength) * Math.min(1, strength / 0.15)
         if (style === 'slide') {
           // Each cycle the chevrons drift ~8 units aft and fade.
-          y += phase * 8
+          y += dir * phase * 8
           opacity *= Math.sin(Math.PI * phase)
         } else if (style === 'pulse') {
           const pulse = 0.5 + 0.5 * Math.sin(2 * Math.PI * (phase - i * 0.2))
           opacity *= 0.35 + 0.65 * pulse
         }
-        return <path key={i} d={`M -8 ${y - 5} L 0 ${y} L 8 ${y - 5}`} opacity={opacity} />
+        return <path key={i} d={`M -8 ${y - 5 * dir} L 0 ${y} L 8 ${y - 5 * dir}`} opacity={opacity} />
       })}
     </g>
   )

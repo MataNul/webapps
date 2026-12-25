@@ -85,7 +85,7 @@ export default function App() {
   const [heading, setHeading] = useState(60)
   const headingRef = useRef(heading)
   const [pose, setPose] = useState<
-    DinghyPose & { boomSide: number; boatV: number; feel: number; helm: { ce: Pt; clr: Pt; force: Pt; moment: number } }
+    DinghyPose & { boomSide: number; boatV: number; accel: number; feel: number; helm: { ce: Pt; clr: Pt; force: Pt; moment: number } }
   >({
     heading,
     boom: 30,
@@ -94,6 +94,7 @@ export default function App() {
     crewX: -26,
     boomSide: 1,
     boatV: 0.45,
+    accel: 0,
     feel: 0,
     helm: { ce: { x: 0, y: 0 }, clr: { x: 0, y: 0 }, force: { x: 0, y: 0 }, moment: 0 },
   })
@@ -194,6 +195,7 @@ export default function App() {
     boatV: 0.45,
     fill: 1,
     irons: 0,
+    accel: 0,
     hinted: false,
     yaw: 0,
     drift: 0,
@@ -312,7 +314,11 @@ export default function App() {
         // The boat carries its way: it slows more gently than it speeds up (through a tack).
         // Only a backed sail (pushed out) drives the boat astern; otherwise it just stops.
         const want = pushRef.current ? speedFromDrive(drive) : Math.max(0, speedFromDrive(drive))
+        const was = s.boatV
         s.boatV += (want - s.boatV) * (1 - Math.exp(-dt / (Math.abs(want) < Math.abs(s.boatV) ? COAST_TIME : SPEED_TIME)))
+        // Forward acceleration (share of the wind speed a second), smoothed: drives the bow chevrons.
+        const acc = dt > 0 && s.boatV > 0 ? (s.boatV - was) / dt : 0
+        s.accel += (acc - s.accel) * (1 - Math.exp(-dt / 0.2))
       }
 
       // Sail draft: full to leeward when drawing; flapping when luffing.
@@ -464,6 +470,7 @@ export default function App() {
           crewX: s.crewX,
           boomSide: s.boomSide,
           boatV: s.boatV,
+          accel: s.accel,
           feel,
           helm: { ce, clr, force: { ...s.force }, moment },
         }
@@ -537,7 +544,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // Scroll wheel over the water works the mainsheet: wheel up sheets in, down eases out.
+  // Scroll wheel over the water works the mainsheet: wheel down sheets in, up eases out.
   useEffect(() => {
     const el = svgRef.current
     if (!el) return
@@ -545,7 +552,7 @@ export default function App() {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
       // Trackpads send many small deltas, a mouse wheel a few big ones: step 1% per 25 px.
-      acc += e.deltaMode === 1 ? e.deltaY * 25 : e.deltaY
+      acc -= e.deltaMode === 1 ? e.deltaY * 25 : e.deltaY
       const step = Math.trunc(acc / 25)
       if (!step) return
       acc -= step * 25
@@ -644,6 +651,8 @@ export default function App() {
           {/* Always mounted: it fades itself in and out with the sternway */}
           <g transform={`rotate(${pose.heading})`}>
             <Sternway speed={pushOut ? -pose.boatV : 0} style={sternStyle} />
+            {/* Gathering way forward: the same chevrons ahead of the bow */}
+            <Sternway speed={pose.accel / 3} style={sternStyle} ahead />
           </g>
           {/* Telltales on the sail, either side, in the boat's frame */}
           <g transform={`rotate(${pose.heading})`}>
