@@ -36,7 +36,7 @@ import {
 import { COLORS } from './theme'
 
 const VIEW = { x: -300, y: -362, w: 600, h: 664 }
-const RING = 285
+const RING = 256
 
 /** Seconds for the boom to get most of the way to its new trim; a gybe slams across faster. */
 const TRIM_TIME = 0.2
