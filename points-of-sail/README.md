@@ -186,3 +186,7 @@ what they are telling you.
 setting). Drawing colours are CSS variables (`src/theme.ts`, `src/index.css`), so SVG, canvas
 particles and the CFD smoke all follow; in dark mode Tailwind's white and neutral scale are turned
 round, so panels, text and borders follow without separate dark classes.
+- Going astern (chevrons, push-push tiller, the "astern" readout) only happens with **Push out**:
+  without it a boat in irons just stops. Sitting in the no-go zone for a few seconds brings up a
+  hint, with a button that pushes the boom out (easing the sheet to at least 60%).
+

@@ -125,6 +125,7 @@ export default function App() {
   // swing it in (backing the sail).
   const [pushOut, setPushOut] = useState(false)
   const [showHelm, setShowHelm] = useState(false)
+  const [ironsHint, setIronsHint] = useState(false)
   // Theme: remembered, else the system setting.
   const [dark, setDark] = useState(() => {
     const saved = localStorage.getItem('pos-theme')
@@ -197,6 +198,8 @@ export default function App() {
     flowClock: 0,
     boatV: 0.45,
     fill: 1,
+    irons: 0,
+    hinted: false,
     yaw: 0,
     drift: 0,
     hold: 0,
@@ -312,7 +315,8 @@ export default function App() {
         s.force.x += (fx - s.force.x) * ease
         s.force.y += (fy - s.force.y) * ease
         // The boat carries its way: it slows more gently than it speeds up (through a tack).
-        const want = speedFromDrive(drive)
+        // Only a backed sail (pushed out) drives the boat astern; otherwise it just stops.
+        const want = pushRef.current ? speedFromDrive(drive) : Math.max(0, speedFromDrive(drive))
         s.boatV += (want - s.boatV) * (1 - Math.exp(-dt / (Math.abs(want) < Math.abs(s.boatV) ? COAST_TIME : SPEED_TIME)))
       }
 
@@ -333,7 +337,14 @@ export default function App() {
       // boat (in irons, backing the main swings the bow away). Not while being dragged.
       const cap = RUDDER_POWER * s.boatV * s.boatV
       let hold: number
-      if (s.boatV < -0.005) {
+      // Stuck in irons for a while: suggest pushing the boom out.
+      s.irons = off < 35 && !pushRef.current ? s.irons + dt : 0
+      const stuck = s.irons > 3
+      if (stuck !== s.hinted) {
+        s.hinted = stuck
+        setIronsHint(stuck)
+      }
+      if (s.boatV < -0.005 && pushRef.current) {
         // Going astern (out of irons, "push-push"): the sailor pushes the tiller toward the boom
         // too, and with sternway the rudder helps swing the bow away from the wind.
         const bearAway = wrap(h) >= 0 ? 1 : -1
@@ -613,7 +624,7 @@ export default function App() {
           {/* Going astern: chevrons streaming back from the transom */}
           {/* Always mounted: it fades itself in and out with the sternway */}
           <g transform={`rotate(${pose.heading})`}>
-            <Sternway speed={-pose.boatV} style={sternStyle} />
+            <Sternway speed={pushOut ? -pose.boatV : 0} style={sternStyle} />
           </g>
           {/* Telltales on the sail, either side, in the boat's frame */}
           <g transform={`rotate(${pose.heading})`}>
@@ -641,7 +652,7 @@ export default function App() {
           </div>
           <div className="text-xs text-neutral-600">
             Speed ≈ <span className="font-semibold tabular-nums text-neutral-800">{Math.abs(pose.boatV * WIND_KNOTS).toFixed(1)} kn</span>{' '}
-            {pose.boatV < -0.005 ? (
+            {pose.boatV < -0.005 && pushOut ? (
               <span className="font-semibold" style={{ color: COLORS.course }}>
                 astern (going backwards)
               </span>
@@ -703,6 +714,27 @@ export default function App() {
           </div>
         </div>
 
+        {ironsHint && (
+          <div className="absolute top-3 left-1/2 z-10 flex max-w-[90%] -translate-x-1/2 items-center gap-2 rounded-md bg-white/95 px-3 py-2 text-xs text-neutral-700 shadow md:top-auto md:bottom-28">
+            <span>
+              <span className="font-semibold" style={{ color: COLORS.course }}>
+                Stuck in irons?
+              </span>{' '}
+              Push the boom out to back the sail: the boat reverses and the bow swings away from the wind.
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                // Push the boom well out, so the sail backs.
+                setPushOut(true)
+                setSheet((v) => Math.max(v ?? 0, 60))
+              }}
+              className="shrink-0 rounded-md border border-neutral-900 bg-neutral-900 px-2 py-1 font-medium text-white"
+            >
+              Push out
+            </button>
+          </div>
+        )}
         {flash && (
           <div
             key={flash.key}
