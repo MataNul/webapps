@@ -6,6 +6,7 @@ import { FlowField, type Wake } from './components/FlowField'
 import { PointsOfSailDiagram } from './components/PointsOfSailDiagram'
 import { WindField } from './components/WindField'
 import { WindyLayer } from './components/WindyLayer'
+import { Sternway } from './components/Sternway'
 import { HelmLayer } from './components/HelmLayer'
 import { helmTendency, LEE_COLOR } from './helm'
 import { Telltales } from './components/Telltales'
@@ -583,6 +584,12 @@ export default function App() {
           <circle cx={marker.x} cy={marker.y} r={6} fill={COLORS.course} pointerEvents="none" />
           <Dinghy pose={pose} onGrab={onGrab} layer="rig" />
           {showHelm && <HelmLayer {...pose.helm} heading={wrap(pose.heading)} />}
+          {/* Going astern: chevrons streaming back from the transom */}
+          {pose.boatV < -0.005 && (
+            <g transform={`rotate(${pose.heading})`}>
+              <Sternway speed={-pose.boatV} />
+            </g>
+          )}
           {/* Telltales on the sail, either side, in the boat's frame */}
           <g transform={`rotate(${pose.heading})`}>
             <Telltales
@@ -606,8 +613,14 @@ export default function App() {
             {tack} · {off}° off the wind
           </div>
           <div className="text-xs text-neutral-600">
-            Speed ≈ <span className="font-semibold tabular-nums text-neutral-800">{(pose.boatV * WIND_KNOTS).toFixed(1)} kn</span> in{' '}
-            {WIND_KNOTS} kn of wind
+            Speed ≈ <span className="font-semibold tabular-nums text-neutral-800">{Math.abs(pose.boatV * WIND_KNOTS).toFixed(1)} kn</span>{' '}
+            {pose.boatV < -0.005 ? (
+              <span className="font-semibold" style={{ color: COLORS.course }}>
+                astern (going backwards)
+              </span>
+            ) : (
+              <>in {WIND_KNOTS} kn of wind</>
+            )}
           </div>
           <div className="mt-1.5 border-t border-neutral-200 pt-1.5 text-xs">
             <span className="font-semibold" style={{ color: flow.state === 'attached' ? COLORS.ink : COLORS.course }}>

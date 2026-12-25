@@ -19,7 +19,7 @@ export function WindyLayer({ box, getField, airSpeed }: { box: Box; getField: ()
     const ctx = el.getContext('2d')!
     let frame = 0
     let prev = performance.now()
-    const count = 700
+    const count = 420
     const spawn = (): P => ({ x: box.x + Math.random() * box.w, y: box.y + Math.random() * box.h, age: 0, life: 1.5 + Math.random() * 3 })
     let ps: P[] = Array.from({ length: count }, () => ({ ...spawn(), age: Math.random() * 3 }))
     const fit = () => {
@@ -41,7 +41,7 @@ export function WindyLayer({ box, getField, airSpeed }: { box: Box; getField: ()
       const sy = el.height / box.h
       // Fade the old trails.
       ctx.globalCompositeOperation = 'destination-out'
-      ctx.fillStyle = 'rgba(0,0,0,0.06)'
+      ctx.fillStyle = 'rgba(0,0,0,0.05)'
       ctx.fillRect(0, 0, el.width, el.height)
       ctx.globalCompositeOperation = 'source-over'
       if (field) {
@@ -61,10 +61,10 @@ export function WindyLayer({ box, getField, airSpeed }: { box: Box; getField: ()
           bands[r < 0.8 ? 0 : r < 1.2 ? 1 : 2].push((p.x - box.x) * sx, (p.y - box.y) * sy, (nx - box.x) * sx, (ny - box.y) * sy)
           return { x: nx, y: ny, age, life: p.life }
         })
-        ctx.lineWidth = 1.3 * Math.min(2, window.devicePixelRatio || 1)
+        ctx.lineWidth = 1.1 * Math.min(2, window.devicePixelRatio || 1)
         ctx.lineCap = 'round'
         bands.forEach((seg, b) => {
-          ctx.strokeStyle = `rgba(40,40,40,${[0.13, 0.2, 0.3][b]})`
+          ctx.strokeStyle = `rgba(40,40,40,${[0.08, 0.12, 0.17][b]})`
           ctx.beginPath()
           for (let i = 0; i < seg.length; i += 4) {
             ctx.moveTo(seg[i], seg[i + 1])

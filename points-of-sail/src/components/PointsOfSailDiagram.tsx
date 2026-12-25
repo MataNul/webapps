@@ -23,9 +23,19 @@ function sector(a: number, b: number, r0: number, r1: number) {
  * the names round the outside.
  */
 export function PointsOfSailDiagram({ radius, current }: { radius: number; current: string }) {
-  const inner = radius * 0.3
+  const inner = 1
+  // The middle (round the boat) fades out, so the boat and its flow stand clear.
   return (
-    <g pointerEvents="none">
+    <g pointerEvents="none" mask="url(#pos-fade)">
+      <defs>
+        <radialGradient id="pos-fade-grad" cx="0" cy="0" r={radius} gradientUnits="userSpaceOnUse">
+          <stop offset="0.3" stopColor="#fff" stopOpacity={0} />
+          <stop offset="0.62" stopColor="#fff" stopOpacity={1} />
+        </radialGradient>
+        <mask id="pos-fade" maskUnits="userSpaceOnUse" x={-radius - 40} y={-radius - 40} width={2 * radius + 80} height={2 * radius + 80}>
+          <rect x={-radius - 40} y={-radius - 40} width={2 * radius + 80} height={2 * radius + 80} fill="url(#pos-fade-grad)" />
+        </mask>
+      </defs>
       {POINTS_OF_SAIL.flatMap((p, i) =>
         [1, -1].map((side) => {
           const a = side * p.from
