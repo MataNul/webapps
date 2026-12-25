@@ -156,3 +156,14 @@ what they are telling you.
 - **Gybe** (button or G): swings the boom across, within 20° of a dead run or any time by the lee.
 - The Apparent slider starts at ×0.4.
 
+## Steering
+
+- The sail's turning moment now turns the boat when the rudder can't hold it. The sailor holds
+  the course with the rudder, whose turning power grows with the boat speed squared, so at
+  speed the course holds (the tiller shows the helm being held, exaggerated); slow, in irons,
+  the sail wins: pushing the main out swings the bow out of the wind.
+- Tiller and tiller extension: the tiller turns with the rudder; the extension swings on its
+  universal joint toward the sailor's hand, and the arm (upper arm and forearm) reaches the
+  grip by two-bone inverse kinematics, elbow bent outboard.
+- Turn the boat by dragging the boat, the heading line, or anywhere ahead of the bow.
+

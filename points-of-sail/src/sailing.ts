@@ -50,7 +50,7 @@ export function sailCoefficients(attack: number): { lift: number; drag: number }
  */
 export const speedFromDrive = (drive: number) =>
   // A backed sail drives the boat astern, slowly.
-  drive >= 0 ? Math.min(1, 0.526 * Math.sqrt(drive)) : Math.max(-0.2, -0.526 * Math.sqrt(-drive))
+  drive >= 0 ? Math.min(1, 0.526 * Math.sqrt(drive)) : Math.max(-0.1, -0.526 * Math.sqrt(-drive))
 
 /** Wind speed (knots) the readout assumes, to show the boat speed in knots. */
 export const WIND_KNOTS = 12

@@ -49,6 +49,10 @@ const COAST_TIME = 4.5
 const GYBE_RANGE = BY_THE_LEE
 const canGybe = (heading: number, boomSide: number) =>
   offWind(heading) >= 90 && (windSide(heading) !== boomSide || offWind(heading) >= 180 - GYBE_RANGE)
+/** Rudder turning power at full speed (moment units per speed²), and how the boat turns. */
+const RUDDER_POWER = 250
+const YAW_GAIN = 0.6
+const YAW_DAMP = 1.5
 /** Centre of lateral resistance: the daggerboard (boat units). */
 const CLR = { x: 0, y: -11 }
 type Pt = { x: number; y: number }
@@ -180,6 +184,9 @@ export default function App() {
     flowClock: 0,
     boatV: 0.45,
     fill: 1,
+    yaw: 0,
+    drift: 0,
+    hold: 0,
     force: { x: 0, y: 0 },
     field: null as (Field & { velAt: (p: { x: number; y: number }, t: number) => { x: number; y: number } }) | null,
     lines: [] as string[],
@@ -234,8 +241,9 @@ export default function App() {
       s.gybing = Math.max(0, s.gybing - dt)
 
       // Rudder: follows the rate of turn (turning to starboard puts the blade to starboard).
-      const rate = dt > 0 ? turn / dt : 0
-      const rudderTarget = Math.max(-35, Math.min(35, rate * 0.25))
+      // (Only the turning the sailor does: not the boat being turned by its sail.)
+      const rate = dt > 0 ? (turn - s.drift) / dt : 0
+      const rudderTarget = Math.max(-40, Math.min(40, rate * 0.4 + s.hold))
       s.rudder += (rudderTarget - s.rudder) * (1 - Math.exp(-dt / RUDDER_TIME))
 
       // Sailor to windward (the side away from the boom): hiked out on the wind, inboard running.
@@ -305,6 +313,23 @@ export default function App() {
       const ce = sailPoints(s.boom, draft, h, 10, s.boomSide)[4]
       const clr = rot(CLR)
       const moment = (ce.x - clr.x) * s.force.y - (ce.y - clr.y) * s.force.x
+
+      // The sailor holds the course with the rudder, but the rudder only bites with way on: its
+      // turning power grows with the boat speed squared. Whatever moment it can't hold turns the
+      // boat (in irons, backing the main swings the bow away). Not while being dragged.
+      const cap = RUDDER_POWER * s.boatV * s.boatV
+      const hold = Math.max(-cap, Math.min(cap, -moment))
+      // Drawn exaggerated, so the helm being held shows clearly on the tiller.
+      s.hold = Math.max(-30, Math.min(30, (hold / (RUDDER_POWER * 0.36)) * 15))
+      if (grab.current) s.yaw = 0
+      else s.yaw += ((moment + hold) * YAW_GAIN - s.yaw * YAW_DAMP) * dt
+      s.drift = 0
+      if (Math.abs(s.yaw) > 0.05 && !grab.current) {
+        s.drift = s.yaw * dt
+        const n = wrap(h + s.drift)
+        headingRef.current = n
+        setHeading(n)
+      }
 
       // Wind tunnel: eddies shed off a stalled sail, then streamlines through the flow.
       if (modeRef.current === 'flow') {
@@ -530,6 +555,20 @@ export default function App() {
             <path d="M 0 -6 V 16" stroke={COLORS.ink} strokeWidth={1.6} />
             <path d="M -6 10 L 0 18 L 6 10" fill="none" stroke={COLORS.ink} strokeWidth={1.6} strokeLinejoin="round" />
           </g>
+          {/* Grab handle: the heading line and everything ahead of the bow turn the boat too */}
+          <path
+            d={(() => {
+              const at = (deg: number, r: number) => {
+                const t = (deg * Math.PI) / 180
+                return `${(Math.sin(t) * r).toFixed(1)} ${(-Math.cos(t) * r).toFixed(1)}`
+              }
+              const h = pose.heading
+              return `M ${at(h - 35, 60)} L ${at(h - 35, RING + 20)} A ${RING + 20} ${RING + 20} 0 0 1 ${at(h + 35, RING + 20)} L ${at(h + 35, 60)} Z`
+            })()}
+            fill="transparent"
+            onPointerDown={onGrab}
+            style={{ cursor: dragging ? 'grabbing' : 'grab' }}
+          />
           {/* Heading marker on the ring */}
           <line x1={0} y1={0} x2={marker.x} y2={marker.y} stroke={COLORS.course} strokeOpacity={0.35} strokeDasharray="4 5" pointerEvents="none" />
           <circle cx={marker.x} cy={marker.y} r={6} fill={COLORS.course} pointerEvents="none" />
