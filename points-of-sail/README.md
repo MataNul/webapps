@@ -18,8 +18,21 @@ the top (north) shown by animated streaks.
   little by the lee (up to 8°), then slams across quickly with a "Gybe!" flash. The tack
   follows the boom: boom to starboard is port tack.
 
-The wind streaks are their own component (`src/components/WindField.tsx`), ready to be
-replaced by streamline flow (laminar, turbulent, neutral) later.
+- **Flow / Wind** (bottom): *Wind* shows the true wind as streaks from the north. *Flow* is a
+  wind tunnel round the sail: smoke streamlines in the **apparent wind** (the true wind plus the
+  wind of the boat's own speed, from a rough dinghy polar), which is what the sail feels.
+- **Sheet** slider (or ↑ ↓): pull the sail in or ease it out from the best trim (a steady 20° to
+  the apparent wind). The readout shows the angle of attack and the flow:
+  - **Attached flow** (laminar, 4–27°): streamlines bend smoothly round the sail; it lifts.
+  - **Stalled** (over 27°, also running and on deep broad reaches): the flow breaks away and
+    eddies spin off the luff and leech into a turbulent wake.
+  - **Luffing** (under 4°, or in irons): the sail flaps and gives no drive.
+
+How the flow is worked out (`src/flow.ts`): 2D potential flow, not full CFD. The sail is a chain
+of 16 small vortices whose strengths are solved every frame so the air runs along the sail, not
+through it; that bends the streamlines round it. A stalled sail sheds free vortices alternately
+off its luff and leech (like a vortex street); they drift with the air, fade, and are drawn as
+spinning swirls. Streamlines are traced through the result from a row of points upwind.
 
 Vite + React + TypeScript + Tailwind, with the course designer's colours.
 

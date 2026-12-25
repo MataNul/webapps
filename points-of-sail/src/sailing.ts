@@ -30,11 +30,65 @@ export const pointOfSail = (heading: number) => {
   return POINTS_OF_SAIL.find((p) => off < p.to) ?? POINTS_OF_SAIL[POINTS_OF_SAIL.length - 1]
 }
 
-/** Boom angle off the centreline (0..85°): sheeted in close-hauled, eased to square on a run. */
-export function boomEase(heading: number): number {
+/**
+ * Boat speed as a share of the wind speed, by angle off the wind: nothing in the no-go zone,
+ * fastest on a beam reach, slower running. A rough dinghy polar, enough for the apparent wind.
+ */
+export function boatSpeed(heading: number): number {
   const off = offWind(heading)
   if (off < 35) return 0
-  return Math.max(5, Math.min(85, 8 + ((off - 45) / 135) * 77))
+  if (off < 90) return 0.6 * Math.sin((((off - 35) / 55) * Math.PI) / 2)
+  return 0.6 - ((off - 90) / 90) * 0.15
+}
+
+/**
+ * The apparent wind: the air the boat (and its sail) actually feels, the true wind from the north
+ * minus the boat's own motion. A flow vector on screen (y down), true wind speed 1.
+ */
+export function apparentWind(heading: number): { x: number; y: number } {
+  const t = (heading * Math.PI) / 180
+  const v = boatSpeed(heading)
+  return { x: -Math.sin(t) * v, y: 1 + Math.cos(t) * v }
+}
+
+/** Angle between the bow and where the apparent wind comes from (0..180°). */
+export function apparentAngle(heading: number): number {
+  const a = apparentWind(heading)
+  const from = (Math.atan2(-a.x, a.y) * 180) / Math.PI
+  return Math.abs(wrap(from - heading))
+}
+
+/** The angle of attack a well-trimmed sail keeps to the apparent wind. */
+export const IDEAL_ATTACK = 20
+
+/**
+ * Boom angle off the centreline (0..85°) for the best trim: the sail at a steady angle to the
+ * apparent wind, so sheeted in close-hauled and eased out to square on a run. In the no-go zone
+ * the sail can't fill: it lines up with the wind and flaps.
+ */
+export function boomEase(heading: number): number {
+  const awa = apparentAngle(heading)
+  if (offWind(heading) < 35) return awa
+  return Math.max(0, Math.min(85, awa - IDEAL_ATTACK))
+}
+
+export type FlowState = 'luffing' | 'attached' | 'stalled'
+
+/**
+ * How the air flows over the sail, from its angle of attack: too small (or the wind on the
+ * wrong side) and the sail luffs; a little and the flow stays attached (smooth, laminar) and
+ * the sail lifts; too much and it stalls, breaking away into a turbulent wake.
+ */
+export function flowState(attack: number): FlowState {
+  if (attack < 4) return 'luffing'
+  if (attack <= 27) return 'attached'
+  return 'stalled'
+}
+
+export const FLOW_TEXT: Record<FlowState, { name: string; what: string }> = {
+  luffing: { name: 'Luffing', what: 'Sail flapping, no drive. Sheet in.' },
+  attached: { name: 'Attached flow', what: 'Smooth (laminar) flow round the sail: it lifts.' },
+  stalled: { name: 'Stalled', what: 'Flow breaks away into a turbulent wake.' },
 }
 
 /**

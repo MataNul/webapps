@@ -1,9 +1,8 @@
+import { sailShape } from '../sail'
 import { COLORS } from '../theme'
 
 /** Boat units: bow at y = -100, transom at y = +100 (bow up), starboard to the right (+x). */
 export const HULL_LENGTH = 200
-const MAST = { x: 0, y: -48 }
-const BOOM = 120
 
 const HULL =
   'M 0 -100 C 24 -80 38 -40 38 10 C 38 50 34 80 32 100 L -32 100 C -34 80 -38 50 -38 10 C -38 -40 -24 -80 0 -100 Z'
@@ -27,18 +26,23 @@ export type DinghyPose = {
  * Top view of a single-handed dinghy: hull, cockpit, daggerboard, mast, boom and sail, mainsheet,
  * rudder and tiller, and a dot for the sailor. Drawn bow up and rotated to the heading.
  */
-export function Dinghy({ pose, onGrab }: { pose: DinghyPose; onGrab: (e: React.PointerEvent) => void }) {
-  const a = (pose.boom * Math.PI) / 180
-  const u = { x: Math.sin(a), y: Math.cos(a) }
-  const end = { x: MAST.x + u.x * BOOM, y: MAST.y + u.y * BOOM }
-  // Leeward normal of the boom: the sail bellies out on the side the boom is on.
-  const side = pose.boom >= 0 ? 1 : -1
-  const n = { x: side * u.y, y: -side * u.x }
-  const mid = { x: (MAST.x + end.x) / 2, y: (MAST.y + end.y) / 2 }
-  const ctrl = { x: mid.x + n.x * 2 * pose.draft, y: mid.y + n.y * 2 * pose.draft }
+export function Dinghy({
+  pose,
+  onGrab,
+  layer = 'all',
+}: {
+  pose: DinghyPose
+  onGrab: (e: React.PointerEvent) => void
+  /** Draw only the hull (below the smoke) or only the rig (above it), or both. */
+  layer?: 'all' | 'hull' | 'rig'
+}) {
+  const hull = layer !== 'rig'
+  const rig = layer !== 'hull'
+  const { mast: MAST, ctrl, end } = sailShape(pose.boom, pose.draft)
   const sail = `M ${MAST.x} ${MAST.y} Q ${ctrl.x} ${ctrl.y} ${end.x} ${end.y}`
   return (
     <g transform={`rotate(${pose.heading})`} onPointerDown={onGrab} style={{ cursor: 'grab', touchAction: 'none' }}>
+      {hull && (<>
       {/* Rudder blade (aft of the transom) and tiller (forward into the cockpit) turn together. */}
       <g transform={`translate(0 98) rotate(${-pose.rudder})`}>
         <path d="M -3.5 0 L 3.5 0 L 3 44 Q 0 49 -3 44 Z" fill={COLORS.ink} />
@@ -50,6 +54,8 @@ export function Dinghy({ pose, onGrab }: { pose: DinghyPose; onGrab: (e: React.P
       <rect x={-3} y={-26} width={6} height={30} rx={1.5} fill={COLORS.ink} />
       {/* Re-draw the rudder head over the transom edge */}
       <circle cx={0} cy={98} r={3.5} fill={COLORS.ink} />
+      </>)}
+      {rig && (<>
       {/* Sailor */}
       <circle cx={pose.crewX} cy={40} r={9} fill={COLORS.course} stroke="#ffffff" strokeWidth={2} />
       {/* Mainsheet from the boom end to the transom */}
@@ -59,6 +65,7 @@ export function Dinghy({ pose, onGrab }: { pose: DinghyPose; onGrab: (e: React.P
       <path d={sail} fill="none" stroke={COLORS.course} strokeWidth={3} strokeLinecap="round" />
       <line x1={MAST.x} y1={MAST.y} x2={end.x} y2={end.y} stroke={COLORS.ink} strokeWidth={2.5} strokeLinecap="round" />
       <circle cx={MAST.x} cy={MAST.y} r={5} fill={COLORS.ink} />
+      </>)}
     </g>
   )
 }

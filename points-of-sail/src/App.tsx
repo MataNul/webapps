@@ -1,8 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { Dinghy, type DinghyPose } from './components/Dinghy'
+import { FlowField } from './components/FlowField'
 import { PointsOfSailDiagram } from './components/PointsOfSailDiagram'
 import { WindField } from './components/WindField'
-import { BY_THE_LEE, boomEase, offWind, pointOfSail, tackName, windSide, wrap } from './sailing'
+import { solveSail, streamlines, velocity, type Vortex } from './flow'
+import { sailPoints, sailShape } from './sail'
+import {
+  BY_THE_LEE,
+  FLOW_TEXT,
+  apparentAngle,
+  apparentWind,
+  boomEase,
+  flowState,
+  offWind,
+  pointOfSail,
+  tackName,
+  windSide,
+  wrap,
+  type FlowState,
+} from './sailing'
 import { COLORS } from './theme'
 
 const VIEW = { x: -300, y: -362, w: 600, h: 664 }
@@ -12,6 +28,12 @@ const RING = 285
 const TRIM_TIME = 0.45
 const GYBE_TIME = 0.09
 const RUDDER_TIME = 0.15
+
+/** Screen units per second the air moves at true wind speed (for the eddies and the smoke). */
+const AIR_SPEED = 130
+/** How far the sheet can be pulled in (negative) or eased (positive) from the best trim. */
+const SHEET_RANGE = 30
+const SAIL_PANELS = 16
 
 /**
  * Points of sail visualiser: a dinghy in the middle of a points of sail diagram, wind from the
@@ -26,9 +48,38 @@ export default function App() {
   const svgRef = useRef<SVGSVGElement>(null)
   const grab = useRef<{ offset: number; id: number } | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [mode, setMode] = useState<'flow' | 'wind'>('flow')
+  const modeRef = useRef(mode)
+  useEffect(() => {
+    modeRef.current = mode
+  }, [mode])
+  const [sheet, setSheet] = useState(0)
+  const sheetRef = useRef(sheet)
+  useEffect(() => {
+    sheetRef.current = sheet
+  }, [sheet])
+  const [flow, setFlow] = useState<{ lines: string[]; eddies: Vortex[]; state: FlowState; attack: number; speed: number }>({
+    lines: [],
+    eddies: [],
+    state: 'attached',
+    attack: 20,
+    speed: AIR_SPEED,
+  })
 
   // Animation state that does not need to re-render on its own.
-  const sim = useRef({ boom: 30, boomSide: 1, gybing: 0, rudder: 0, crewX: -26, last: 60, t: 0 })
+  const sim = useRef({
+    boom: 30,
+    boomSide: 1,
+    gybing: 0,
+    rudder: 0,
+    crewX: -26,
+    last: 60,
+    t: 0,
+    shed: [] as Vortex[],
+    shedClock: 0,
+    shedLuff: true,
+    flowKey: '',
+  })
 
   useEffect(() => {
     let frame = 0
@@ -56,7 +107,11 @@ export default function App() {
         }
       }
       // By the lee: the boom stays squared out on its old side.
-      const target = s.boomSide * (side === s.boomSide ? boomEase(h) : 85)
+      // The sheet control eases or over-sheets from the best trim (not in the no-go zone,
+      // where the sail just flaps).
+      const ease = off < 35 ? 0 : sheetRef.current
+      const trimmed = Math.max(0, Math.min(85, boomEase(h) + ease))
+      const target = s.boomSide * (side === s.boomSide ? trimmed : 85)
       const k = 1 - Math.exp(-dt / (s.gybing > 0 ? GYBE_TIME : TRIM_TIME))
       s.boom += (target - s.boom) * k
       s.gybing = Math.max(0, s.gybing - dt)
@@ -71,9 +126,69 @@ export default function App() {
       const crewTarget = -s.boomSide * 26 * hike
       s.crewX += (crewTarget - s.crewX) * (1 - Math.exp(-dt / 0.35))
 
-      // Sail draft: full to leeward when drawing; luffing (flapping) in irons.
-      const luffing = off < 35
-      const draft = luffing ? Math.sin(s.t * 22) * 4 * (1 - off / 45) : 14
+      // Angle of attack: between the apparent wind and the sail's chord, positive when the wind
+      // fills it from the windward side.
+      const stream = apparentWind(h)
+      const sp = Math.hypot(stream.x, stream.y) || 1
+      const a = { x: stream.x / sp, y: stream.y / sp }
+      const shape = sailShape(s.boom, 14)
+      const rad = (h * Math.PI) / 180
+      const rot = (p: { x: number; y: number }) => ({
+        x: p.x * Math.cos(rad) - p.y * Math.sin(rad),
+        y: p.x * Math.sin(rad) + p.y * Math.cos(rad),
+      })
+      const chord = rot({ x: shape.end.x - shape.mast.x, y: shape.end.y - shape.mast.y })
+      const cl = Math.hypot(chord.x, chord.y) || 1
+      const lee = rot(shape.leeward)
+      const across = a.x * lee.x + a.y * lee.y
+      const attack =
+        (Math.sign(across || 1) * Math.acos(Math.max(-1, Math.min(1, (a.x * chord.x + a.y * chord.y) / cl))) * 180) / Math.PI
+      const state: FlowState = off < 35 ? 'luffing' : flowState(attack)
+
+      // Sail draft: full to leeward when drawing; flapping when luffing.
+      const luffing = state === 'luffing'
+      const draft = luffing ? Math.sin(s.t * 22) * 4 : 14
+
+      // Wind tunnel: eddies shed off a stalled sail, then streamlines through the flow.
+      if (modeRef.current === 'flow') {
+        const pts = sailPoints(s.boom, draft, h, SAIL_PANELS)
+        const bound = solveSail(pts, stream, s.shed, 2)
+        const all = [...bound, ...s.shed]
+        // Eddies drift with the air and fade.
+        s.shed = s.shed
+          .map((v) => {
+            const u = velocity(v, stream, all.filter((w) => w !== v))
+            return { ...v, x: v.x + u.x * AIR_SPEED * dt, y: v.y + u.y * AIR_SPEED * dt, g: v.g * Math.exp(-dt / 3), age: (v.age ?? 0) + dt }
+          })
+          .filter((v) => (v.age ?? 0) < 6 && Math.abs(v.x) < 500 && Math.abs(v.y) < 500)
+        if (state === 'stalled') {
+          s.shedClock -= dt
+          if (s.shedClock <= 0) {
+            // Alternately off the luff (leeward side) and the leech, like a vortex street.
+            const total = bound.reduce((t, v) => t + v.g, 0)
+            const severity = Math.max(0.45, Math.min(1, (attack - 27) / 25))
+            const g = 150 * sp * severity * (0.75 + Math.random() * 0.5)
+            const from = s.shedLuff
+              ? { x: pts[1].x + lee.x * 8, y: pts[1].y + lee.y * 8 }
+              : { x: pts[SAIL_PANELS].x + a.x * 6, y: pts[SAIL_PANELS].y + a.y * 6 }
+            s.shed.push({ ...from, g: (s.shedLuff ? 1 : -1) * Math.sign(total || 1) * g, core: 14, age: 0 })
+            s.shedLuff = !s.shedLuff
+            s.shedClock = 0.26 / Math.max(0.5, sp)
+          }
+        }
+        const key = `${h}|${s.boom.toFixed(2)}|${draft.toFixed(2)}|${s.shed.length}`
+        if (key !== s.flowKey || s.shed.length) {
+          s.flowKey = key
+          const lines = streamlines(stream, [...solveSail(pts, stream, s.shed, 2), ...s.shed], VIEW, 26)
+          setFlow({ lines, eddies: s.shed, state, attack, speed: sp * AIR_SPEED })
+        } else {
+          setFlow((f) => (f.state === state && Math.abs(f.attack - attack) < 0.05 ? f : { ...f, state, attack }))
+        }
+      } else {
+        s.shed = []
+        s.flowKey = ''
+        setFlow((f) => (f.state === state && Math.abs(f.attack - attack) < 0.05 ? f : { ...f, state, attack }))
+      }
 
       setPose((p) => {
         const next = { heading: h, boom: s.boom, draft, rudder: s.rudder, crewX: s.crewX, boomSide: s.boomSide }
@@ -133,6 +248,8 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft') turnTo(headingRef.current - (e.shiftKey ? 15 : 3))
       else if (e.key === 'ArrowRight') turnTo(headingRef.current + (e.shiftKey ? 15 : 3))
+      else if (e.key === 'ArrowUp') setSheet((v) => Math.max(-SHEET_RANGE, v - 2))
+      else if (e.key === 'ArrowDown') setSheet((v) => Math.min(SHEET_RANGE, v + 2))
       else return
       e.preventDefault()
     }
@@ -153,7 +270,8 @@ export default function App() {
           All apps
         </a>
       </header>
-      <main className="relative flex-1 overflow-hidden" style={{ background: COLORS.water }}>
+      <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden" style={{ background: COLORS.water }}>
+        <div className="relative min-h-0 flex-1 md:absolute md:inset-0">
         <svg
           ref={svgRef}
           className="absolute inset-0 h-full w-full select-none"
@@ -166,8 +284,10 @@ export default function App() {
           role="img"
           aria-label={`Dinghy heading ${off}° off the wind: ${pos.name}, ${tack}`}
         >
-          <WindField left={VIEW.x - 400} top={VIEW.y - 200} width={VIEW.w + 800} height={VIEW.h + 400} />
+          {mode === 'wind' && <WindField left={VIEW.x - 400} top={VIEW.y - 200} width={VIEW.w + 800} height={VIEW.h + 400} />}
           <PointsOfSailDiagram radius={RING} current={pos.name} />
+          <Dinghy pose={pose} onGrab={onGrab} layer="hull" />
+          {mode === 'flow' && <FlowField lines={flow.lines} speed={flow.speed} eddies={flow.eddies} />}
           {/* Wind from the top */}
           <g pointerEvents="none" transform={`translate(0 ${-RING - 52})`} fill={COLORS.ink}>
             <text textAnchor="middle" fontSize={12} fontWeight={600} letterSpacing={1.5} y={-14}>
@@ -179,15 +299,29 @@ export default function App() {
           {/* Heading marker on the ring */}
           <line x1={0} y1={0} x2={marker.x} y2={marker.y} stroke={COLORS.course} strokeOpacity={0.35} strokeDasharray="4 5" pointerEvents="none" />
           <circle cx={marker.x} cy={marker.y} r={6} fill={COLORS.course} pointerEvents="none" />
-          <Dinghy pose={pose} onGrab={onGrab} />
+          <Dinghy pose={pose} onGrab={onGrab} layer="rig" />
         </svg>
+        </div>
 
-        <div className="pointer-events-none absolute top-3 left-3 rounded-md bg-white/80 px-3 py-2 text-neutral-800 shadow-sm">
+        <div className="pointer-events-none order-first m-3 mb-0 self-start rounded-md bg-white/80 px-3 py-2 text-neutral-800 shadow-sm md:absolute md:top-3 md:left-3 md:m-0">
           <div className="text-base font-semibold" style={{ color: pos.name === 'In irons' ? COLORS.course : undefined }}>
             {pos.name}
           </div>
           <div className="text-xs text-neutral-600">
             {tack} · {off}° off the wind
+          </div>
+          <div className="mt-1.5 border-t border-neutral-200 pt-1.5 text-xs">
+            <span className="font-semibold" style={{ color: flow.state === 'attached' ? COLORS.ink : COLORS.course }}>
+              {FLOW_TEXT[flow.state].name}
+            </span>
+            <span className="text-neutral-600">
+              {' '}
+              · attack {Math.round(Math.max(0, flow.attack))}°
+            </span>
+            <div className="text-neutral-600 md:max-w-52">{FLOW_TEXT[flow.state].what}</div>
+            {mode === 'flow' && (
+              <div className="mt-1 text-[11px] text-neutral-500">Apparent wind {Math.round(apparentAngle(heading))}° off the bow</div>
+            )}
           </div>
         </div>
 
@@ -201,9 +335,56 @@ export default function App() {
           </div>
         )}
 
-        <p className="pointer-events-none absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 text-center text-xs text-neutral-500">
-          Drag the boat to turn it · arrow keys work too
-        </p>
+        <div className="m-3 mt-0 mb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col items-center gap-1.5 md:absolute md:right-3 md:bottom-3 md:left-3 md:m-0">
+          <div className="flex items-center justify-center gap-2.5 rounded-md bg-white/85 px-2.5 py-2 text-xs text-neutral-700 shadow-sm">
+            <div className="flex rounded-md border border-neutral-300 p-0.5" role="group" aria-label="Show">
+              {(
+                [
+                  ['flow', 'Flow'],
+                  ['wind', 'Wind'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={mode === value}
+                  onClick={() => setMode(value)}
+                  className={`rounded px-2.5 py-1 font-medium ${mode === value ? 'bg-neutral-900 text-white' : 'text-neutral-700 hover:bg-neutral-100'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <label className="flex items-center gap-2">
+              <span className="font-medium">Sheet</span>
+              <span className="hidden text-neutral-500 sm:inline">in</span>
+              <input
+                type="range"
+                min={-SHEET_RANGE}
+                max={SHEET_RANGE}
+                step={1}
+                value={sheet}
+                onChange={(e) => setSheet(Number(e.target.value))}
+                className="w-24 accent-neutral-900 sm:w-28"
+                aria-label="Sheet: pull in or ease out from the best trim"
+              />
+              <span className="hidden text-neutral-500 sm:inline">out</span>
+            </label>
+            <button
+              type="button"
+              disabled={sheet === 0}
+              onClick={() => setSheet(0)}
+              title="Best trim"
+              className="rounded-md border border-neutral-300 px-2 py-1 font-medium hover:bg-neutral-100 disabled:opacity-40"
+            >
+              <span className="sm:hidden">Best</span>
+              <span className="hidden sm:inline">Best trim</span>
+            </button>
+          </div>
+          <p className="pointer-events-none text-center text-xs text-neutral-500">
+            Drag the boat to turn it<span className="hidden md:inline"> · ← → turn · ↑ ↓ sheet in and out</span>
+          </p>
+        </div>
       </main>
     </div>
   )
