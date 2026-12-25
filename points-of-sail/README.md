@@ -170,8 +170,9 @@ what they are telling you.
 - Going astern is made obvious: three small chevrons behind the rudder ease a little way aft and
   fade, over and over (stronger the quicker it reverses; the pace changes smoothly), and the readout says
   "astern (going backwards)".
-- Only the outer band of the points of sail diagram (zone edges and names) shows; it fades out
-  well before the middle, so the area round the boat is clear,
+- The points of sail diagram is a clean ring with no fills: a hairline circle, ticks with their
+  angles where one point of sail meets the next, the no-go zone as a red arc, the current point
+  of sail as a bold arc on the boat's side, and the names just inside,
   and the Windy particles are fewer and fainter.
 - **Debug** (button): try out visual styles. Astern: Slide (default), Pulse or Static chevrons.
 

@@ -7,73 +7,72 @@ const at = (deg: number, r: number) => {
   return { x: Math.sin(t) * r, y: -Math.cos(t) * r }
 }
 
-/** Ring sector from angle a to b (degrees clockwise from up), between radii r0 and r1. */
-function sector(a: number, b: number, r0: number, r1: number) {
-  const large = Math.abs(b - a) > 180 ? 1 : 0
-  const p0 = at(a, r1)
-  const p1 = at(b, r1)
-  const p2 = at(b, r0)
-  const p3 = at(a, r0)
-  return `M ${p0.x} ${p0.y} A ${r1} ${r1} 0 ${large} 1 ${p1.x} ${p1.y} L ${p2.x} ${p2.y} A ${r0} ${r0} 0 ${large} 0 ${p3.x} ${p3.y} Z`
+/** Arc of radius r from angle a to b (degrees clockwise from up, a < b). */
+function arc(a: number, b: number, r: number) {
+  const p0 = at(a, r)
+  const p1 = at(b, r)
+  return `M ${p0.x} ${p0.y} A ${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${p1.x} ${p1.y}`
 }
 
 /**
- * The subtle points of sail diagram under the boat: a ring of sectors either side of the wind
- * (from the top), the no-go zone faintly red, the current point of sail a little darker, and
- * the names round the outside.
+ * The points of sail round the boat, drawn as a clean ring: a hairline circle, short ticks (with
+ * their angles) where one point of sail gives way to the next, the no-go zone as a red arc, the
+ * current point of sail (on the boat's side) as a bold arc, and the names just inside.
  */
-export function PointsOfSailDiagram({ radius, current }: { radius: number; current: string }) {
-  const inner = 1
-  // Only the outer band (the zones' edges and their names) shows; the middle fades right out.
+export function PointsOfSailDiagram({ radius, current, side }: { radius: number; current: string; side: number }) {
+  const boundaries = [...new Set(POINTS_OF_SAIL.slice(0, -1).map((p) => p.to))]
+  const now = POINTS_OF_SAIL.find((p) => p.name === current)
   return (
-    <g pointerEvents="none" mask="url(#pos-fade)">
-      <defs>
-        <radialGradient id="pos-fade-grad" cx="0" cy="0" r={radius} gradientUnits="userSpaceOnUse">
-          <stop offset="0.58" stopColor="#fff" stopOpacity={0} />
-          <stop offset="0.82" stopColor="#fff" stopOpacity={1} />
-        </radialGradient>
-        <mask id="pos-fade" maskUnits="userSpaceOnUse" x={-radius - 40} y={-radius - 40} width={2 * radius + 80} height={2 * radius + 80}>
-          <rect x={-radius - 40} y={-radius - 40} width={2 * radius + 80} height={2 * radius + 80} fill="url(#pos-fade-grad)" />
-        </mask>
-      </defs>
-      {POINTS_OF_SAIL.flatMap((p, i) =>
-        [1, -1].map((side) => {
-          const a = side * p.from
-          const b = side * p.to
-          const on = p.name === current
-          const fill = 'noGo' in p && p.noGo ? COLORS.course : COLORS.ink
-          const opacity = 'noGo' in p && p.noGo ? (on ? 0.08 : 0.035) : on ? 0.06 : i % 2 ? 0.01 : 0.022
+    <g pointerEvents="none">
+      <circle r={radius} fill="none" stroke={COLORS.ink} strokeOpacity={0.16} strokeWidth={1} />
+      {/* No-go zone */}
+      <path d={arc(-35, 35, radius)} fill="none" stroke={COLORS.course} strokeOpacity={0.6} strokeWidth={3} strokeLinecap="round" />
+      {/* Where the boat is now */}
+      {now && !('noGo' in now && now.noGo) && (
+        <path
+          d={side > 0 ? arc(now.from, now.to, radius) : arc(-now.to, -now.from, radius)}
+          fill="none"
+          stroke={COLORS.ink}
+          strokeOpacity={0.85}
+          strokeWidth={3.5}
+          strokeLinecap="round"
+        />
+      )}
+      {/* Ticks and their angles off the wind */}
+      {boundaries.flatMap((b) =>
+        [1, -1].map((s) => {
+          const p0 = at(s * b, radius - 7)
+          const p1 = at(s * b, radius + 7)
+          const t = at(s * b, radius + 18)
           return (
-            <path
-              key={`${p.name}-${side}`}
-              d={side > 0 ? sector(a, b, inner, radius) : sector(b, a, inner, radius)}
-              fill={fill}
-              fillOpacity={opacity}
-              stroke={COLORS.ink}
-              strokeOpacity={0.12}
-              strokeWidth={0.75}
-            />
+            <g key={`tick-${b}-${s}`}>
+              <line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke={COLORS.ink} strokeOpacity={0.35} strokeWidth={1} />
+              <text x={t.x} y={t.y} dy="0.35em" textAnchor="middle" fontSize={9.5} fill={COLORS.muted} fillOpacity={0.8}>
+                {b}°
+              </text>
+            </g>
           )
         }),
       )}
-      {/* Names inside the ring near its edge, on both sides (no-go once, at the top) */}
+      {/* Names just inside the ring (no-go once, at the top) */}
       {POINTS_OF_SAIL.flatMap((p) =>
-        ('noGo' in p && p.noGo ? [0] : [1, -1]).map((side) => {
-          const mid = side * (p.from + p.to) / 2
-          const pos = at(mid, radius - 34)
-          const on = p.name === current
+        ('noGo' in p && p.noGo ? [0] : [1, -1]).map((s) => {
+          const mid = (s * (p.from + p.to)) / 2
+          const pos = at(mid, radius - 24)
+          const on = p.name === current && ('noGo' in p || s === side)
           return (
             <text
-              key={`label-${p.name}-${side}`}
+              key={`label-${p.name}-${s}`}
               x={pos.x}
               y={pos.y}
               dy="0.35em"
               textAnchor="middle"
-              fontSize={15}
-              fontWeight={on ? 600 : 400}
+              fontSize={13}
+              fontWeight={on ? 600 : 500}
+              letterSpacing={0.2}
               // A soft halo keeps the names readable over the flow.
               stroke={COLORS.water}
-              strokeOpacity={0.85}
+              strokeOpacity={0.9}
               strokeWidth={4}
               strokeLinejoin="round"
               paintOrder="stroke"

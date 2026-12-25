@@ -579,7 +579,7 @@ export default function App() {
           {mode === 'flow' && lineStyle === 'windy' && <WindyLayer box={VIEW} getField={getField} airSpeed={AIR_SPEED} />}
           {mode === 'flow' && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} />}
           {/* The diagram over the flow, so its names stay readable. */}
-          <PointsOfSailDiagram radius={RING} current={pos.name} />
+          <PointsOfSailDiagram radius={RING} current={pos.name} side={wrap(heading) >= 0 ? 1 : -1} />
           {/* Wind from the top */}
           <g pointerEvents="none" transform={`translate(0 ${-RING - 52})`} fill={COLORS.ink}>
             <text textAnchor="middle" fontSize={12} fontWeight={600} letterSpacing={1.5} y={-14}>
