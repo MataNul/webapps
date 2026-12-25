@@ -143,7 +143,9 @@ void main() {
   vec2 r = velAt(p + ivec2(1, 0)), l = velAt(p - ivec2(1, 0));
   vec2 u = velAt(p + ivec2(0, 1)), d = velAt(p - ivec2(0, 1));
   float curl = ((r.y - l.y) - (u.x - d.x)) / max(uSpeed, 1e-3);
-  float w = clamp(abs(curl) * 2.5, 0.0, 1.0) * 0.55;
+  // Only strong swirl is tinted (eddies, a separated wake): the thin shear of an attached
+  // boundary layer stays untinted, so attached flow doesn't look like eddies.
+  float w = clamp((abs(curl) - 0.45) * 2.0, 0.0, 1.0) * 0.55;
   vec3 swirl = curl > 0.0 ? vec3(0.545, 0.102, 0.102) : vec3(0.18, 0.24, 0.32);
   float smoke = clamp(dye * 1.3, 0.0, 1.0) * 0.6;
   vec2 g = vec2(p) / vec2(uSize);

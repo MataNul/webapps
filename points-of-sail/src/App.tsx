@@ -539,8 +539,10 @@ export default function App() {
 
   const stream = useMemo(() => apparentWind(heading, pose.feel), [heading, pose.feel])
   // The CFD sail: steady (flat while luffing), from the drawn boom angle.
+  // (A little shallower in the tunnel: at its Reynolds number the full drawn camber would peel
+  // off at the leech even at the right trim.)
   const cfdSail = useMemo(
-    () => sailPoints(pose.boom, flow.state === 'luffing' ? 0 : 14, pose.heading, SAIL_PANELS, pose.boomSide),
+    () => sailPoints(pose.boom, flow.state === 'luffing' ? 0 : 10, pose.heading, SAIL_PANELS, pose.boomSide),
     [pose.boom, pose.boomSide, pose.heading, flow.state],
   )
   const pos = pointOfSail(heading)
@@ -583,8 +585,9 @@ export default function App() {
         >
           {mode === 'wind' && <WindField left={VIEW.x - 400} top={VIEW.y - 200} width={VIEW.w + 800} height={VIEW.h + 400} />}
 
-          {mode === 'cfd' && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} />}
           <Dinghy pose={pose} onGrab={onGrab} layer="hull" />
+          {/* The simulated air over the hull, under the rig, so the boom and sail stay clear. */}
+          {mode === 'cfd' && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} />}
           {mode === 'flow' && lineStyle === 'windy' && <WindyLayer box={VIEW} getField={getField} airSpeed={AIR_SPEED} />}
           {mode === 'flow' && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} />}
           {/* The diagram over the flow, so its names stay readable. */}

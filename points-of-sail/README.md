@@ -193,4 +193,8 @@ round, so panels, text and borders follow without separate dark classes.
 - Sailing normally, the hull and daggerboard damp the sail's turning moment (to 30%), and the
   rudder keeps a little steerage even from rest, so sheeting in from a standstill only luffs the
   boat up a degree or two without a hard rudder. Backing the main (Push out) keeps the full effect.
+- In the CFD view the smoke is drawn over the hull but under the rig, and only strong swirl is
+  tinted, so the thin shear of attached flow no longer reads as eddies. The sail in the tunnel is a
+  little shallower than the drawn one, so it stays attached at the right trim.
+- The hull is drawn with a lighter outline, so the boom and sail stand out.
 

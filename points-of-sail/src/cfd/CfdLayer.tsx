@@ -16,7 +16,7 @@ const NY = Math.round(ACROSS / CELL)
  * number about 2500 over the sail), kept stable by the Smagorinsky model in the shader.
  */
 const U0 = 0.09
-const OMEGA = 1 / 0.506
+const OMEGA = 1 / 0.502
 
 /**
  * Live CFD: the lattice Boltzmann tunnel drawn in the SVG, turned to face the apparent wind.
