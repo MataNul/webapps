@@ -33,13 +33,21 @@ the top (north) shown by animated streaks.
   takes it there. **Best** (on by default) sets the sheet for a steady 20° angle of attack as
   you turn. The readout shows the angle of attack and the flow:
   - **Attached flow** (laminar, 4–27°): streamlines bend smoothly round the sail; it lifts.
-  - **Stalled** (over 27°): the flow breaks away and eddies spin off the luff and leech into a
-    turbulent wake. Downwind (more than 135° off the wind) the flow is drawn still instead: the
+  - **Stalled** (over 27°): the flow breaks away into a shaded wind shadow behind the sail, and
+    eddies spin off the luff and leech into it as a turbulent wake. Downwind (more than 135° off the wind) the flow is drawn still instead: the
     streamlines go round the sail and the dead air behind it is a shaded wake.
   - **Luffing** (under 4°, or in irons): the sail flaps and gives no drive.
 
 - **CFD** (experimental, shown when the browser supports WebGL2 float render targets): a live
   fluid simulation instead of the model below. See *Live CFD*.
+
+**Lines** (Flow view): three ways to draw the air, to compare:
+- **Exact** (default): the exact potential flow round the sail as a circular arc, by conformal
+  mapping (Joukowski), with the Kutta condition at the leech (`src/exactFlow.ts`). Streamlines
+  are contours of the stream function: smooth, steady, never crossing the sail, and closer
+  together where the air is faster. Shed eddies are added as vortices with their images.
+- **Particles**: short smoke trails carried by that same exact flow.
+- **Traced**: the first version below (vortex chain, lines traced step by step).
 
 Streamlines are plain smoke lines. They update every frame while the boat turns or the sail
 re-trims, and otherwise only about 8 times a second while eddies are about; the air sees a
@@ -62,7 +70,7 @@ npm run build    # production build into dist/
 ## Live CFD (experimental)
 
 `src/cfd/`: a lattice Boltzmann (D2Q9, BGK) wind tunnel on the GPU (WebGL2). The tunnel is a
-grid of about 300 × 230 cells lined up with the wind and drawn turned to match it,
+grid of about 610 × 455 cells (1.1 screen units a cell) lined up with the wind and drawn turned to match it,
 under the sail. Air enters at the upwind edge; the sail is a solid wall the air bounces off
 (bounce-back); smoke stripes released upwind are carried along by the simulated air, and swirl
 (vorticity) is tinted red one way and blue-grey the other. Nothing about stalling is scripted:

@@ -23,7 +23,7 @@ void main() {
     if (i + 1 >= uSailN) break;
     d = min(d, segDist(p, uSail[i], uSail[i + 1]));
   }
-  o = vec4(d < 1.0 ? 1.0 : 0.0, 0.0, 0.0, 1.0);
+  o = vec4(d < 1.2 ? 1.0 : 0.0, 0.0, 0.0, 1.0);
 }
 `
 
@@ -106,7 +106,7 @@ void main() {
   }
   // Smoke: carried along with the air, released in stripes at the inflow edge.
   float dye = dyeAt(vec2(p) + 0.5 - u) * 0.9995;
-  if (p.x < 2) dye = mod(float(p.y), uStripe) < 1.0 ? 1.0 : 0.0;
+  if (p.x < 2) dye = mod(float(p.y), uStripe) < 2.0 ? 1.0 : 0.0;
   o0 = vec4(f[0], f[1], f[2], f[3]);
   o1 = vec4(f[4], f[5], f[6], f[7]);
   o2 = vec4(f[8], dye, length(u), 0.0);

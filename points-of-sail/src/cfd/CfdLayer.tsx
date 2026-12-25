@@ -7,7 +7,7 @@ const UP = 250
 const DOWN = 420
 const ACROSS = 500
 /** Screen units per lattice cell. */
-const CELL = 2.2
+const CELL = 1.1
 const NX = Math.round((UP + DOWN) / CELL)
 const NY = Math.round(ACROSS / CELL)
 /** Free-stream speed in lattice units, and relaxation (1 / tau): viscosity, so Reynolds number. */
@@ -48,7 +48,8 @@ export function CfdLayer({ sail, stream, onFail }: { sail: Point[]; stream: Poin
         })),
       )
       // Faster apparent wind: more steps a frame.
-      sim.advance(Math.max(4, Math.min(18, Math.round(12 * sp))), U0, OMEGA)
+      // Half-size cells: twice the steps to keep the air moving at the same pace on screen.
+      sim.advance(Math.max(8, Math.min(36, Math.round(24 * sp))), U0, OMEGA)
       sim.draw(U0)
       frame = requestAnimationFrame(tick)
     }

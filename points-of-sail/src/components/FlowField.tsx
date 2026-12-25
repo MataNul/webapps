@@ -19,7 +19,18 @@ const SPIRAL = (() => {
  * Wind-tunnel smoke: plain streamlines, the eddies of a stalled sail as spinning swirls, and
  * downwind a still, shaded wake of dead air behind the sail.
  */
-export function FlowField({ lines, eddies, wake }: { lines: string[]; eddies: Vortex[]; wake: Wake | null }) {
+export function FlowField({
+  lines,
+  eddies,
+  wake,
+  particles = false,
+}: {
+  lines: string[]
+  eddies: Vortex[]
+  wake: Wake | null
+  /** Lines are short particle trails, drawn finer. */
+  particles?: boolean
+}) {
   return (
     <g pointerEvents="none" fill="none" strokeLinecap="round">
       {wake && (
@@ -34,7 +45,7 @@ export function FlowField({ lines, eddies, wake }: { lines: string[]; eddies: Vo
         </>
       )}
       {lines.map((d, i) => (
-        <path key={i} d={d} stroke={COLORS.layline} strokeOpacity={0.4} strokeWidth={1.1} />
+        <path key={i} d={d} stroke={COLORS.layline} strokeOpacity={particles ? 0.55 : 0.4} strokeWidth={particles ? 1.3 : 1.1} />
       ))}
       {/* Eddies in a stalled sail's wake: spinning the way they turn, fading as they drift. */}
       {eddies.map((e, i) => {

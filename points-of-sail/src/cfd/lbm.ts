@@ -6,8 +6,8 @@ import { MASK, RENDER, STEP, VERT } from './shaders'
  * Needs WebGL2 with float render targets; `LbmTunnel.create` returns null without them.
  */
 /** Smoke: one stripe every STRIPE cells across the tunnel, STRIPE_WIDTH cells wide. */
-const STRIPE = 12
-const STRIPE_WIDTH = 1
+const STRIPE = 24
+const STRIPE_WIDTH = 2
 
 export class LbmTunnel {
   private gl: WebGL2RenderingContext

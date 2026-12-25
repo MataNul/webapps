@@ -5,6 +5,7 @@ import { cfdSupported } from './cfd/lbm'
 import { FlowField, type Wake } from './components/FlowField'
 import { PointsOfSailDiagram } from './components/PointsOfSailDiagram'
 import { WindField } from './components/WindField'
+import { contourStreamlines, particlePath, sailField, stepParticles, type Field, type Particle } from './exactFlow'
 import { solveSail, streamlines, velocity, type Vortex } from './flow'
 import { sailPoints, sailShape } from './sail'
 import {
@@ -46,6 +47,9 @@ const sheetLimit = (sheet: number | null, heading: number, speed: number) =>
 const sheetPercent = (sheet: number | null, heading: number, speed: number) =>
   Math.round((sheetLimit(sheet, heading, speed) / MAX_BOOM) * 100)
 
+type LineStyle = 'exact' | 'particles' | 'traced'
+const PARTICLES = 450
+
 /** Beyond this far off the wind a stalled sail shows still dead air rather than eddies. */
 const DOWNWIND = 135
 
@@ -63,6 +67,12 @@ export default function App() {
   const grab = useRef<{ offset: number; id: number } | null>(null)
   const [dragging, setDragging] = useState(false)
   const [mode, setMode] = useState<'flow' | 'cfd' | 'wind'>('flow')
+  // How the Flow view draws the air: exact streamlines, smoke particles, or traced (the first try).
+  const [lineStyle, setLineStyle] = useState<LineStyle>('exact')
+  const lineStyleRef = useRef(lineStyle)
+  useEffect(() => {
+    lineStyleRef.current = lineStyle
+  }, [lineStyle])
   const [cfdOk, setCfdOk] = useState(() => cfdSupported())
   const cfdFailed = useCallback(() => {
     setCfdOk(false)
@@ -85,7 +95,15 @@ export default function App() {
   useEffect(() => {
     sheetRef.current = sheet
   }, [sheet])
-  const [flow, setFlow] = useState<{ lines: string[]; eddies: Vortex[]; wake: Wake | null; state: FlowState; attack: number; speed: number }>({
+  const [flow, setFlow] = useState<{
+    lines: string[]
+    eddies: Vortex[]
+    wake: Wake | null
+    state: FlowState
+    attack: number
+    speed: number
+    particles?: boolean
+  }>({
     lines: [],
     eddies: [],
     wake: null,
@@ -108,6 +126,9 @@ export default function App() {
     shedLuff: true,
     flowKey: '',
     flowClock: 0,
+    field: null as Field | null,
+    particles: [] as Particle[],
+    lines: [] as string[],
   })
 
   useEffect(() => {
@@ -217,14 +238,28 @@ export default function App() {
         s.flowClock -= dt
         // While the boat turns or the sail re-trims, every frame; with only eddies moving, on the
         // slower clock.
-        const key = `${h}|${s.boom.toFixed(1)}|${luffing}|${downwind}`
+        const method = lineStyleRef.current
+        const key = `${h}|${s.boom.toFixed(1)}|${state}|${downwind}|${method}|${boost}`
         const moving = key !== s.flowKey
-        if (moving || (s.shed.length && s.flowClock <= 0)) {
-          s.flowKey = key
-          s.flowClock = FLOW_REFRESH
-          const lines = streamlines(stream, [...bound, ...s.shed], VIEW, 26)
+        const rebuild = moving || (s.shed.length > 0 && s.flowClock <= 0)
+        if (rebuild || method === 'particles') {
+          if (rebuild) {
+            s.flowKey = key
+            s.flowClock = FLOW_REFRESH
+            s.field = null
+          }
+          // Exact field: the Kutta condition attached; a stalled sail carries less circulation.
+          const field = method === 'traced' ? null : (s.field ??= sailField(pts, stream, state === 'stalled' ? 0.6 : 1, s.shed))
+          if (method === 'particles') {
+            s.particles = stepParticles(s.particles, field!, VIEW, dt, AIR_SPEED, PARTICLES)
+            s.lines = [particlePath(s.particles)]
+          } else if (rebuild) {
+            s.lines = method === 'exact' ? contourStreamlines(field!, VIEW, 26) : streamlines(stream, [...bound, ...s.shed], VIEW, 26)
+          }
+          const lines = s.lines
+          // Wind shadow: the dead, turbulent air behind any stalled sail (over-sheeted or downwind).
           let wake: Wake | null = null
-          if (downwind) {
+          if (state === 'stalled') {
             const luff = pts[0]
             const leech = pts[SAIL_PANELS]
             const reach = 260
@@ -245,7 +280,7 @@ export default function App() {
               to: { x: mid.x + a.x * reach, y: mid.y + a.y * reach },
             }
           }
-          setFlow({ lines, eddies: s.shed, wake, state, attack, speed: sp * AIR_SPEED })
+          setFlow({ lines, eddies: s.shed, wake, state, attack, speed: sp * AIR_SPEED, particles: method === 'particles' })
         } else {
           setFlow((f) =>
             f.state === state && Math.abs(f.attack - attack) < 0.05 && f.eddies === s.shed ? f : { ...f, eddies: s.shed, state, attack },
@@ -360,7 +395,7 @@ export default function App() {
           {mode === 'wind' && <WindField left={VIEW.x - 400} top={VIEW.y - 200} width={VIEW.w + 800} height={VIEW.h + 400} />}
           <PointsOfSailDiagram radius={RING} current={pos.name} />
           <Dinghy pose={pose} onGrab={onGrab} layer="hull" />
-          {mode === 'flow' && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} />}
+          {mode === 'flow' && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} particles={!!flow.particles} />}
           {mode === 'cfd' && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} />}
           {/* Wind from the top */}
           <g pointerEvents="none" transform={`translate(0 ${-RING - 52})`} fill={COLORS.ink}>
@@ -437,6 +472,27 @@ export default function App() {
                 </button>
               ))}
             </div>
+            {mode === 'flow' && (
+              <div className="flex rounded-md border border-neutral-300 p-0.5" role="group" aria-label="Lines">
+                {(
+                  [
+                    ['exact', 'Exact'],
+                    ['particles', 'Particles'],
+                    ['traced', 'Traced'],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={lineStyle === value}
+                    onClick={() => setLineStyle(value)}
+                    className={`rounded px-2 py-1 ${lineStyle === value ? 'bg-neutral-200 font-semibold text-neutral-900' : 'text-neutral-600 hover:bg-neutral-100'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             <label className="flex items-center gap-2">
               <span className="font-medium">Sheet</span>
               <span className="hidden text-neutral-500 sm:inline">in</span>
