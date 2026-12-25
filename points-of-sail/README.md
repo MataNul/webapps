@@ -21,21 +21,22 @@ the top (north) shown by animated streaks.
 - **Flow / Wind** (bottom): *Wind* shows the true wind as streaks from the north. *Flow* is a
   wind tunnel round the sail: smoke streamlines in the **apparent wind** (the true wind plus the
   wind of the boat's own speed, from a rough dinghy polar), which is what the sail feels.
-- **Sheet** slider (or ↑ ↓): works like a real mainsheet. It sets how far out the boom may go
-  (0–95°, a little past square); the wind pushes the boom out to that limit but never past the
-  apparent wind, so eased too far the sail lines up with the wind and luffs. **Best** (on by
-  default) trims automatically: a steady 20° to the apparent wind as you turn. The readout
-  shows the angle of attack and the flow:
+- **Sheet** slider (or ↑ ↓): eases the sail from 0% (sheeted hard in) to 100% (95°, a little
+  past square), on any point of sail; the percentage and the boom angle show beside it. Eased
+  past the wind the sail luffs. **Best** (on by default) trims automatically: a steady 20° to the
+  apparent wind as you turn. The readout shows the angle of attack and the flow:
   - **Attached flow** (laminar, 4–27°): streamlines bend smoothly round the sail; it lifts.
-  - **Stalled** (over 27°, also running and on deep broad reaches): the flow breaks away and
-    eddies spin off the luff and leech into a turbulent wake.
+  - **Stalled** (over 27°): the flow breaks away and eddies spin off the luff and leech into a
+    turbulent wake. Downwind (more than 135° off the wind) the flow is drawn still instead: the
+    streamlines go round the sail and the dead air behind it is a shaded wake.
   - **Luffing** (under 4°, or in irons): the sail flaps and gives no drive.
 
 - **CFD** (experimental, shown when the browser supports WebGL2 float render targets): a live
   fluid simulation instead of the model below. See *Live CFD*.
 
-Streamlines refresh about 8 times a second on their own clock (the eddies move every frame),
-and the air sees a steady sail: flat while luffing, so the lines don't shake with the flapping.
+Streamlines are plain smoke lines. They update every frame while the boat turns or the sail
+re-trims, and otherwise only about 8 times a second while eddies are about; the air sees a
+steady sail (flat while luffing), so the lines don't shake with the flapping.
 
 How the flow is worked out (`src/flow.ts`): 2D potential flow, not full CFD. The sail is a chain
 of 16 small vortices whose strengths are solved every frame so the air runs along the sail, not

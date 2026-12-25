@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dinghy, type DinghyPose } from './components/Dinghy'
 import { CfdLayer } from './cfd/CfdLayer'
 import { cfdSupported } from './cfd/lbm'
-import { FlowField } from './components/FlowField'
+import { FlowField, type Wake } from './components/FlowField'
 import { PointsOfSailDiagram } from './components/PointsOfSailDiagram'
 import { WindField } from './components/WindField'
 import { solveSail, streamlines, velocity, type Vortex } from './flow'
@@ -38,6 +38,8 @@ const SAIL_PANELS = 16
 const MAX_BOOM = 95
 /** Streamlines refresh at this rate, on their own clock, not every animation frame. */
 const FLOW_REFRESH = 1 / 8
+/** Beyond this far off the wind a stalled sail shows still dead air rather than eddies. */
+const DOWNWIND = 135
 
 /**
  * Points of sail visualiser: a dinghy in the middle of a points of sail diagram, wind from the
@@ -68,9 +70,10 @@ export default function App() {
   useEffect(() => {
     sheetRef.current = sheet
   }, [sheet])
-  const [flow, setFlow] = useState<{ lines: string[]; eddies: Vortex[]; state: FlowState; attack: number; speed: number }>({
+  const [flow, setFlow] = useState<{ lines: string[]; eddies: Vortex[]; wake: Wake | null; state: FlowState; attack: number; speed: number }>({
     lines: [],
     eddies: [],
+    wake: null,
     state: 'attached',
     attack: 20,
     speed: AIR_SPEED,
@@ -118,12 +121,11 @@ export default function App() {
         }
       }
       // By the lee: the boom stays squared out on its old side.
-      // The sheet limits how far out the boom can go; the wind pushes it out to that limit
-      // but never past the apparent wind (eased further, the sail just lines up and luffs).
-      // Automatic: the best trim. In the no-go zone the sail always lines up with the wind.
+      // The sheet sets the boom angle directly, 0..MAX_BOOM on any point of sail (eased past the
+      // wind the sail luffs; the readout says so). Automatic: the best trim, which in the no-go
+      // zone lines the sail up with the wind.
       const sheetLimit = sheetRef.current
-      const awa = apparentAngle(h)
-      const trimmed = off < 35 ? Math.min(awa, sheetLimit ?? 90) : sheetLimit === null ? boomEase(h) : Math.min(sheetLimit, awa, MAX_BOOM)
+      const trimmed = sheetLimit === null ? boomEase(h) : Math.min(sheetLimit, MAX_BOOM)
       const target = s.boomSide * (side === s.boomSide ? trimmed : Math.min(sheetLimit ?? 85, MAX_BOOM))
       const k = 1 - Math.exp(-dt / (s.gybing > 0 ? GYBE_TIME : TRIM_TIME))
       s.boom += (target - s.boom) * k
@@ -168,14 +170,17 @@ export default function App() {
         const pts = sailPoints(s.boom, luffing ? 0 : draft, h, SAIL_PANELS)
         const bound = solveSail(pts, stream, s.shed, 2)
         const all = [...bound, ...s.shed]
-        // Eddies drift with the air and fade.
+        // Eddies drift with the air and fade (quickly once downwind, where the flow stays still).
+        const fade = off > DOWNWIND ? 5 : 1
         s.shed = s.shed
           .map((v) => {
             const u = velocity(v, stream, all.filter((w) => w !== v))
-            return { ...v, x: v.x + u.x * AIR_SPEED * dt, y: v.y + u.y * AIR_SPEED * dt, g: v.g * Math.exp(-dt / 3), age: (v.age ?? 0) + dt }
+            return { ...v, x: v.x + u.x * AIR_SPEED * dt, y: v.y + u.y * AIR_SPEED * dt, g: v.g * Math.exp(-dt / 3), age: (v.age ?? 0) + dt * fade }
           })
           .filter((v) => (v.age ?? 0) < 6 && Math.abs(v.x) < 500 && Math.abs(v.y) < 500)
-        if (state === 'stalled') {
+        // Downwind the sail is stalled by nature: show still dead air behind it, not eddies.
+        const downwind = state === 'stalled' && off > DOWNWIND
+        if (state === 'stalled' && !downwind) {
           s.shedClock -= dt
           if (s.shedClock <= 0) {
             // Alternately off the luff (leeward side) and the leech, like a vortex street.
@@ -192,12 +197,37 @@ export default function App() {
         }
         // Streamlines on their own slower clock; the eddies move every frame.
         s.flowClock -= dt
-        const key = `${h}|${s.boom.toFixed(1)}|${luffing}|${s.shed.length}`
-        if (s.flowClock <= 0 && (key !== s.flowKey || s.shed.length)) {
+        // While the boat turns or the sail re-trims, every frame; with only eddies moving, on the
+        // slower clock.
+        const key = `${h}|${s.boom.toFixed(1)}|${luffing}|${downwind}`
+        const moving = key !== s.flowKey
+        if (moving || (s.shed.length && s.flowClock <= 0)) {
           s.flowKey = key
           s.flowClock = FLOW_REFRESH
           const lines = streamlines(stream, [...bound, ...s.shed], VIEW, 26)
-          setFlow({ lines, eddies: s.shed, state, attack, speed: sp * AIR_SPEED })
+          let wake: Wake | null = null
+          if (downwind) {
+            const luff = pts[0]
+            const leech = pts[SAIL_PANELS]
+            const reach = 260
+            const spread = 0.25 * Math.hypot(leech.x - luff.x, leech.y - luff.y)
+            const across = { x: -a.y, y: a.x }
+            const side = (leech.x - luff.x) * across.x + (leech.y - luff.y) * across.y >= 0 ? 1 : -1
+            const far = (p: { x: number; y: number }, out: number) => ({
+              x: p.x + a.x * reach + across.x * out * side,
+              y: p.y + a.y * reach + across.y * out * side,
+            })
+            const l2 = far(luff, -spread)
+            const e2 = far(leech, spread)
+            const mid = { x: (luff.x + leech.x) / 2, y: (luff.y + leech.y) / 2 }
+            const ctrl = sailPoints(s.boom, 14, h, 2)[1]
+            wake = {
+              d: `M ${luff.x} ${luff.y} Q ${ctrl.x} ${ctrl.y} ${leech.x} ${leech.y} L ${e2.x} ${e2.y} L ${l2.x} ${l2.y} Z`,
+              from: mid,
+              to: { x: mid.x + a.x * reach, y: mid.y + a.y * reach },
+            }
+          }
+          setFlow({ lines, eddies: s.shed, wake, state, attack, speed: sp * AIR_SPEED })
         } else {
           setFlow((f) =>
             f.state === state && Math.abs(f.attack - attack) < 0.05 && f.eddies === s.shed ? f : { ...f, eddies: s.shed, state, attack },
@@ -312,7 +342,7 @@ export default function App() {
           {mode === 'wind' && <WindField left={VIEW.x - 400} top={VIEW.y - 200} width={VIEW.w + 800} height={VIEW.h + 400} />}
           <PointsOfSailDiagram radius={RING} current={pos.name} />
           <Dinghy pose={pose} onGrab={onGrab} layer="hull" />
-          {mode === 'flow' && <FlowField lines={flow.lines} speed={flow.speed} eddies={flow.eddies} />}
+          {mode === 'flow' && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} />}
           {mode === 'cfd' && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} />}
           {/* Wind from the top */}
           <g pointerEvents="none" transform={`translate(0 ${-RING - 52})`} fill={COLORS.ink}>
@@ -400,10 +430,12 @@ export default function App() {
                 value={sheet ?? Math.round(Math.abs(pose.boom))}
                 onChange={(e) => setSheet(Number(e.target.value))}
                 className="w-24 accent-neutral-900 sm:w-28"
-                aria-label="Sheet: how far out the boom can go"
+                aria-label="Sheet: how far the sail is eased out, 0 to 100%"
               />
               <span className="hidden text-neutral-500 sm:inline">out</span>
-              <span className="w-8 text-right tabular-nums text-neutral-600">{Math.round(Math.abs(pose.boom))}°</span>
+              <span className="w-16 text-right tabular-nums text-neutral-600">
+                {Math.round((Math.abs(pose.boom) / MAX_BOOM) * 100)}% · {Math.round(Math.abs(pose.boom))}°
+              </span>
             </label>
             <button
               type="button"

@@ -1,4 +1,7 @@
 import type { Vortex } from '../flow'
+
+/** The dead air behind a sail sailing downwind: a polygon and the direction it fades along. */
+export type Wake = { d: string; from: { x: number; y: number }; to: { x: number; y: number } }
 import { COLORS } from '../theme'
 
 /** A loose one-and-a-half-turn spiral: how an eddy (a shed vortex) is drawn. */
@@ -13,32 +16,25 @@ const SPIRAL = (() => {
 })()
 
 /**
- * Wind-tunnel smoke: each streamline is drawn faintly, with dashes flowing along it at the
- * speed of the air so the direction of flow shows.
+ * Wind-tunnel smoke: plain streamlines, the eddies of a stalled sail as spinning swirls, and
+ * downwind a still, shaded wake of dead air behind the sail.
  */
-export function FlowField({ lines, speed, eddies }: { lines: string[]; speed: number; eddies: Vortex[] }) {
-  const dash = 8
-  const gap = 46
-  const duration = (dash + gap) / Math.max(20, speed)
+export function FlowField({ lines, eddies, wake }: { lines: string[]; eddies: Vortex[]; wake: Wake | null }) {
   return (
     <g pointerEvents="none" fill="none" strokeLinecap="round">
+      {wake && (
+        <>
+          <defs>
+            <linearGradient id="wake-fade" gradientUnits="userSpaceOnUse" x1={wake.from.x} y1={wake.from.y} x2={wake.to.x} y2={wake.to.y}>
+              <stop offset="0" stopColor={COLORS.course} stopOpacity={0.16} />
+              <stop offset="1" stopColor={COLORS.course} stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <path d={wake.d} fill="url(#wake-fade)" stroke="none" />
+        </>
+      )}
       {lines.map((d, i) => (
-        <g key={i}>
-          <path d={d} stroke={COLORS.guide} strokeOpacity={0.45} strokeWidth={1} />
-          <path
-            d={d}
-            className="wind-streak"
-            stroke={COLORS.layline}
-            strokeOpacity={0.6}
-            strokeWidth={1.6}
-            strokeDasharray={`${dash} ${gap}`}
-            style={{
-              ['--wind-cycle' as string]: `${dash + gap}`,
-              animationDuration: `${duration}s`,
-              animationDelay: `${-((i * 0.37) % 1) * duration}s`,
-            }}
-          />
-        </g>
+        <path key={i} d={d} stroke={COLORS.layline} strokeOpacity={0.4} strokeWidth={1.1} />
       ))}
       {/* Eddies in a stalled sail's wake: spinning the way they turn, fading as they drift. */}
       {eddies.map((e, i) => {
