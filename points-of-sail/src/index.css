@@ -8,3 +8,47 @@ body,
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
 }
+
+html,
+body {
+  overflow: hidden;
+}
+
+body {
+  touch-action: manipulation;
+}
+
+/* Wind streaks: the dashes run down the line (wind from the top). */
+@keyframes wind-blow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: calc(-1 * var(--wind-cycle));
+  }
+}
+.wind-streak {
+  animation: wind-blow linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wind-streak {
+    animation: none;
+  }
+}
+
+@keyframes flash {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.9);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
