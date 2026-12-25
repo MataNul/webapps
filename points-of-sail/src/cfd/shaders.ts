@@ -23,7 +23,7 @@ void main() {
     if (i + 1 >= uSailN) break;
     d = min(d, segDist(p, uSail[i], uSail[i + 1]));
   }
-  o = vec4(d < 1.2 ? 1.0 : 0.0, 0.0, 0.0, 1.0);
+  o = vec4(d < 1.0 ? 1.0 : 0.0, 0.0, 0.0, 1.0);
 }
 `
 
@@ -88,7 +88,8 @@ void main() {
   }
   for (int i = 0; i < 9; i++) {
     ivec2 q = p - C[i];
-    if (!inside(q)) f[i] = feq(i, 1.0, uU);
+    // Outflow edge: zero gradient (the air just leaves); other edges: the free stream.
+    if (!inside(q)) f[i] = q.x >= uSize.x ? fget(ivec2(uSize.x - 2, clamp(q.y, 0, uSize.y - 1)), i) : feq(i, 1.0, uU);
     else if (texelFetch(uMask, q, 0).r > 0.5) f[i] = fget(p, OPP[i]);
     else f[i] = fget(q, i);
   }
@@ -98,70 +99,59 @@ void main() {
   vec2 u = m / rho;
   float s = length(u);
   if (s > 0.3) u *= 0.3 / s;
+  // Smagorinsky subgrid model: where the flow shears hard, the relaxation time grows locally
+  // (eddy viscosity), so the base viscosity can be low (a higher Reynolds number) yet stable.
+  float pxx = 0.0, pyy = 0.0, pxy = 0.0;
+  for (int i = 0; i < 9; i++) {
+    float ne = f[i] - feq(i, rho, u);
+    vec2 c = vec2(C[i]);
+    pxx += c.x * c.x * ne; pyy += c.y * c.y * ne; pxy += c.x * c.y * ne;
+  }
+  float q = sqrt(pxx * pxx + pyy * pyy + 2.0 * pxy * pxy);
+  float tau0 = 1.0 / uOmega;
+  const float CS = 0.14;
+  float tau = 0.5 * (tau0 + sqrt(tau0 * tau0 + 18.0 * 1.41421356 * CS * CS * q / rho));
+  float omega = 1.0 / tau;
   // Inflow edge: the free stream.
   bool inlet = p.x == 0;
   for (int i = 0; i < 9; i++) {
     if (inlet) f[i] = feq(i, 1.0, uU);
-    else f[i] += (feq(i, rho, u) - f[i]) * uOmega;
+    else f[i] += (feq(i, rho, u) - f[i]) * omega;
   }
   // Smoke: carried along with the air, released in stripes at the inflow edge.
   float dye = dyeAt(vec2(p) + 0.5 - u) * 0.9995;
-  if (p.x < 2) dye = mod(float(p.y), uStripe) < 2.0 ? 1.0 : 0.0;
+  if (p.x < 2) dye = mod(float(p.y), uStripe) < 1.0 ? 1.0 : 0.0;
   o0 = vec4(f[0], f[1], f[2], f[3]);
   o1 = vec4(f[4], f[5], f[6], f[7]);
   o2 = vec4(f[8], dye, length(u), 0.0);
 }
 `
 
-/**
- * Draw: pressure as a wash (red above the free stream, blue below, from the density: p = ρ/3),
- * turbulence as a shimmering dark speckle where the air swirls hard (vorticity), smoke on top,
- * all faded at the tunnel's edges.
- */
+/** Draw: smoke in grey, swirl (vorticity) tinted red and blue-grey, faded at the edges. */
 export const RENDER = `#version 300 es
 precision highp float;
 precision highp int;
 ${COMMON}
 uniform sampler2D uMask;
 uniform float uSpeed;
-uniform float uTime;
 uniform vec3 uInk;
 out vec4 o;
-float rhoAt(ivec2 p) {
-  p = clamp(p, ivec2(0), uSize - 1);
-  if (texelFetch(uMask, p, 0).r > 0.5) return 1.0;
-  float r = 0.0;
-  for (int i = 0; i < 9; i++) r += fget(p, i);
-  return r;
-}
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-vec4 over(vec4 top, vec4 under) { return top + under * (1.0 - top.a); }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   if (texelFetch(uMask, p, 0).r > 0.5) { o = vec4(0.0); return; }
-  // Pressure, smoothed over a small cross (the raw density carries sound-wave ripples).
-  float r = 0.0;
-  for (int k = -2; k <= 2; k++) r += rhoAt(p + ivec2(k * 2, 0)) + rhoAt(p + ivec2(0, k * 2));
-  float dp = r / 10.0 - 1.0;
-  float pr = clamp(dp / (3.0 * uSpeed * uSpeed), -1.0, 1.0);
-  vec3 high = vec3(0.70, 0.13, 0.11);
-  vec3 low = vec3(0.16, 0.36, 0.62);
-  // Small differences (far field, sound ripples) fade out; the real highs and lows show.
-  float pa = smoothstep(0.12, 0.9, abs(pr)) * 0.5;
-  vec4 col = vec4((pr > 0.0 ? high : low) * pa, pa);
-  // Turbulence: strong swirl, shown as moving grain.
-  vec2 rr = velAt(p + ivec2(1, 0)), l = velAt(p - ivec2(1, 0));
+  float dye = texelFetch(t2, p, 0).g;
+  vec2 r = velAt(p + ivec2(1, 0)), l = velAt(p - ivec2(1, 0));
   vec2 u = velAt(p + ivec2(0, 1)), d = velAt(p - ivec2(0, 1));
-  float curl = abs((rr.y - l.y) - (u.x - d.x)) / max(uSpeed, 1e-3);
-  float w = clamp(curl * 1.6 - 0.12, 0.0, 1.0);
-  float grain = step(hash(vec2(p) + floor(uTime * 12.0) * 17.0), w * 0.75);
-  float ta = grain * 0.55 * w;
-  col = over(vec4(uInk * ta, ta), col);
-  // Smoke on top.
-  float smoke = clamp(texelFetch(t2, p, 0).g * 1.3, 0.0, 1.0) * 0.55;
-  col = over(vec4(uInk * smoke, smoke), col);
+  float curl = ((r.y - l.y) - (u.x - d.x)) / max(uSpeed, 1e-3);
+  float w = clamp(abs(curl) * 2.5, 0.0, 1.0) * 0.55;
+  vec3 swirl = curl > 0.0 ? vec3(0.545, 0.102, 0.102) : vec3(0.18, 0.24, 0.32);
+  float smoke = clamp(dye * 1.3, 0.0, 1.0) * 0.6;
   vec2 g = vec2(p) / vec2(uSize);
   float edge = smoothstep(0.0, 0.08, g.x) * smoothstep(1.0, 0.85, g.x) * smoothstep(0.0, 0.1, g.y) * smoothstep(1.0, 0.9, g.y);
-  o = col * edge;
+  vec3 ink = uInk;
+  float a = 1.0 - (1.0 - w) * (1.0 - smoke);
+  vec3 col = (swirl * w * (1.0 - smoke) + ink * smoke) / max(a, 1e-3);
+  a *= edge;
+  o = vec4(col * a, a);
 }
 `
