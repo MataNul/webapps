@@ -72,8 +72,10 @@ npm run build    # production build into dist/
 `src/cfd/`: a lattice Boltzmann (D2Q9, BGK) wind tunnel on the GPU (WebGL2). The tunnel is a
 grid of about 610 × 455 cells (1.1 screen units a cell) lined up with the wind and drawn turned to match it,
 under the sail. Air enters at the upwind edge; the sail is a solid wall the air bounces off
-(bounce-back); smoke stripes released upwind are carried along by the simulated air, and swirl
-(vorticity) is tinted red one way and blue-grey the other. Nothing about stalling is scripted:
+(bounce-back); smoke stripes released upwind are carried along by the simulated air. Pressure
+is shown as a wash from the simulated density (p = ρ/3): red above the free stream (the windward
+side), blue below it (the leeward side and eddy cores), with small differences faded out.
+Turbulence (strong vorticity) is a shimmering dark speckle. A key in the readout explains them. Nothing about stalling is scripted:
 separation, the wake and shed eddies come out of the simulation.
 
 Caveats: the simulated air is at a small-model scale (Reynolds number a few hundred, against

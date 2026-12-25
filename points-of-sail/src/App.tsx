@@ -394,9 +394,9 @@ export default function App() {
         >
           {mode === 'wind' && <WindField left={VIEW.x - 400} top={VIEW.y - 200} width={VIEW.w + 800} height={VIEW.h + 400} />}
           <PointsOfSailDiagram radius={RING} current={pos.name} />
+          {mode === 'cfd' && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} />}
           <Dinghy pose={pose} onGrab={onGrab} layer="hull" />
           {mode === 'flow' && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} particles={!!flow.particles} />}
-          {mode === 'cfd' && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} />}
           {/* Wind from the top */}
           <g pointerEvents="none" transform={`translate(0 ${-RING - 52})`} fill={COLORS.ink}>
             <text textAnchor="middle" fontSize={12} fontWeight={600} letterSpacing={1.5} y={-14}>
@@ -434,6 +434,21 @@ export default function App() {
             {mode === 'cfd' && (
               <div className="mt-1 text-[11px] text-neutral-500 md:max-w-52">
                 Live CFD (experimental): simulated air at a small-model scale, so it stalls earlier than a real sail.
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="flex items-center gap-1">
+                    <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: 'rgba(179,33,28,0.5)' }} /> High pressure
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: 'rgba(41,92,158,0.5)' }} /> Low pressure
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <span
+                      className="inline-block h-2.5 w-2.5 rounded-sm"
+                      style={{ backgroundImage: 'radial-gradient(#333 0.8px, transparent 1px)', backgroundSize: '3px 3px' }}
+                    />{' '}
+                    Turbulence
+                  </span>
+                </div>
               </div>
             )}
           </div>

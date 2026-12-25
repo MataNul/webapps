@@ -133,6 +133,7 @@ export class LbmTunnel {
     gl.useProgram(this.render)
     this.bindState(this.render)
     gl.uniform1f(gl.getUniformLocation(this.render, 'uSpeed'), u)
+    gl.uniform1f(gl.getUniformLocation(this.render, 'uTime'), performance.now() / 1000)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, this.nx, this.ny)
     gl.clearColor(0, 0, 0, 0)
