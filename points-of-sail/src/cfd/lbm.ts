@@ -110,12 +110,14 @@ export class LbmTunnel {
   }
 
   /** Advance `n` lattice steps with free-stream speed `u` (lattice units) and relaxation omega. */
-  advance(n: number, u: number, omega: number) {
+  /** `centre` (cells): round the sail; well away from it the air is gently eased back to the free stream. */
+  advance(n: number, u: number, omega: number, centre: [number, number] = [0, 0]) {
     const { gl } = this
     gl.useProgram(this.step)
     gl.uniform2f(gl.getUniformLocation(this.step, 'uU'), u, 0)
     gl.uniform1f(gl.getUniformLocation(this.step, 'uOmega'), omega)
     gl.uniform1f(gl.getUniformLocation(this.step, 'uStripe'), STRIPE)
+    gl.uniform2f(gl.getUniformLocation(this.step, 'uCentre'), centre[0], centre[1])
     gl.viewport(0, 0, this.nx, this.ny)
     gl.bindVertexArray(this.vao)
     for (let k = 0; k < n; k++) {
@@ -126,6 +128,42 @@ export class LbmTunnel {
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       this.cur = 1 - this.cur
     }
+  }
+
+  /**
+   * Read back the velocity (lattice units, grid axes) of a w × h block of cells starting at
+   * (x0, y0): pairs of (ux, uy) row by row, or null if the block is off the grid.
+   */
+  readVelocity(x0: number, y0: number, w: number, h: number): Float32Array | null {
+    const { gl, nx, ny } = this
+    x0 = Math.max(0, Math.min(nx - w, Math.round(x0)))
+    y0 = Math.max(0, Math.min(ny - h, Math.round(y0)))
+    if (w > nx || h > ny) return null
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.sets[this.cur].fb)
+    const parts = [0, 1, 2].map((i) => {
+      gl.readBuffer(gl.COLOR_ATTACHMENT0 + i)
+      const a = new Float32Array(w * h * 4)
+      gl.readPixels(x0, y0, w, h, gl.RGBA, gl.FLOAT, a)
+      return a
+    })
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null)
+    const cx = [0, 1, 0, -1, 0, 1, -1, -1, 1]
+    const cy = [0, 0, 1, 0, -1, 1, 1, -1, -1]
+    const out = new Float32Array(w * h * 2)
+    for (let k = 0; k < w * h; k++) {
+      let rho = 0
+      let mx = 0
+      let my = 0
+      for (let i = 0; i < 9; i++) {
+        const f = i < 4 ? parts[0][k * 4 + i] : i < 8 ? parts[1][k * 4 + i - 4] : parts[2][k * 4]
+        rho += f
+        mx += f * cx[i]
+        my += f * cy[i]
+      }
+      out[k * 2] = mx / Math.max(rho, 1e-3)
+      out[k * 2 + 1] = my / Math.max(rho, 1e-3)
+    }
+    return out
   }
 
   /** Draw the tunnel; `ink` (0–1 RGB) colours the smoke. */

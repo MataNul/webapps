@@ -115,8 +115,10 @@ A pair of telltales sits on the sail about a third of the way back from the mast
 coloured like navigation lights: **red on the port side, green on starboard**
 (`src/components/Telltales.tsx`, `src/telltale.ts`).
 
-Each telltale is traced along the air flowing past it: the exact flow (with its churning wind
-shadow), the same flow the Windy particles follow, in both the Flow and the CFD views. Where the air is slow and churning the yarn wanders.
+Each telltale is traced along the air flowing past it: in the Flow view the exact flow (with its
+churning wind shadow), the same flow the Windy particles follow; in CFD the simulated air read back
+from the GPU round the telltales (`LbmTunnel.readVelocity`), averaged over about a quarter second
+so the yarn doesn't jitter. Where the air is slow and churning the yarn wanders.
 Both yarns are always the same length. So:
 
 - **Well trimmed**: both fly straight aft along the sail.
@@ -203,4 +205,7 @@ round, so panels, text and borders follow without separate dark classes.
   harder the boat accelerates.
 - The no-go zone is just its red arc now (its fill looked too much like the wind shadow).
 - Tiller, extension and rudder are drawn half as thick.
+- The CFD tunnel has a sponge layer at its outflow and side edges, and well away from the sail
+  (beyond about 110 cells) the air is gently eased back to the free stream, so after a stall the
+  old eddies clear instead of lingering.
 

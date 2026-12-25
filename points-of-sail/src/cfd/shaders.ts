@@ -64,6 +64,7 @@ uniform sampler2D uMask;
 uniform vec2 uU;
 uniform float uOmega;
 uniform float uStripe;
+uniform vec2 uCentre;
 layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 layout(location = 2) out vec4 o2;
@@ -118,6 +119,15 @@ void main() {
     if (inlet) f[i] = feq(i, 1.0, uU);
     else f[i] += (feq(i, rho, u) - f[i]) * omega;
   }
+  // Sponge: near the outflow and side edges the air is eased back to the free stream, so eddies
+  // leave the tunnel cleanly instead of reflecting back in and lingering after the sail recovers.
+  vec2 g = vec2(p) / vec2(uSize);
+  float sponge = max(smoothstep(0.8, 1.0, g.x), max(smoothstep(0.12, 0.0, g.y), smoothstep(0.88, 1.0, g.y)));
+  // Well away from the sail (over ~110 cells), a gentle pull back to the free stream too, so old
+  // eddies die out after the sail recovers rather than drifting round for ever.
+  float far = smoothstep(110.0, 230.0, distance(vec2(p), uCentre));
+  float pull = max(sponge * 0.08, far * 0.003);
+  if (pull > 0.0) for (int i = 0; i < 9; i++) f[i] = mix(f[i], feq(i, 1.0, uU), pull);
   // Smoke: carried along with the air, released in stripes at the inflow edge.
   float dye = dyeAt(vec2(p) + 0.5 - u) * 0.9995;
   if (p.x < 2) dye = mod(float(p.y), uStripe) < 1.0 ? 1.0 : 0.0;

@@ -3,6 +3,7 @@ import { Dinghy, type DinghyPose } from './components/Dinghy'
 import { CfdLayer } from './cfd/CfdLayer'
 import { cfdSupported } from './cfd/lbm'
 import { FlowField, type Wake } from './components/FlowField'
+import type { Probe } from './probe'
 import { PointsOfSailDiagram } from './components/PointsOfSailDiagram'
 import { WindField } from './components/WindField'
 import { WindyLayer } from './components/WindyLayer'
@@ -144,14 +145,19 @@ export default function App() {
     pushRef.current = pushOut
   }, [pushOut])
   const getField = useCallback(() => sim.current.field, [])
-  // The air near the telltales: the exact flow (the one the Windy particles follow), in the Flow
-  // and the CFD views alike.
-  const sampleAir = useCallback((p: { x: number; y: number }) => {
-    const f = sim.current.field
-    if (modeRef.current === 'wind' || !f) return null
-    const v = f.velAt(p, performance.now() / 1000)
-    return { x: v.x / f.speed, y: v.y / f.speed }
-  }, [])
+  // The air near the telltales: the exact flow (the one the Windy particles follow) in the Flow
+  // view; in CFD the simulated air read back from the GPU, averaged over a quarter second.
+  const cfdProbe = useMemo<Probe>(() => ({ current: null }), [])
+  const sampleAir = useCallback(
+    (p: { x: number; y: number }) => {
+      if (modeRef.current === 'cfd') return cfdProbe.current?.(p) ?? null
+      const f = sim.current.field
+      if (modeRef.current === 'wind' || !f) return null
+      const v = f.velAt(p, performance.now() / 1000)
+      return { x: v.x / f.speed, y: v.y / f.speed }
+    },
+    [cfdProbe],
+  )
   // How much of the boat's own speed goes into the wind the sail feels (0: the true wind alone).
   const [apparent, setApparent] = useState(0.4)
   const apparentRef = useRef(apparent)
@@ -371,8 +377,7 @@ export default function App() {
       }
 
       // Wind tunnel: eddies shed off a stalled sail, then streamlines through the flow.
-      // (The exact flow is worked out in the CFD view too: the telltales follow it.)
-      if (modeRef.current !== 'wind') {
+      if (modeRef.current === 'flow') {
         // The air sees a steady sail: flat while luffing (not the flapping), full otherwise.
         const pts = sailPoints(s.boom, luffing ? 0 : draft, h, SAIL_PANELS, s.boomSide)
         const bound = solveSail(pts, stream, s.shed, 2)
@@ -569,6 +574,11 @@ export default function App() {
   // The CFD sail: steady (flat while luffing), from the drawn boom angle.
   // (A little shallower in the tunnel: at its Reynolds number the full drawn camber would peel
   // off at the leech even at the right trim.)
+  // Where the telltales sit (world units), for the CFD read-back; rounded so it rarely changes.
+  const telltaleAt = useMemo(() => {
+    const q = sailPoints(Math.round(pose.boom), 14, heading, 10, pose.boomSide)[3]
+    return { x: Math.round(q.x / 4) * 4, y: Math.round(q.y / 4) * 4 }
+  }, [pose.boom, pose.boomSide, heading])
   const cfdSail = useMemo(
     () => sailPoints(pose.boom, flow.state === 'luffing' ? 0 : 10, pose.heading, SAIL_PANELS, pose.boomSide),
     [pose.boom, pose.boomSide, pose.heading, flow.state],
@@ -615,7 +625,7 @@ export default function App() {
 
           <Dinghy pose={pose} onGrab={onGrab} layer="hull" />
           {/* The simulated air over the hull, under the rig, so the boom and sail stay clear. */}
-          {mode === 'cfd' && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} />}
+          {mode === 'cfd' && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} probe={cfdProbe} probeAt={telltaleAt} />}
           {mode === 'flow' && lineStyle === 'windy' && <WindyLayer box={VIEW} getField={getField} airSpeed={AIR_SPEED} />}
           {mode === 'flow' && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} />}
           {/* The diagram over the flow, so its names stay readable. */}
