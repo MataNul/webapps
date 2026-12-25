@@ -44,7 +44,7 @@ const RUDDER_TIME = 0.15
 /** Seconds for the boat to get most of the way to the speed its sail can hold. */
 const SPEED_TIME = 1.8
 /** Seconds to lose most of that speed when the sail stops driving (the boat's momentum). */
-const COAST_TIME = 4.5
+const COAST_TIME = 2.5
 /** A gybe can be called within this many degrees of a dead run (or any time by the lee). */
 const GYBE_RANGE = BY_THE_LEE
 const canGybe = (heading: number, boomSide: number) =>
