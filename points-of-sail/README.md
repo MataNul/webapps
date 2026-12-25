@@ -166,8 +166,9 @@ what they are telling you.
   the sail wins: pushing the main out swings the bow out of the wind.
 - Tiller and tiller extension: the tiller turns with the rudder; the extension swings on its
   universal joint and points at the sailor's hand, just in front of the body (fixed length).
-- Going astern (out of irons with Push out), the sailor pushes the tiller toward the boom as
-  well ("push-push"): with sternway the rudder helps swing the bow away from the wind.
+- With Push out and the sail backed, the sailor pushes the tiller toward the boom as well
+  ("push-push") straight away; once the boat gathers sternway the rudder helps swing the bow
+  away from the wind.
 - Turn the boat by dragging the boat, the heading line, or anywhere ahead of the bow.
 - Going astern is made obvious: three small chevrons behind the rudder ease a little way aft and
   fade, over and over (stronger the quicker it reverses; the pace changes smoothly), and the readout says

@@ -344,12 +344,13 @@ export default function App() {
         s.hinted = stuck
         setIronsHint(stuck)
       }
-      if (s.boatV < -0.005 && pushRef.current) {
-        // Going astern (out of irons, "push-push"): the sailor pushes the tiller toward the boom
-        // too, and with sternway the rudder helps swing the bow away from the wind.
+      if (pushRef.current && (state === 'backed' || s.boatV < -0.005)) {
+        // Pushing the boom out to back the sail ("push-push"): the sailor pushes the tiller toward
+        // the boom too, straight away; once the boat gathers sternway the rudder helps swing the
+        // bow away from the wind (until then it just doesn't fight the sail).
         const bearAway = wrap(h) >= 0 ? 1 : -1
-        hold = bearAway * cap
-        s.hold = -s.boomSide * 28 * Math.min(1, -s.boatV / 0.03)
+        hold = s.boatV < 0 ? bearAway * cap : 0
+        s.hold = -s.boomSide * 28
       } else {
         hold = Math.max(-cap, Math.min(cap, -moment))
         // Drawn exaggerated, so the helm being held shows clearly on the tiller.
