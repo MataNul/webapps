@@ -141,3 +141,16 @@ what they are telling you.
   helm** (pushed away), sized by its strength. Backing the main gives strong lee helm, which is
   how pushing the boom out turns the bow away. Heel, crew weight and hull shape, which add to
   a real boat's helm, are left out.
+
+## Luffing, by the lee and gybing
+
+- Heading up past close-hauled into the no-go zone (from 40° to 32° off the wind), or easing the
+  sheet until the wind meets the sail edge-on, the sail starts to luff gradually: the luff
+  flutters, then the whole sail flaps, and its lift fades. Sheeted hard in, the boom stays put.
+- The boat carries its way: it slows more gently (about 4.5 s) than it speeds up, so it carries
+  through a tack.
+- The sail always fills to the side the boom belongs to, even with the boom on the centreline.
+- Sailing by the lee is allowed up to 20° before the boom gybes by itself.
+- **Gybe** (button or G): swings the boom across, within 20° of a dead run or any time by the lee.
+- The Apparent slider starts at ×0.4.
+

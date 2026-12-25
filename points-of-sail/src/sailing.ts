@@ -13,7 +13,7 @@ export const offWind = (heading: number) => Math.abs(wrap(heading))
 export const windSide = (heading: number) => (wrap(heading) >= 0 ? 1 : -1)
 
 /** How far past dead downwind the boat may sail "by the lee" before the boom gybes across. */
-export const BY_THE_LEE = 8
+export const BY_THE_LEE = 20
 
 /** The points of sail by angle off the wind (degrees), as in the course designer. */
 export const POINTS_OF_SAIL = [
@@ -88,8 +88,8 @@ export const IDEAL_ATTACK = 20
  */
 export function boomEase(heading: number, speed = 0): number {
   const awa = apparentAngle(heading, speed)
-  // In irons the sail just luffs; sailing, sheet in to the ideal attack, hard in close-hauled.
-  if (offWind(heading) < 35) return awa
+  // Sheet in to the ideal attack, hard in close-hauled; heading up into the no-go zone the boom
+  // stays hard in and the sail luffs.
   return Math.max(0, Math.min(85, Math.max(awa - IDEAL_ATTACK, Math.min(awa, 8))))
 }
 

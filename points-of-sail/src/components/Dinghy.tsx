@@ -20,6 +20,8 @@ export type DinghyPose = {
   rudder: number
   /** Crew position across the boat (boat units; + is starboard). */
   crewX: number
+  /** Side the sail fills to (+1 starboard); defaults to the side the boom is angled to. */
+  boomSide?: number
 }
 
 /**
@@ -38,7 +40,7 @@ export function Dinghy({
 }) {
   const hull = layer !== 'rig'
   const rig = layer !== 'hull'
-  const { mast: MAST, ctrl, end } = sailShape(pose.boom, pose.draft)
+  const { mast: MAST, ctrl, end } = sailShape(pose.boom, pose.draft, pose.boomSide)
   const sail = `M ${MAST.x} ${MAST.y} Q ${ctrl.x} ${ctrl.y} ${end.x} ${end.y}`
   return (
     <g transform={`rotate(${pose.heading})`} onPointerDown={onGrab} style={{ cursor: 'grab', touchAction: 'none' }}>

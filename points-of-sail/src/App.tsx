@@ -43,6 +43,12 @@ const GYBE_TIME = 0.09
 const RUDDER_TIME = 0.15
 /** Seconds for the boat to get most of the way to the speed its sail can hold. */
 const SPEED_TIME = 1.8
+/** Seconds to lose most of that speed when the sail stops driving (the boat's momentum). */
+const COAST_TIME = 4.5
+/** A gybe can be called within this many degrees of a dead run (or any time by the lee). */
+const GYBE_RANGE = BY_THE_LEE
+const canGybe = (heading: number, boomSide: number) =>
+  offWind(heading) >= 90 && (windSide(heading) !== boomSide || offWind(heading) >= 180 - GYBE_RANGE)
 /** Centre of lateral resistance: the daggerboard (boat units). */
 const CLR = { x: 0, y: -11 }
 type Pt = { x: number; y: number }
@@ -114,6 +120,7 @@ export default function App() {
   // swing it in (backing the sail).
   const [pushOut, setPushOut] = useState(false)
   const [showHelm, setShowHelm] = useState(false)
+  const gybeRef = useRef(false)
   const pushRef = useRef(pushOut)
   useEffect(() => {
     pushRef.current = pushOut
@@ -132,7 +139,7 @@ export default function App() {
     [cfdProbe],
   )
   // How much of the boat's own speed goes into the wind the sail feels (0: the true wind alone).
-  const [apparent, setApparent] = useState(0)
+  const [apparent, setApparent] = useState(0.4)
   const apparentRef = useRef(apparent)
   useEffect(() => {
     apparentRef.current = apparent
@@ -194,7 +201,15 @@ export default function App() {
 
       // Which side the boom belongs on. Through the bow (a tack) it simply follows the wind;
       // through the stern it holds on until the boat is a little by the lee, then gybes.
-      if (side !== s.boomSide) {
+      // A gybe asked for (button or G): allowed near a run, or by the lee to get back.
+      if (gybeRef.current) {
+        gybeRef.current = false
+        if (canGybe(h, s.boomSide)) {
+          s.boomSide = -s.boomSide
+          s.gybing = 0.6
+          setFlash({ text: 'Gybe!', key: now })
+        }
+      } else if (side !== s.boomSide) {
         if (off < 90) s.boomSide = side
         else if (180 - off >= BY_THE_LEE) {
           // The stern has gone through the wind, past sailing by the lee: the boom slams across.
@@ -233,7 +248,7 @@ export default function App() {
       const stream = apparentWind(h, feel)
       const sp = Math.hypot(stream.x, stream.y) || 1
       const a = { x: stream.x / sp, y: stream.y / sp }
-      const shape = sailShape(s.boom, 14)
+      const shape = sailShape(s.boom, 14, s.boomSide)
       const rad = (h * Math.PI) / 180
       const rot = (p: { x: number; y: number }) => ({
         x: p.x * Math.cos(rad) - p.y * Math.sin(rad),
@@ -245,14 +260,23 @@ export default function App() {
       const across = a.x * lee.x + a.y * lee.y
       const attack =
         (Math.sign(across || 1) * Math.acos(Math.max(-1, Math.min(1, (a.x * chord.x + a.y * chord.y) / cl))) * 180) / Math.PI
-      const state: FlowState = off < 35 ? 'luffing' : flowState(attack)
+      // Luffing comes on gradually: heading up past close-hauled into the no-go zone, or easing
+      // the sheet until the wind meets the sail edge-on. 0 drawing, 1 fully luffing.
+      const nogo = Math.max(0, Math.min(1, (40 - off) / 8))
+      const edgeOn = attack > -6 ? Math.max(0, Math.min(1, (8 - attack) / 6)) : 0
+      const luff = Math.max(nogo, edgeOn)
+      const base = flowState(attack)
+      const state: FlowState =
+        base === 'backed' && nogo < 0.5 ? 'backed' : luff > 0.5 ? 'luffing' : base === 'luffing' ? 'attached' : base
 
       // Boat speed from the sail: lift (across the wind, to leeward) and drag (with the wind),
       // and the part of that pointing along the heading drives the boat. It speeds up or slows
       // towards the speed that drive can hold, over a couple of seconds.
       {
         const backed = state === 'backed'
-        const co = state === 'luffing' ? { lift: 0, drag: 0.05 } : sailCoefficients(Math.abs(attack))
+        const raw = sailCoefficients(Math.abs(attack))
+        // A luffing sail loses its lift.
+        const co = { lift: raw.lift * (1 - luff), drag: raw.drag * (1 - luff) + 0.05 * luff }
         const q = sp * sp
         const perp = { x: -a.y, y: a.x }
         // Lift pushes to the side the air fills the sail from: the other way when backed.
@@ -265,23 +289,26 @@ export default function App() {
         const ease = 1 - Math.exp(-dt / 0.2)
         s.force.x += (fx - s.force.x) * ease
         s.force.y += (fy - s.force.y) * ease
-        s.boatV += (speedFromDrive(drive) - s.boatV) * (1 - Math.exp(-dt / SPEED_TIME))
+        // The boat carries its way: it slows more gently than it speeds up (through a tack).
+        const want = speedFromDrive(drive)
+        s.boatV += (want - s.boatV) * (1 - Math.exp(-dt / (Math.abs(want) < Math.abs(s.boatV) ? COAST_TIME : SPEED_TIME)))
       }
 
       // Sail draft: full to leeward when drawing; flapping when luffing.
       const luffing = state === 'luffing'
       // Backed: the wind fills it from the other side and the belly pops through.
       s.fill += ((state === 'backed' ? -1 : 1) - s.fill) * (1 - Math.exp(-dt / 0.15))
-      const draft = luffing ? Math.sin(s.t * 22) * 4 : 14 * s.fill
+      // The luff starts to flutter, then the whole sail flaps.
+      const draft = 14 * s.fill * (1 - luff) + Math.sin(s.t * 22) * 4 * luff
 
-      const ce = sailPoints(s.boom, draft, h, 10)[4]
+      const ce = sailPoints(s.boom, draft, h, 10, s.boomSide)[4]
       const clr = rot(CLR)
       const moment = (ce.x - clr.x) * s.force.y - (ce.y - clr.y) * s.force.x
 
       // Wind tunnel: eddies shed off a stalled sail, then streamlines through the flow.
       if (modeRef.current === 'flow') {
         // The air sees a steady sail: flat while luffing (not the flapping), full otherwise.
-        const pts = sailPoints(s.boom, luffing ? 0 : draft, h, SAIL_PANELS)
+        const pts = sailPoints(s.boom, luffing ? 0 : draft, h, SAIL_PANELS, s.boomSide)
         const bound = solveSail(pts, stream, s.shed, 2)
         const all = [...bound, ...s.shed]
         // Eddies drift with the air and fade (quickly once downwind, where the flow stays still).
@@ -347,7 +374,7 @@ export default function App() {
             const l2 = far(luff, -spread)
             const e2 = far(leech, spread)
             const mid = { x: (luff.x + leech.x) / 2, y: (luff.y + leech.y) / 2 }
-            const ctrl = sailPoints(s.boom, 14, h, 2)[1]
+            const ctrl = sailPoints(s.boom, 14, h, 2, s.boomSide)[1]
             wake = {
               d: `M ${luff.x} ${luff.y} Q ${ctrl.x} ${ctrl.y} ${leech.x} ${leech.y} L ${e2.x} ${e2.y} L ${l2.x} ${l2.y} Z`,
               from: mid,
@@ -379,7 +406,7 @@ export default function App() {
           helm: { ce, clr, force: { ...s.force }, moment },
         }
         const still =
-          !luffing &&
+          luff === 0 &&
           p.heading === next.heading &&
           p.boomSide === next.boomSide &&
           Math.abs(p.boatV - next.boatV) < 0.0005 &&
@@ -438,6 +465,7 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft') turnTo(headingRef.current - (e.shiftKey ? 15 : 3))
       else if (e.key === 'ArrowRight') turnTo(headingRef.current + (e.shiftKey ? 15 : 3))
+      else if (e.key === 'g' || e.key === 'G') gybeRef.current = true
       else if (e.key === 'ArrowUp') setSheet((v) => Math.max(0, (v ?? sheetPercent(null, headingRef.current, apparentRef.current * sim.current.boatV)) - 2))
       else if (e.key === 'ArrowDown') setSheet((v) => Math.min(100, (v ?? sheetPercent(null, headingRef.current, apparentRef.current * sim.current.boatV)) + 2))
       else return
@@ -450,13 +478,13 @@ export default function App() {
   const stream = useMemo(() => apparentWind(heading, pose.feel), [heading, pose.feel])
   // Where the telltales sit (world units), for the CFD read-back; rounded so it rarely changes.
   const telltaleAt = useMemo(() => {
-    const q = sailPoints(Math.round(pose.boom), 14, heading, 10)[3]
+    const q = sailPoints(Math.round(pose.boom), 14, heading, 10, pose.boomSide)[3]
     return { x: Math.round(q.x / 4) * 4, y: Math.round(q.y / 4) * 4 }
-  }, [pose.boom, heading])
+  }, [pose.boom, pose.boomSide, heading])
   // The CFD sail: steady (flat while luffing), from the drawn boom angle.
   const cfdSail = useMemo(
-    () => sailPoints(pose.boom, flow.state === 'luffing' ? 0 : 14, pose.heading, SAIL_PANELS),
-    [pose.boom, pose.heading, flow.state],
+    () => sailPoints(pose.boom, flow.state === 'luffing' ? 0 : 14, pose.heading, SAIL_PANELS, pose.boomSide),
+    [pose.boom, pose.boomSide, pose.heading, flow.state],
   )
   const pos = pointOfSail(heading)
   const off = Math.round(offWind(heading))
@@ -510,6 +538,7 @@ export default function App() {
           <g transform={`rotate(${pose.heading})`}>
             <Telltales
               boom={pose.boom}
+              boomSide={pose.boomSide}
               draft={pose.draft}
               attack={flow.attack}
               luffing={flow.state === 'luffing'}
@@ -687,6 +716,15 @@ export default function App() {
               className={`rounded-md border px-2 py-1 font-medium ${showHelm ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`}
             >
               Helm
+            </button>
+            <button
+              type="button"
+              onClick={() => (gybeRef.current = true)}
+              disabled={!canGybe(heading, pose.boomSide)}
+              title="Gybe: swing the boom across (near a run, or by the lee). Key: G"
+              className="rounded-md border border-neutral-300 px-2 py-1 font-medium hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent"
+            >
+              Gybe
             </button>
             <label className="flex items-center gap-2" title="How much of the boat's own speed the sail feels as wind: 0 is the true wind alone, 1 the real apparent wind">
               <span className="font-medium">Apparent</span>

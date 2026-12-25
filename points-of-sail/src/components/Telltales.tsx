@@ -9,6 +9,7 @@ const SEGMENTS = 9
 
 type Props = {
   boom: number
+  boomSide: number
   draft: number
   attack: number
   luffing: boolean
@@ -17,8 +18,8 @@ type Props = {
 }
 
 /** Trace both telltales for time `t`, easing from the angles in `smooth` (updated in place). */
-function trace({ boom, draft, attack, luffing, heading, sample }: Props, t: number, smooth: number[][]) {
-  const { mast, ctrl, end, leeward } = sailShape(boom, draft)
+function trace({ boom, boomSide, draft, attack, luffing, heading, sample }: Props, t: number, smooth: number[][]) {
+  const { mast, ctrl, end, leeward } = sailShape(boom, draft, boomSide)
   const k = AT
   const at = {
     x: (1 - k) ** 2 * mast.x + 2 * (1 - k) * k * ctrl.x + k * k * end.x,
@@ -85,7 +86,7 @@ function trace({ boom, draft, attack, luffing, heading, sample }: Props, t: numb
   // Fallback rules: windward lifts away and spins when under-sheeted; leeward drops and wanders
   // when over-sheeted.
   // Each yarn keeps its own face of the sail (and its colour): index 0 port, 1 starboard.
-  const leeIsStarboard = boom >= 0
+  const leeIsStarboard = boomSide >= 0
   const windward = tail(leeIsStarboard ? 0 : 1, -1, lift * 75, 1 + lift * 45, 9 + lift * 10, LENGTH, 0)
   const lee = tail(leeIsStarboard ? 1 : 0, 1, stall * 120, 1 + stall * 40, 7 - stall * 3, LENGTH, 1.7)
 
