@@ -264,10 +264,11 @@ export default function App() {
       // the sheet until the wind meets the sail edge-on. 0 drawing, 1 fully luffing.
       const nogo = Math.max(0, Math.min(1, (40 - off) / 8))
       const edgeOn = attack > -6 ? Math.max(0, Math.min(1, (8 - attack) / 6)) : 0
-      const luff = Math.max(nogo, edgeOn)
       const base = flowState(attack)
-      const state: FlowState =
-        base === 'backed' && nogo < 0.5 ? 'backed' : luff > 0.5 ? 'luffing' : base === 'luffing' ? 'attached' : base
+      // A backed sail fills (from the wrong side) whatever the heading: that is how pushing the
+      // boom out gets a boat out of irons, so the no-go zone doesn't make it luff.
+      const luff = base === 'backed' ? 0 : Math.max(nogo, edgeOn)
+      const state: FlowState = base === 'backed' ? 'backed' : luff > 0.5 ? 'luffing' : base === 'luffing' ? 'attached' : base
 
       // Boat speed from the sail: lift (across the wind, to leeward) and drag (with the wind),
       // and the part of that pointing along the heading drives the boat. It speeds up or slows

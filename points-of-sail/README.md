@@ -150,6 +150,8 @@ what they are telling you.
 - The boat carries its way: it slows more gently (about 4.5 s) than it speeds up, so it carries
   through a tack.
 - The sail always fills to the side the boom belongs to, even with the boom on the centreline.
+- A backed sail fills whatever the heading, even in the no-go zone: pushing the boom out in irons
+  gives lee helm (bow pushed away from the wind) and a little sternway, the way you get out of irons.
 - Sailing by the lee is allowed up to 20° before the boom gybes by itself.
 - **Gybe** (button or G): swings the boom across, within 20° of a dead run or any time by the lee.
 - The Apparent slider starts at ×0.4.
