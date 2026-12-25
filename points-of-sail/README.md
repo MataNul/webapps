@@ -175,3 +175,10 @@ what they are telling you.
   and the Windy particles are fewer and fainter.
 - **Debug** (button): try out visual styles. Astern: Slide (default), Pulse or Static chevrons.
 
+
+## Dark mode
+
+**☾ Dark / ☀ Light** in the header switches the theme (remembered; it starts from the system
+setting). Drawing colours are CSS variables (`src/theme.ts`, `src/index.css`), so SVG, canvas
+particles and the CFD smoke all follow; in dark mode Tailwind's white and neutral scale are turned
+round, so panels, text and borders follow without separate dark classes.

@@ -35,7 +35,7 @@ export function HelmLayer({ ce, clr, force, moment, heading }: { ce: Point; clr:
   return (
     <g pointerEvents="none">
       <line x1={clr.x} y1={clr.y} x2={ce.x} y2={ce.y} stroke={COLORS.ink} strokeOpacity={0.45} strokeDasharray="3 3" strokeWidth={1} />
-      <circle cx={clr.x} cy={clr.y} r={3.5} fill="#ffffff" stroke={COLORS.ink} strokeWidth={1.2} />
+      <circle cx={clr.x} cy={clr.y} r={3.5} fill={COLORS.hull} stroke={COLORS.ink} strokeWidth={1.2} />
       {fl > 3 && (
         <>
           <line x1={ce.x} y1={ce.y} x2={tip.x} y2={tip.y} stroke={COLORS.ink} strokeWidth={2.2} />
@@ -62,7 +62,7 @@ export function HelmLayer({ ce, clr, force, moment, heading }: { ce: Point; clr:
             fontSize={13}
             fontWeight={600}
             fill={color}
-            stroke="#ededed"
+            stroke={COLORS.water}
             strokeWidth={4}
             paintOrder="stroke"
           >

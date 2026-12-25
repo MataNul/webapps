@@ -164,12 +164,14 @@ export class LbmTunnel {
     return out
   }
 
-  draw(u: number) {
+  /** Draw the tunnel; `ink` (0–1 RGB) colours the smoke and turbulence. */
+  draw(u: number, ink: [number, number, number] = [0.16, 0.16, 0.16]) {
     const { gl } = this
     gl.useProgram(this.render)
     this.bindState(this.render)
     gl.uniform1f(gl.getUniformLocation(this.render, 'uSpeed'), u)
     gl.uniform1f(gl.getUniformLocation(this.render, 'uTime'), performance.now() / 1000)
+    gl.uniform3f(gl.getUniformLocation(this.render, 'uInk'), ink[0], ink[1], ink[2])
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, this.nx, this.ny)
     gl.clearColor(0, 0, 0, 0)

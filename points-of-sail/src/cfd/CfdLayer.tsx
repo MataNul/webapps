@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { Probe } from '../probe'
 import type { Point } from '../sail'
 import { LbmTunnel } from './lbm'
+import { inkRgb } from '../theme'
 
 /** Tunnel size in screen units: upwind and downwind of the boat, and across. */
 const UP = 250
@@ -53,6 +54,7 @@ export function CfdLayer({
     }
     let frame = 0
     let count = 0
+    let ink = inkRgb().map((c) => c / 255) as [number, number, number]
     const tick = () => {
       const { sail, stream, probeAt } = latest.current
       const sp = Math.hypot(stream.x, stream.y) || 1
@@ -68,7 +70,8 @@ export function CfdLayer({
       // Faster apparent wind: more steps a frame.
       // Half-size cells: twice the steps to keep the air moving at the same pace on screen.
       sim.advance(Math.max(8, Math.min(36, Math.round(24 * sp))), U0, OMEGA)
-      sim.draw(U0)
+      if (count % 30 === 0) ink = inkRgb().map((c) => c / 255) as [number, number, number]
+      sim.draw(U0, ink)
       // Read the air round the telltales back from the GPU now and then.
       if (probe && probeAt && count++ % PROBE_EVERY === 0) {
         const gx = (probeAt.x * dir.x + probeAt.y * dir.y + UP) / CELL - PROBE / 2

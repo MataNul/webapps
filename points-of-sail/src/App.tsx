@@ -125,6 +125,15 @@ export default function App() {
   // swing it in (backing the sail).
   const [pushOut, setPushOut] = useState(false)
   const [showHelm, setShowHelm] = useState(false)
+  // Theme: remembered, else the system setting.
+  const [dark, setDark] = useState(() => {
+    const saved = localStorage.getItem('pos-theme')
+    return saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches
+  })
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark)
+    localStorage.setItem('pos-theme', dark ? 'dark' : 'light')
+  }, [dark])
   // Debug: switch between experimental visual styles.
   const [debug, setDebug] = useState(false)
   const [sternStyle, setSternStyle] = useState<SternwayStyle>('slide')
@@ -534,9 +543,20 @@ export default function App() {
     <div className="flex h-full flex-col bg-white text-neutral-900">
       <header className="flex items-center justify-between border-b border-neutral-200 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
         <h1 className="text-sm font-semibold tracking-tight">Points of Sail</h1>
+        <div className="flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => setDark((v) => !v)}
+          aria-pressed={dark}
+          title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+          className="rounded-md px-2 py-1 text-xs text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+        >
+          {dark ? '☀ Light' : '☾ Dark'}
+        </button>
         <a href="../apps/" className="rounded-md px-2 py-1 text-xs text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900">
           All apps
         </a>
+        </div>
       </header>
       <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden" style={{ background: COLORS.water }}>
         <div className="relative min-h-0 flex-1 md:absolute md:inset-0">

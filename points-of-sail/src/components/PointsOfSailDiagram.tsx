@@ -72,7 +72,7 @@ export function PointsOfSailDiagram({ radius, current }: { radius: number; curre
               fontSize={15}
               fontWeight={on ? 600 : 400}
               // A soft halo keeps the names readable over the flow.
-              stroke="#ededed"
+              stroke={COLORS.water}
               strokeOpacity={0.85}
               strokeWidth={4}
               strokeLinejoin="round"

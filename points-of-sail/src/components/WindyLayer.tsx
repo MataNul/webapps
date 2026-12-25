@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { Field } from '../exactFlow'
+import { inkRgb } from '../theme'
 
 type WakeField = Field & { velAt: (p: { x: number; y: number }, t: number) => { x: number; y: number } }
 
@@ -38,7 +39,11 @@ export function WindyLayer({ box, getField, airSpeed }: { box: Box; getField: ()
         el.height = h
       }
     }
+    let ink = inkRgb()
+    let frames = 0
     const tick = (now: number) => {
+      // Follow the theme (light or dark) every so often.
+      if (++frames % 30 === 0) ink = inkRgb()
       const dt = Math.min(0.05, (now - prev) / 1000)
       prev = now
       fit()
@@ -69,7 +74,7 @@ export function WindyLayer({ box, getField, airSpeed }: { box: Box; getField: ()
       ctx.lineCap = 'round'
       for (let band = 0; band < 3; band++) {
         for (let k = 0; k < TRAIL - 1; k++) {
-          ctx.strokeStyle = `rgba(40,40,40,${([0.1, 0.15, 0.21][band] * (1 - k / (TRAIL - 1))).toFixed(3)})`
+          ctx.strokeStyle = `rgba(${ink.join(',')},${([0.1, 0.15, 0.21][band] * (1 - k / (TRAIL - 1))).toFixed(3)})`
           ctx.beginPath()
           for (const p of ps) {
             if (p.band !== band || p.trail.length < (k + 2) * 2) continue

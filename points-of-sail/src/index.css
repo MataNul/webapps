@@ -52,3 +52,46 @@ body {
     opacity: 0;
   }
 }
+
+/* Themes: the drawing colours (theme.ts) and, in dark mode, Tailwind's white and neutral scale
+   turned round, so panels, text and borders follow without separate dark classes. */
+:root {
+  --c-water: #ededed;
+  --c-grid: #dcdcdc;
+  --c-grid-major: #cfcfcf;
+  --c-ink: #111111;
+  --c-muted: #6b6b6b;
+  --c-course: #8b1a1a;
+  --c-guide: #9a9a9a;
+  --c-layline: #555555;
+  --c-hull: #ffffff;
+  --c-cockpit: #f6f6f6;
+  --c-particle: 40, 40, 40;
+  color-scheme: light;
+}
+:root.dark {
+  --c-water: #14171b;
+  --c-grid: #22262c;
+  --c-grid-major: #2b3037;
+  --c-ink: #e6e8ea;
+  --c-muted: #9a9fa6;
+  --c-course: #d4625b;
+  --c-guide: #6c7178;
+  --c-layline: #b3b8be;
+  --c-hull: #262b31;
+  --c-cockpit: #2f353c;
+  --c-particle: 215, 222, 230;
+  color-scheme: dark;
+  --color-white: #1c2025;
+  --color-neutral-50: #22262c;
+  --color-neutral-100: #2a2f36;
+  --color-neutral-200: #343a42;
+  --color-neutral-300: #454c55;
+  --color-neutral-400: #6d747d;
+  --color-neutral-500: #8e959d;
+  --color-neutral-600: #a9afb6;
+  --color-neutral-700: #c3c8cd;
+  --color-neutral-800: #d9dde1;
+  --color-neutral-900: #eceff1;
+  --color-neutral-950: #f6f7f8;
+}

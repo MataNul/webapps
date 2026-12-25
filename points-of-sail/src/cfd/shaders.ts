@@ -125,6 +125,7 @@ ${COMMON}
 uniform sampler2D uMask;
 uniform float uSpeed;
 uniform float uTime;
+uniform vec3 uInk;
 out vec4 o;
 float rhoAt(ivec2 p) {
   p = clamp(p, ivec2(0), uSize - 1);
@@ -155,10 +156,10 @@ void main() {
   float w = clamp(curl * 1.6 - 0.12, 0.0, 1.0);
   float grain = step(hash(vec2(p) + floor(uTime * 12.0) * 17.0), w * 0.75);
   float ta = grain * 0.55 * w;
-  col = over(vec4(vec3(0.12) * ta, ta), col);
+  col = over(vec4(uInk * ta, ta), col);
   // Smoke on top.
   float smoke = clamp(texelFetch(t2, p, 0).g * 1.3, 0.0, 1.0) * 0.55;
-  col = over(vec4(vec3(0.2) * smoke, smoke), col);
+  col = over(vec4(uInk * smoke, smoke), col);
   vec2 g = vec2(p) / vec2(uSize);
   float edge = smoothstep(0.0, 0.08, g.x) * smoothstep(1.0, 0.85, g.x) * smoothstep(0.0, 0.1, g.y) * smoothstep(1.0, 0.9, g.y);
   o = col * edge;

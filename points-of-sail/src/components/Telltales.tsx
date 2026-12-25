@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { sailShape, type Point } from '../sail'
 import { TELLTALE, telltaleState } from '../telltale'
+import { COLORS } from '../theme'
 
 /** How far along the sail (luff to leech) the pair of telltales is stuck on. */
 const AT = 0.3
@@ -123,7 +124,7 @@ export function Telltales(props: Props) {
     <g pointerEvents="none" fill="none" strokeLinecap="round" strokeLinejoin="round">
       <path d={windward} stroke={leeIsStarboard ? TELLTALE.port : TELLTALE.starboard} strokeWidth={2.2} />
       <path d={leeward2} stroke={leeIsStarboard ? TELLTALE.starboard : TELLTALE.port} strokeWidth={2.2} />
-      <circle cx={at.x} cy={at.y} r={1.8} fill="#ffffff" stroke="#555" strokeWidth={0.6} />
+      <circle cx={at.x} cy={at.y} r={1.8} fill={COLORS.hull} stroke={COLORS.layline} strokeWidth={0.6} />
     </g>
   )
 }
