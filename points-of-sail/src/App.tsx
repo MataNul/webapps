@@ -537,6 +537,27 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // Scroll wheel over the water works the mainsheet: wheel up sheets in, down eases out.
+  useEffect(() => {
+    const el = svgRef.current
+    if (!el) return
+    let acc = 0
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      // Trackpads send many small deltas, a mouse wheel a few big ones: step 1% per 25 px.
+      acc += e.deltaMode === 1 ? e.deltaY * 25 : e.deltaY
+      const step = Math.trunc(acc / 25)
+      if (!step) return
+      acc -= step * 25
+      setSheet((v) => {
+        const from = v ?? sheetPercent(null, headingRef.current, apparentRef.current * sim.current.boatV)
+        return Math.max(0, Math.min(100, Math.round(from + step)))
+      })
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
+
   const stream = useMemo(() => apparentWind(heading, pose.feel), [heading, pose.feel])
   // The CFD sail: steady (flat while luffing), from the drawn boom angle.
   // (A little shallower in the tunnel: at its Reynolds number the full drawn camber would peel
@@ -869,7 +890,7 @@ export default function App() {
             </label>
           </div>
           <p className="pointer-events-none text-center text-xs text-neutral-500">
-            Drag the boat to turn it<span className="hidden md:inline"> · ← → turn · ↑ ↓ sheet in and out</span>
+            Drag the boat to turn it<span className="hidden md:inline"> · ← → turn · ↑ ↓ or scroll: sheet in and out</span>
           </p>
         </div>
       </main>

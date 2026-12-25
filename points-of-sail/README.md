@@ -197,4 +197,6 @@ round, so panels, text and borders follow without separate dark classes.
   tinted, so the thin shear of attached flow no longer reads as eddies. The sail in the tunnel is a
   little shallower than the drawn one, so it stays attached at the right trim.
 - The hull is drawn with a lighter outline, so the boom and sail stand out.
+- The scroll wheel (or a two-finger trackpad scroll) over the water works the mainsheet: up sheets
+  in, down eases out, 1% for every 25 px of scroll.
 
