@@ -12,7 +12,9 @@ import {
   FLOW_TEXT,
   boomEase,
   flowState,
-  flowWind,
+  APPARENT_MAX,
+  apparentAngle,
+  apparentWind,
   offWind,
   pointOfSail,
   tackName,
@@ -38,9 +40,11 @@ const MAX_BOOM = 95
 /** Streamlines refresh at this rate, on their own clock, not every animation frame. */
 const FLOW_REFRESH = 1 / 8
 /** How far out (degrees) the mainsheet lets the boom go: from a 0..100% setting, or the best trim. */
-const sheetLimit = (sheet: number | null, heading: number) => (sheet === null ? boomEase(heading) : (sheet / 100) * MAX_BOOM)
+const sheetLimit = (sheet: number | null, heading: number, speed: number) =>
+  sheet === null ? boomEase(heading, speed) : (sheet / 100) * MAX_BOOM
 /** The mainsheet as 0..100% (the best trim's setting when automatic). */
-const sheetPercent = (sheet: number | null, heading: number) => Math.round((sheetLimit(sheet, heading) / MAX_BOOM) * 100)
+const sheetPercent = (sheet: number | null, heading: number, speed: number) =>
+  Math.round((sheetLimit(sheet, heading, speed) / MAX_BOOM) * 100)
 
 /** Beyond this far off the wind a stalled sail shows still dead air rather than eddies. */
 const DOWNWIND = 135
@@ -71,6 +75,12 @@ export default function App() {
   // The mainsheet: how far out the boom may go (degrees), or null for automatic best trim.
   // The mainsheet, 0..100% (how far out it lets the boom go), or null for the best trim.
   const [sheet, setSheet] = useState<number | null>(null)
+  // How much of the boat's own speed goes into the wind the sail feels (0: the true wind alone).
+  const [apparent, setApparent] = useState(0)
+  const apparentRef = useRef(apparent)
+  useEffect(() => {
+    apparentRef.current = apparent
+  }, [apparent])
   const sheetRef = useRef(sheet)
   useEffect(() => {
     sheetRef.current = sheet
@@ -130,8 +140,10 @@ export default function App() {
       // most 50%; turn towards the wind and the sheet goes slack as the boom swings in by itself.
       // Best: the sheet set for a steady angle of attack. By the lee the boom stays squared out
       // on its old side, as far as the sheet lets it.
-      const limit = sheetLimit(sheetRef.current, h)
-      const free = Math.min(off, MAX_BOOM)
+      // (All against the wind the sail feels: the apparent wind, scaled by the slider.)
+      const boost = apparentRef.current
+      const limit = sheetLimit(sheetRef.current, h, boost)
+      const free = Math.min(apparentAngle(h, boost), MAX_BOOM)
       const target = s.boomSide * (side === s.boomSide ? Math.min(limit, free) : limit)
       const k = 1 - Math.exp(-dt / (s.gybing > 0 ? GYBE_TIME : TRIM_TIME))
       s.boom += (target - s.boom) * k
@@ -149,7 +161,7 @@ export default function App() {
 
       // Angle of attack: between the wind and the sail's chord, positive when the wind
       // fills it from the windward side.
-      const stream = flowWind()
+      const stream = apparentWind(h, boost)
       const sp = Math.hypot(stream.x, stream.y) || 1
       const a = { x: stream.x / sp, y: stream.y / sp }
       const shape = sailShape(s.boom, 14)
@@ -303,8 +315,8 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft') turnTo(headingRef.current - (e.shiftKey ? 15 : 3))
       else if (e.key === 'ArrowRight') turnTo(headingRef.current + (e.shiftKey ? 15 : 3))
-      else if (e.key === 'ArrowUp') setSheet((v) => Math.max(0, (v ?? sheetPercent(null, headingRef.current)) - 2))
-      else if (e.key === 'ArrowDown') setSheet((v) => Math.min(100, (v ?? sheetPercent(null, headingRef.current)) + 2))
+      else if (e.key === 'ArrowUp') setSheet((v) => Math.max(0, (v ?? sheetPercent(null, headingRef.current, apparentRef.current)) - 2))
+      else if (e.key === 'ArrowDown') setSheet((v) => Math.min(100, (v ?? sheetPercent(null, headingRef.current, apparentRef.current)) + 2))
       else return
       e.preventDefault()
     }
@@ -312,7 +324,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const stream = useMemo(() => flowWind(), [])
+  const stream = useMemo(() => apparentWind(heading, apparent), [heading, apparent])
   // The CFD sail: steady (flat while luffing), from the drawn boom angle.
   const cfdSail = useMemo(
     () => sailPoints(pose.boom, flow.state === 'luffing' ? 0 : 14, pose.heading, SAIL_PANELS),
@@ -381,6 +393,9 @@ export default function App() {
               · attack {Math.round(Math.max(0, flow.attack))}°
             </span>
             <div className="text-neutral-600 md:max-w-52">{FLOW_TEXT[flow.state].what}</div>
+            {apparent > 0 && (
+              <div className="mt-1 text-[11px] text-neutral-500">Apparent wind {Math.round(apparentAngle(heading, apparent))}° off the bow</div>
+            )}
             {mode === 'cfd' && (
               <div className="mt-1 text-[11px] text-neutral-500 md:max-w-52">
                 Live CFD (experimental): simulated air at a small-model scale, so it stalls earlier than a real sail.
@@ -430,19 +445,19 @@ export default function App() {
                 min={0}
                 max={100}
                 step={1}
-                value={sheetPercent(sheet, heading)}
+                value={sheetPercent(sheet, heading, apparent)}
                 onChange={(e) => setSheet(Number(e.target.value))}
                 className="w-24 accent-neutral-900 sm:w-28"
                 aria-label="Mainsheet: how far out it lets the boom go, 0 to 100%"
               />
               <span className="hidden text-neutral-500 sm:inline">out</span>
               <span className="w-10 text-right tabular-nums text-neutral-600">
-                {sheetPercent(sheet, heading)}%
+                {sheetPercent(sheet, heading, apparent)}%
               </span>
             </label>
             <span className="w-24 tabular-nums text-neutral-500">
               boom {Math.round(Math.abs(pose.boom))}°
-              {Math.abs(pose.boom) < sheetLimit(sheet, heading) - 2 ? ' · slack' : ''}
+              {Math.abs(pose.boom) < sheetLimit(sheet, heading, apparent) - 2 ? ' · slack' : ''}
             </span>
             <button
               type="button"
@@ -454,6 +469,20 @@ export default function App() {
               <span className="sm:hidden">Best</span>
               <span className="hidden sm:inline">Best trim</span>
             </button>
+            <label className="flex items-center gap-2" title="Adds the wind from the boat's own speed: 0 is the true wind, 1 a dinghy's real speed">
+              <span className="font-medium">Apparent</span>
+              <input
+                type="range"
+                min={0}
+                max={APPARENT_MAX}
+                step={0.1}
+                value={apparent}
+                onChange={(e) => setApparent(Number(e.target.value))}
+                className="w-20 accent-neutral-900 sm:w-24"
+                aria-label="Apparent wind: how much of the boat's speed to add, from 0 (true wind) to 2"
+              />
+              <span className="w-8 tabular-nums text-neutral-600">×{apparent.toFixed(1)}</span>
+            </label>
           </div>
           <p className="pointer-events-none text-center text-xs text-neutral-500">
             Drag the boat to turn it<span className="hidden md:inline"> · ← → turn · ↑ ↓ sheet in and out</span>

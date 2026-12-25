@@ -19,9 +19,12 @@ the top (north) shown by animated streaks.
   follows the boom: boom to starboard is port tack.
 
 - **Flow / Wind** (bottom): *Wind* shows the true wind as streaks from the north. *Flow* is a
-  wind tunnel round the sail: smoke streamlines in the true wind from the north. (The apparent
-  wind, adding the wind of the boat's own speed, is in `sailing.ts` but switched off for now:
-  `flowWind` returns the true wind, and the trim and CFD use it too.)
+  wind tunnel round the sail: smoke streamlines in the wind the sail feels.
+- **Apparent** slider (×0–×2, default ×0): how much of the boat's own speed (from a rough dinghy
+  speed curve) is added to the wind. ×0 is the true wind from the north alone; ×1 is the real
+  apparent wind, which swings forward as the boat speeds up (59° off the bow on a beam reach);
+  ×2 exaggerates it. The streamlines, the CFD tunnel, the free-swinging boom and Best trim all
+  follow it, and the readout shows the apparent wind angle when it is above ×0.
 - **Sheet** slider (or ↑ ↓): the mainsheet, 0–100%. The wind blows the boom out until the sail
   lines up with it (the neutral, luffing position, at the angle off the wind); the sheet only
   stops it going further: at 50% the boom goes out at most 50% (about 47°). Turn towards the

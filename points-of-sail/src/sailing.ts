@@ -45,24 +45,24 @@ export function boatSpeed(heading: number): number {
  * The apparent wind: the air the boat (and its sail) actually feels, the true wind from the north
  * minus the boat's own motion. A flow vector on screen (y down), true wind speed 1.
  */
-export function apparentWind(heading: number): { x: number; y: number } {
+export function apparentWind(heading: number, speed = 1): { x: number; y: number } {
   const t = (heading * Math.PI) / 180
-  const v = boatSpeed(heading)
+  const v = boatSpeed(heading) * speed
   return { x: -Math.sin(t) * v, y: 1 + Math.cos(t) * v }
 }
 
-/** Angle between the bow and where the apparent wind comes from (0..180°). */
-export function apparentAngle(heading: number): number {
-  const a = apparentWind(heading)
+/**
+ * Angle between the bow and where the apparent wind comes from (0..180°). `speed` scales the
+ * boat's speed: 0 is the true wind alone.
+ */
+export function apparentAngle(heading: number, speed = 1): number {
+  const a = apparentWind(heading, speed)
   const from = (Math.atan2(-a.x, a.y) * 180) / Math.PI
   return Math.abs(wrap(from - heading))
 }
 
-/**
- * The wind the sail and the flow views use. For now the true wind from the north (as if the
- * boat stood still); `apparentWind` above is kept for when the boat's own speed is added back.
- */
-export const flowWind = (): { x: number; y: number } => ({ x: 0, y: 1 })
+/** How much of the boat's own speed goes into the apparent wind: the slider's range. */
+export const APPARENT_MAX = 2
 
 /** The angle of attack a well-trimmed sail keeps to the apparent wind. */
 export const IDEAL_ATTACK = 20
@@ -72,8 +72,8 @@ export const IDEAL_ATTACK = 20
  * wind, so sheeted in close-hauled and eased out to square on a run. In the no-go zone
  * the sail can't fill: it lines up with the wind and flaps.
  */
-export function boomEase(heading: number): number {
-  const awa = offWind(heading)
+export function boomEase(heading: number, speed = 0): number {
+  const awa = apparentAngle(heading, speed)
   if (awa < 35) return awa
   return Math.max(0, Math.min(85, awa - IDEAL_ATTACK))
 }
