@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { COLORS } from '../theme'
 
 export type SternwayStyle = 'slide' | 'pulse' | 'static'
@@ -11,31 +11,43 @@ export type SternwayStyle = 'slide' | 'pulse' | 'static'
  * `static` they just sit there.
  */
 export function Sternway({ speed, style = 'slide' }: { speed: number; style?: SternwayStyle }) {
-  const [t, setT] = useState(0)
+  const latest = useRef(speed)
   useEffect(() => {
-    if (style === 'static') return
+    latest.current = speed
+  })
+  const [anim, setAnim] = useState({ phase: 0, strength: 0 })
+  useEffect(() => {
     let frame = 0
+    let prev = performance.now()
+    // The phase advances by rate × dt each frame (so a changing speed changes the pace smoothly,
+    // never jumps), and the strength eases in and out rather than switching at a threshold.
+    let phase = 0
+    let strength = 0
     const tick = (now: number) => {
-      setT(now / 1000)
+      const dt = Math.min(0.05, (now - prev) / 1000)
+      prev = now
+      const target = Math.min(1, Math.max(0, latest.current) / 0.08)
+      strength += (target - strength) * (1 - Math.exp(-dt / 0.4))
+      phase = (phase + dt * (0.5 + 0.7 * strength)) % 1
+      setAnim({ phase, strength })
       frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [style])
-  const strength = Math.min(1, speed / 0.08)
-  if (strength < 0.03) return null
+  }, [])
+  const { phase, strength } = anim
+  if (strength < 0.01) return null
   return (
     <g pointerEvents="none" fill="none" stroke={COLORS.ink} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
       {[0, 1, 2].map((i) => {
         let y = 150 + i * 11
-        let opacity = 0.3 + 0.5 * strength
+        let opacity = (0.3 + 0.5 * strength) * Math.min(1, strength / 0.15)
         if (style === 'slide') {
-          // Each cycle the chevrons drift ~8 units aft and fade; quicker when going faster.
-          const phase = (t * (0.5 + 0.7 * strength)) % 1
+          // Each cycle the chevrons drift ~8 units aft and fade.
           y += phase * 8
           opacity *= Math.sin(Math.PI * phase)
         } else if (style === 'pulse') {
-          const pulse = 0.5 + 0.5 * Math.sin(2 * Math.PI * (t * (0.4 + 0.5 * strength) - i * 0.2))
+          const pulse = 0.5 + 0.5 * Math.sin(2 * Math.PI * (phase - i * 0.2))
           opacity *= 0.35 + 0.65 * pulse
         }
         return <path key={i} d={`M -8 ${y - 5} L 0 ${y} L 8 ${y - 5}`} opacity={opacity} />

@@ -168,7 +168,7 @@ what they are telling you.
   well ("push-push"): with sternway the rudder helps swing the bow away from the wind.
 - Turn the boat by dragging the boat, the heading line, or anywhere ahead of the bow.
 - Going astern is made obvious: three small chevrons behind the rudder ease a little way aft and
-  fade, over and over (stronger the quicker it reverses), and the readout says
+  fade, over and over (stronger the quicker it reverses; the pace changes smoothly), and the readout says
   "astern (going backwards)".
 - Only the outer band of the points of sail diagram (zone edges and names) shows; it fades out
   well before the middle, so the area round the boat is clear,

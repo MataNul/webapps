@@ -588,11 +588,10 @@ export default function App() {
           <Dinghy pose={pose} onGrab={onGrab} layer="rig" />
           {showHelm && <HelmLayer {...pose.helm} heading={wrap(pose.heading)} />}
           {/* Going astern: chevrons streaming back from the transom */}
-          {pose.boatV < -0.005 && (
-            <g transform={`rotate(${pose.heading})`}>
-              <Sternway speed={-pose.boatV} style={sternStyle} />
-            </g>
-          )}
+          {/* Always mounted: it fades itself in and out with the sternway */}
+          <g transform={`rotate(${pose.heading})`}>
+            <Sternway speed={-pose.boatV} style={sternStyle} />
+          </g>
           {/* Telltales on the sail, either side, in the boat's frame */}
           <g transform={`rotate(${pose.heading})`}>
             <Telltales
