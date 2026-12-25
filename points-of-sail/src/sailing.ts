@@ -58,17 +58,23 @@ export function apparentAngle(heading: number): number {
   return Math.abs(wrap(from - heading))
 }
 
+/**
+ * The wind the sail and the flow views use. For now the true wind from the north (as if the
+ * boat stood still); `apparentWind` above is kept for when the boat's own speed is added back.
+ */
+export const flowWind = (): { x: number; y: number } => ({ x: 0, y: 1 })
+
 /** The angle of attack a well-trimmed sail keeps to the apparent wind. */
 export const IDEAL_ATTACK = 20
 
 /**
  * Boom angle off the centreline (0..85°) for the best trim: the sail at a steady angle to the
- * apparent wind, so sheeted in close-hauled and eased out to square on a run. In the no-go zone
+ * wind, so sheeted in close-hauled and eased out to square on a run. In the no-go zone
  * the sail can't fill: it lines up with the wind and flaps.
  */
 export function boomEase(heading: number): number {
-  const awa = apparentAngle(heading)
-  if (offWind(heading) < 35) return awa
+  const awa = offWind(heading)
+  if (awa < 35) return awa
   return Math.max(0, Math.min(85, awa - IDEAL_ATTACK))
 }
 

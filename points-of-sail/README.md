@@ -19,12 +19,13 @@ the top (north) shown by animated streaks.
   follows the boom: boom to starboard is port tack.
 
 - **Flow / Wind** (bottom): *Wind* shows the true wind as streaks from the north. *Flow* is a
-  wind tunnel round the sail: smoke streamlines in the **apparent wind** (the true wind plus the
-  wind of the boat's own speed, from a rough dinghy polar), which is what the sail feels.
+  wind tunnel round the sail: smoke streamlines in the true wind from the north. (The apparent
+  wind, adding the wind of the boat's own speed, is in `sailing.ts` but switched off for now:
+  `flowWind` returns the true wind, and the trim and CFD use it too.)
 - **Sheet** slider (or ↑ ↓): eases the sail from 0% (sheeted hard in) to 100% (95°, a little
   past square), on any point of sail; the percentage and the boom angle show beside it. Eased
   past the wind the sail luffs. **Best** (on by default) trims automatically: a steady 20° to the
-  apparent wind as you turn. The readout shows the angle of attack and the flow:
+  wind as you turn. The readout shows the angle of attack and the flow:
   - **Attached flow** (laminar, 4–27°): streamlines bend smoothly round the sail; it lifts.
   - **Stalled** (over 27°): the flow breaks away and eddies spin off the luff and leech into a
     turbulent wake. Downwind (more than 135° off the wind) the flow is drawn still instead: the
@@ -55,7 +56,7 @@ npm run build    # production build into dist/
 ## Live CFD (experimental)
 
 `src/cfd/`: a lattice Boltzmann (D2Q9, BGK) wind tunnel on the GPU (WebGL2). The tunnel is a
-grid of about 300 × 230 cells lined up with the apparent wind and drawn turned to match it,
+grid of about 300 × 230 cells lined up with the wind and drawn turned to match it,
 under the sail. Air enters at the upwind edge; the sail is a solid wall the air bounces off
 (bounce-back); smoke stripes released upwind are carried along by the simulated air, and swirl
 (vorticity) is tinted red one way and blue-grey the other. Nothing about stalling is scripted:

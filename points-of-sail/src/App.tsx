@@ -10,10 +10,9 @@ import { sailPoints, sailShape } from './sail'
 import {
   BY_THE_LEE,
   FLOW_TEXT,
-  apparentAngle,
-  apparentWind,
   boomEase,
   flowState,
+  flowWind,
   offWind,
   pointOfSail,
   tackName,
@@ -141,9 +140,9 @@ export default function App() {
       const crewTarget = -s.boomSide * 26 * hike
       s.crewX += (crewTarget - s.crewX) * (1 - Math.exp(-dt / 0.35))
 
-      // Angle of attack: between the apparent wind and the sail's chord, positive when the wind
+      // Angle of attack: between the wind and the sail's chord, positive when the wind
       // fills it from the windward side.
-      const stream = apparentWind(h)
+      const stream = flowWind()
       const sp = Math.hypot(stream.x, stream.y) || 1
       const a = { x: stream.x / sp, y: stream.y / sp }
       const shape = sailShape(s.boom, 14)
@@ -306,7 +305,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const stream = useMemo(() => apparentWind(heading), [heading])
+  const stream = useMemo(() => flowWind(), [])
   // The CFD sail: steady (flat while luffing), from the drawn boom angle.
   const cfdSail = useMemo(
     () => sailPoints(pose.boom, flow.state === 'luffing' ? 0 : 14, pose.heading, SAIL_PANELS),
@@ -379,9 +378,6 @@ export default function App() {
               <div className="mt-1 text-[11px] text-neutral-500 md:max-w-52">
                 Live CFD (experimental): simulated air at a small-model scale, so it stalls earlier than a real sail.
               </div>
-            )}
-            {mode !== 'wind' && (
-              <div className="mt-1 text-[11px] text-neutral-500">Apparent wind {Math.round(apparentAngle(heading))}° off the bow</div>
             )}
           </div>
         </div>
