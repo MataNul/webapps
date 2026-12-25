@@ -1,9 +1,18 @@
-name: Deploy Sailing Course Designer
+# Builds and publishes the whole site to GitHub Pages (https://matanul.github.io/webapps/):
+#   /                  Sailing Course Designer (kept at the root so shared links keep working)
+#   /apps/             hub listing the apps
+#   /points-of-sail/   Points of Sail visualiser
+# The file keeps its original name so the run number (the designer's build number) keeps counting.
+name: Deploy webapps
 
 on:
   push:
     branches: [main]
-    paths: ['sailing-course-designer/**', '.github/workflows/deploy-sailing-course-designer.yml']
+    paths:
+      - 'sailing-course-designer/**'
+      - 'points-of-sail/**'
+      - 'hub/**'
+      - '.github/workflows/deploy-sailing-course-designer.yml'
   workflow_dispatch:
 
 permissions:
@@ -18,22 +27,35 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: sailing-course-designer
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: sailing-course-designer/package-lock.json
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run build
+          cache-dependency-path: |
+            sailing-course-designer/package-lock.json
+            points-of-sail/package-lock.json
+
+      - name: Build Sailing Course Designer
+        working-directory: sailing-course-designer
+        run: npm ci && npm run lint && npm run build
+
+      - name: Build Points of Sail
+        working-directory: points-of-sail
+        run: npm ci && npm run lint && npm run build
+
+      - name: Assemble the site
+        run: |
+          mkdir site
+          cp -r sailing-course-designer/dist/. site/
+          mkdir site/points-of-sail site/apps
+          cp -r points-of-sail/dist/. site/points-of-sail/
+          cp -r hub/. site/apps/
+
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: sailing-course-designer/dist
+          path: site
 
   deploy:
     needs: build

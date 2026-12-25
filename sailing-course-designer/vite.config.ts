@@ -33,6 +33,9 @@ export default defineConfig(({ mode }) => {
         : VitePWA({
             registerType: 'autoUpdate',
             includeAssets: ['favicon.svg'],
+            // The other apps share this site (/apps/ hub, /points-of-sail/): the designer's
+            // offline cache must not answer for them with its own page.
+            workbox: { navigateFallbackDenylist: [/\/apps\//, /\/points-of-sail\//] },
             manifest: {
               name: 'Sailing Course Designer',
               short_name: 'Courses',
