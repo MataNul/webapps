@@ -174,8 +174,8 @@ what they are telling you.
   fade, over and over (stronger the quicker it reverses; the pace changes smoothly), and the readout says
   "astern (going backwards)".
 - The points of sail diagram is a clean ring with no fills: a hairline circle, ticks where one
-  point of sail meets the next, rough angles off the wind (≈45°, ≈90°, ≈160°), the no-go zone as a red arc with the only fill
-  (a soft red fading in toward the ring), the current point
+  point of sail meets the next, rough angles off the wind (≈45°, ≈90°, ≈160°), the no-go zone as a red arc, "Starboard tack"
+  (green) and "Port tack" (red) in the top corners, the current point
   of sail as a bold arc on the boat's side, and the names just inside,
   and the Windy particles are fewer and fainter.
 - **Debug** (button): try out visual styles. Astern: Slide (default), Pulse or Static chevrons.
