@@ -163,7 +163,6 @@ what they are telling you.
   speed the course holds (the tiller shows the helm being held, exaggerated); slow, in irons,
   the sail wins: pushing the main out swings the bow out of the wind.
 - Tiller and tiller extension: the tiller turns with the rudder; the extension swings on its
-  universal joint toward the sailor's hand, and the arm (upper arm and forearm) reaches the
-  grip by two-bone inverse kinematics, elbow bent outboard.
+  universal joint and ends at the sailor's hand, just in front of the body.
 - Turn the boat by dragging the boat, the heading line, or anywhere ahead of the bow.
 

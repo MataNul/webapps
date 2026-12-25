@@ -75,52 +75,26 @@ export function Dinghy({
 const PIVOT = { x: 0, y: 98 }
 const TILLER = 50
 const EXTENSION = 46
-const UPPER_ARM = 15
-const FOREARM = 15
-
 /**
- * Tiller and tiller extension, with the sailor's arm holding it (a little inverse kinematics):
- * the tiller turns with the rudder; the extension swings on its universal joint at the tiller's
- * tip and points at the sailor's hand; the arm is two bones from the shoulder to where the hand
- * grips the extension, with the elbow bent outboard.
+ * Tiller and tiller extension: the tiller turns with the rudder; the extension swings on its
+ * universal joint at the tiller's tip and ends at the sailor's hand, just in front of the body.
  */
 function Helm({ rudder, crewX }: { rudder: number; crewX: number }) {
   const a = (-rudder * Math.PI) / 180
   // Tiller: forward from the rudder head, turned the opposite way to the blade.
-  const joint = { x: PIVOT.x - Math.sin(a) * TILLER * -1, y: PIVOT.y - Math.cos(a) * TILLER }
-  const shoulder = { x: crewX + (crewX >= 0 ? -3 : 3), y: 44 }
-  // Where the hand wants to be: out in front of the body.
-  const want = { x: shoulder.x * 0.9, y: 22 }
-  const dx = want.x - joint.x
-  const dy = want.y - joint.y
+  const joint = { x: PIVOT.x + Math.sin(a) * TILLER, y: PIVOT.y - Math.cos(a) * TILLER }
+  // The hand: a little forward of and inboard of the sailor's centre.
+  const hand = { x: crewX * 0.75, y: 30 }
+  const dx = hand.x - joint.x
+  const dy = hand.y - joint.y
   const dist = Math.hypot(dx, dy) || 1
-  const dir = { x: dx / dist, y: dy / dist }
-  // The hand grips the extension where it reaches (at the end if the hand is further away).
-  const along = Math.max(14, Math.min(EXTENSION - 2, dist))
-  const grip = { x: joint.x + dir.x * along, y: joint.y + dir.y * along }
-  const tip = { x: joint.x + dir.x * EXTENSION, y: joint.y + dir.y * EXTENSION }
-  // Two-bone IK: elbow from the law of cosines, bent away from the centreline.
-  const sx = grip.x - shoulder.x
-  const sy = grip.y - shoulder.y
-  const d = Math.min(Math.hypot(sx, sy), UPPER_ARM + FOREARM - 0.01) || 1
-  const cosA = (UPPER_ARM ** 2 + d ** 2 - FOREARM ** 2) / (2 * UPPER_ARM * d)
-  const base = Math.atan2(sy, sx)
-  const bend = (crewX >= 0 ? -1 : 1) * Math.acos(Math.max(-1, Math.min(1, cosA)))
-  const elbow = { x: shoulder.x + Math.cos(base + bend) * UPPER_ARM, y: shoulder.y + Math.sin(base + bend) * UPPER_ARM }
-  const hand = { x: elbow.x + ((grip.x - elbow.x) / (Math.hypot(grip.x - elbow.x, grip.y - elbow.y) || 1)) * FOREARM, y: elbow.y + ((grip.y - elbow.y) / (Math.hypot(grip.x - elbow.x, grip.y - elbow.y) || 1)) * FOREARM }
+  const len = Math.min(EXTENSION, dist)
+  const tip = { x: joint.x + (dx / dist) * len, y: joint.y + (dy / dist) * len }
   return (
     <g pointerEvents="none" strokeLinecap="round" strokeLinejoin="round">
       <line x1={PIVOT.x} y1={PIVOT.y} x2={joint.x} y2={joint.y} stroke={COLORS.ink} strokeWidth={4} />
       <line x1={joint.x} y1={joint.y} x2={tip.x} y2={tip.y} stroke={COLORS.ink} strokeWidth={1.8} />
       <circle cx={joint.x} cy={joint.y} r={2.4} fill="#ffffff" stroke={COLORS.ink} strokeWidth={1.2} />
-      <polyline
-        points={`${shoulder.x},${shoulder.y} ${elbow.x},${elbow.y} ${hand.x},${hand.y}`}
-        fill="none"
-        stroke={COLORS.course}
-        strokeWidth={4}
-      />
-      <circle cx={hand.x} cy={hand.y} r={2.6} fill={COLORS.course} />
     </g>
   )
 }
-
