@@ -8,6 +8,7 @@ import { WindField } from './components/WindField'
 import { WindyLayer } from './components/WindyLayer'
 import { Telltales } from './components/Telltales'
 import { TELLTALE, telltaleAdvice } from './telltale'
+import type { Probe } from './probe'
 import { contourStreamlines, sailField, withWake, type Field } from './exactFlow'
 import { solveSail, velocity, type Vortex } from './flow'
 import { sailPoints, sailShape } from './sail'
@@ -109,6 +110,18 @@ export default function App() {
     pushRef.current = pushOut
   }, [pushOut])
   const getField = useCallback(() => sim.current.field, [])
+  // The air near the telltales: the exact flow in the Flow view, read back from the GPU in CFD.
+  const cfdProbe = useMemo<Probe>(() => ({ current: null }), [])
+  const sampleAir = useCallback(
+    (p: { x: number; y: number }) => {
+      if (modeRef.current === 'cfd') return cfdProbe.current?.(p) ?? null
+      const f = sim.current.field
+      if (modeRef.current !== 'flow' || !f) return null
+      const v = f.velAt(p, performance.now() / 1000)
+      return { x: v.x / f.speed, y: v.y / f.speed }
+    },
+    [cfdProbe],
+  )
   // How much of the boat's own speed goes into the wind the sail feels (0: the true wind alone).
   const [apparent, setApparent] = useState(0)
   const apparentRef = useRef(apparent)
@@ -399,6 +412,11 @@ export default function App() {
   }, [])
 
   const stream = useMemo(() => apparentWind(heading, pose.feel), [heading, pose.feel])
+  // Where the telltales sit (world units), for the CFD read-back; rounded so it rarely changes.
+  const telltaleAt = useMemo(() => {
+    const q = sailPoints(Math.round(pose.boom), 14, heading, 10)[3]
+    return { x: Math.round(q.x / 4) * 4, y: Math.round(q.y / 4) * 4 }
+  }, [pose.boom, heading])
   // The CFD sail: steady (flat while luffing), from the drawn boom angle.
   const cfdSail = useMemo(
     () => sailPoints(pose.boom, flow.state === 'luffing' ? 0 : 14, pose.heading, SAIL_PANELS),
@@ -433,7 +451,7 @@ export default function App() {
         >
           {mode === 'wind' && <WindField left={VIEW.x - 400} top={VIEW.y - 200} width={VIEW.w + 800} height={VIEW.h + 400} />}
 
-          {mode === 'cfd' && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} />}
+          {mode === 'cfd' && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} probe={cfdProbe} probeAt={telltaleAt} />}
           <Dinghy pose={pose} onGrab={onGrab} layer="hull" />
           {mode === 'flow' && lineStyle === 'windy' && <WindyLayer box={VIEW} getField={getField} airSpeed={AIR_SPEED} />}
           {mode === 'flow' && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} />}
@@ -453,7 +471,14 @@ export default function App() {
           <Dinghy pose={pose} onGrab={onGrab} layer="rig" />
           {/* Telltales on the sail, either side, in the boat's frame */}
           <g transform={`rotate(${pose.heading})`}>
-            <Telltales boom={pose.boom} draft={pose.draft} attack={flow.attack} luffing={flow.state === 'luffing'} />
+            <Telltales
+              boom={pose.boom}
+              draft={pose.draft}
+              attack={flow.attack}
+              luffing={flow.state === 'luffing'}
+              heading={pose.heading}
+              sample={sampleAir}
+            />
           </g>
         </svg>
         </div>
@@ -479,9 +504,9 @@ export default function App() {
             </span>
             <div className="text-neutral-600 md:max-w-52">{FLOW_TEXT[flow.state].what}</div>
             <div className="mt-1 flex items-center gap-1.5 text-[11px] text-neutral-600 md:max-w-52">
-              <span className="inline-block h-0.5 w-3 shrink-0 rounded" style={{ background: TELLTALE.windward }} />
-              <span className="inline-block h-0.5 w-3 shrink-0 rounded" style={{ background: TELLTALE.leeward }} />
-              <span>{telltaleAdvice(flow.attack, flow.state === 'luffing')}</span>
+              <span className="inline-block h-0.5 w-3 shrink-0 rounded" style={{ background: TELLTALE.port }} title="Port telltale" />
+              <span className="inline-block h-0.5 w-3 shrink-0 rounded" style={{ background: TELLTALE.starboard }} title="Starboard telltale" />
+              <span>{telltaleAdvice(flow.attack, flow.state === 'luffing', pose.boomSide)}</span>
             </div>
             {apparent > 0 && (
               <div className="mt-1 text-[11px] text-neutral-500">Apparent wind {Math.round(apparentAngle(heading, pose.feel))}° off the bow</div>

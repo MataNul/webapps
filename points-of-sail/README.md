@@ -110,12 +110,20 @@ speeds up), ×2 exaggerates it.
 
 ## Telltales
 
-A pair of telltales sits on the sail about a third of the way back from the mast: orange on the
-windward side, green on the leeward side (`src/components/Telltales.tsx`, `src/telltale.ts`).
+A pair of telltales sits on the sail about a third of the way back from the mast, one each side,
+coloured like navigation lights: **red on the port side, green on starboard**
+(`src/components/Telltales.tsx`, `src/telltale.ts`).
 
-- **Well trimmed** (attack about 9–24°): both fly straight aft along the sail, only shivering.
-- **Over-sheeted** (stalling): the leeward one drops, falls forward and wanders.
-- **Under-sheeted or pinching**: the windward one lifts away from the sail and spins.
-- **Luffing**: both flap.
+Each telltale is traced along the air actually flowing past it: in the Flow view the exact flow
+(with its churning wind shadow), in CFD the simulated air read back from the GPU round the
+telltales (`LbmTunnel.readVelocity`). Where the air is slow and churning the yarn hangs and
+wanders. So:
 
-The readout shows what they are telling you (ease the sheet, sheet in or bear away, or well trimmed).
+- **Well trimmed**: both fly straight aft along the sail.
+- **Over-sheeted**: the leeward one drops and wanders in the stalled air; sheeted right in on a
+  reach (sail across the wind) the windward one even blows forward toward the mast, where the air
+  piling up on the sail spills round the luff.
+- **Under-sheeted or pinching**: the windward one lifts.
+
+In the Wind view (no flow) they fall back to rules from the angle of attack. The readout says
+what they are telling you.
