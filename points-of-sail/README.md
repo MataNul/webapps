@@ -208,4 +208,10 @@ round, so panels, text and borders follow without separate dark classes.
 - The CFD tunnel has a sponge layer at its outflow and side edges, and well away from the sail
   (beyond about 110 cells) the air is gently eased back to the free stream, so after a stall the
   old eddies clear instead of lingering.
+- The sail is deepest 38% back from the mast, with a rounder entry at the luff and a flatter,
+  straighter exit to the leech (`camber` in `sail.ts`), and forgives a little more trim: lift holds
+  to 26° of attack and the flow stays attached to 30°. The drawn sail, the exact flow (and so the
+  Windy particles and the telltales) and the CFD tunnel all use this shape.
+- The luffing waves are gentler: smaller (3.5 units) and slower. The Windy particles drift 30%
+  slower than the air speed the flow is drawn at.
 

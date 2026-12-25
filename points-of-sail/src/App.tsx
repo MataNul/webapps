@@ -397,7 +397,7 @@ export default function App() {
           if (s.shedClock <= 0) {
             // Alternately off the luff (leeward side) and the leech, like a vortex street.
             const total = bound.reduce((t, v) => t + v.g, 0)
-            const severity = Math.max(0.45, Math.min(1, (attack - 27) / 25))
+            const severity = Math.max(0.45, Math.min(1, (attack - 30) / 25))
             const g = 150 * sp * severity * (0.75 + Math.random() * 0.5)
             const from = s.shedLuff
               ? { x: pts[1].x + lee.x * 8, y: pts[1].y + lee.y * 8 }
@@ -626,7 +626,7 @@ export default function App() {
           <Dinghy pose={pose} onGrab={onGrab} layer="hull" />
           {/* The simulated air over the hull, under the rig, so the boom and sail stay clear. */}
           {mode === 'cfd' && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} probe={cfdProbe} probeAt={telltaleAt} />}
-          {mode === 'flow' && lineStyle === 'windy' && <WindyLayer box={VIEW} getField={getField} airSpeed={AIR_SPEED} />}
+          {mode === 'flow' && lineStyle === 'windy' && <WindyLayer box={VIEW} getField={getField} airSpeed={AIR_SPEED * 0.7} />}
           {mode === 'flow' && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} />}
           {/* The diagram over the flow, so its names stay readable. */}
           <PointsOfSailDiagram radius={RING} current={pos.name} side={wrap(heading) >= 0 ? 1 : -1} />

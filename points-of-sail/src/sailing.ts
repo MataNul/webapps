@@ -34,13 +34,16 @@ export const pointOfSail = (heading: number) => {
 
 /**
  * Sail force coefficients by angle of attack (degrees), for a single soft sail: lift rises to
- * about 1.4 at 22°, then the sail stalls and works more like a flat plate (lift falls, drag
+ * about 1.4 at 22° and holds there to 26° (the sail's deep entry and flat exit forgive a little
+ * oversheeting), then it stalls and works more like a flat plate (lift falls, drag
  * grows to about 1.3 square to the wind). Luffing or backed (attack ≤ 0): no useful force.
  */
 export function sailCoefficients(attack: number): { lift: number; drag: number } {
   if (attack <= 0) return { lift: 0, drag: 0.05 }
   const a = (attack * Math.PI) / 180
   if (attack <= 22) return { lift: 1.4 * (attack / 22), drag: 0.05 + 0.25 * (attack / 22) ** 2 }
+  // The deep entry and flat exit keep the air attached a few degrees longer: lift holds to 26°.
+  if (attack <= 26) return { lift: 1.4, drag: 0.3 + 0.03 * (attack - 22) }
   return { lift: Math.max(0, 1.1 * Math.sin(2 * a)), drag: 0.1 + 1.2 * Math.sin(a) ** 2 }
 }
 
@@ -104,7 +107,7 @@ export function flowState(attack: number): FlowState {
   // Wind on the wrong side of the sail, from the luff (from the leech is sailing by the lee).
   if (attack < -6 && attack > -90) return 'backed'
   if (attack < 4) return 'luffing'
-  if (attack <= 27) return 'attached'
+  if (attack <= 30) return 'attached'
   return 'stalled'
 }
 

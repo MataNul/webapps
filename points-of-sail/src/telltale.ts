@@ -7,9 +7,9 @@ export function telltaleState(attack: number, luffing: boolean) {
   if (luffing) return { lift: 1, stall: 0.6 }
   return {
     // Under-sheeted (or pinching): the air no longer meets the luff on the windward side.
-    lift: Math.max(0, Math.min(1, (9 - attack) / 7)),
+    lift: Math.max(0, Math.min(1, (8 - attack) / 6)),
     // Over-sheeted: the air breaks away from the leeward side.
-    stall: Math.max(0, Math.min(1, (attack - 24) / 10)),
+    stall: Math.max(0, Math.min(1, (attack - 27) / 10)),
   }
 }
 
