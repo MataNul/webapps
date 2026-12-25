@@ -46,7 +46,9 @@ export function sailCoefficients(attack: number): { lift: number; drag: number }
  * Boat speed (share of the wind speed) the forward drive can hold against the water: speed
  * grows with the square root of the drive, scaled so a well-trimmed beam reach makes about 0.6.
  */
-export const speedFromDrive = (drive: number) => Math.min(1, 0.526 * Math.sqrt(Math.max(0, drive)))
+export const speedFromDrive = (drive: number) =>
+  // A backed sail drives the boat astern, slowly.
+  drive >= 0 ? Math.min(1, 0.526 * Math.sqrt(drive)) : Math.max(-0.2, -0.526 * Math.sqrt(-drive))
 
 /** Wind speed (knots) the readout assumes, to show the boat speed in knots. */
 export const WIND_KNOTS = 12
@@ -89,7 +91,7 @@ export function boomEase(heading: number, speed = 0): number {
   return Math.max(0, Math.min(85, Math.max(awa - IDEAL_ATTACK, Math.min(awa, 8))))
 }
 
-export type FlowState = 'luffing' | 'attached' | 'stalled'
+export type FlowState = 'luffing' | 'attached' | 'stalled' | 'backed'
 
 /**
  * How the air flows over the sail, from its angle of attack: too small (or the wind on the
@@ -97,6 +99,8 @@ export type FlowState = 'luffing' | 'attached' | 'stalled'
  * the sail lifts; too much and it stalls, breaking away into a turbulent wake.
  */
 export function flowState(attack: number): FlowState {
+  // Wind on the wrong side of the sail, from the luff (from the leech is sailing by the lee).
+  if (attack < -6 && attack > -90) return 'backed'
   if (attack < 4) return 'luffing'
   if (attack <= 27) return 'attached'
   return 'stalled'
@@ -106,6 +110,7 @@ export const FLOW_TEXT: Record<FlowState, { name: string; what: string }> = {
   luffing: { name: 'Luffing', what: 'Sail flapping, no drive. Sheet in.' },
   attached: { name: 'Attached flow', what: 'Smooth (laminar) flow round the sail: it lifts.' },
   stalled: { name: 'Stalled', what: 'Flow breaks away into a turbulent wake.' },
+  backed: { name: 'Backed', what: 'Wind on the wrong side: the sail fills backwards and pushes the boat back.' },
 }
 
 /**

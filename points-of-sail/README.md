@@ -127,3 +127,17 @@ wanders. So:
 
 In the Wind view (no flow) they fall back to rules from the angle of attack. The readout says
 what they are telling you.
+
+## Backed sail and helm
+
+- **Backed**: when the wind gets on the wrong side of the sail (from the luff), for example
+  pushing the boom out past the wind with **Push out**, the sail backfills: its belly pops
+  through to the other side, the flow state reads Backed with a negative angle of attack, and
+  the force drives the boat slowly astern.
+- **Helm** (toggle): the sail's turning moment on the boat. The sail force is drawn as an arrow
+  from its centre of effort (about 40% back along the sail), with a dashed lever to the
+  daggerboard (the centre of lateral resistance). The curved arrow round the boat shows the yaw
+  moment, force × lever: red **weather helm** (the bow is pushed into the wind), blue **lee
+  helm** (pushed away), sized by its strength. Backing the main gives strong lee helm, which is
+  how pushing the boom out turns the bow away. Heel, crew weight and hull shape, which add to
+  a real boat's helm, are left out.

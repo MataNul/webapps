@@ -6,6 +6,8 @@ import { FlowField, type Wake } from './components/FlowField'
 import { PointsOfSailDiagram } from './components/PointsOfSailDiagram'
 import { WindField } from './components/WindField'
 import { WindyLayer } from './components/WindyLayer'
+import { HelmLayer } from './components/HelmLayer'
+import { helmTendency, LEE_COLOR } from './helm'
 import { Telltales } from './components/Telltales'
 import { TELLTALE, telltaleAdvice } from './telltale'
 import type { Probe } from './probe'
@@ -41,6 +43,9 @@ const GYBE_TIME = 0.09
 const RUDDER_TIME = 0.15
 /** Seconds for the boat to get most of the way to the speed its sail can hold. */
 const SPEED_TIME = 1.8
+/** Centre of lateral resistance: the daggerboard (boat units). */
+const CLR = { x: 0, y: -11 }
+type Pt = { x: number; y: number }
 
 /** Screen units per second the air moves at true wind speed (for the eddies and the smoke). */
 const AIR_SPEED = 130
@@ -69,7 +74,9 @@ const DOWNWIND = 135
 export default function App() {
   const [heading, setHeading] = useState(60)
   const headingRef = useRef(heading)
-  const [pose, setPose] = useState<DinghyPose & { boomSide: number; boatV: number; feel: number }>({
+  const [pose, setPose] = useState<
+    DinghyPose & { boomSide: number; boatV: number; feel: number; helm: { ce: Pt; clr: Pt; force: Pt; moment: number } }
+  >({
     heading,
     boom: 30,
     draft: 14,
@@ -78,6 +85,7 @@ export default function App() {
     boomSide: 1,
     boatV: 0.45,
     feel: 0,
+    helm: { ce: { x: 0, y: 0 }, clr: { x: 0, y: 0 }, force: { x: 0, y: 0 }, moment: 0 },
   })
   const [flash, setFlash] = useState<{ text: string; key: number } | null>(null)
   const svgRef = useRef<SVGSVGElement>(null)
@@ -105,6 +113,7 @@ export default function App() {
   // Pushing the boom out by hand: it stays out at the sheet setting even where the wind would
   // swing it in (backing the sail).
   const [pushOut, setPushOut] = useState(false)
+  const [showHelm, setShowHelm] = useState(false)
   const pushRef = useRef(pushOut)
   useEffect(() => {
     pushRef.current = pushOut
@@ -163,6 +172,8 @@ export default function App() {
     flowKey: '',
     flowClock: 0,
     boatV: 0.45,
+    fill: 1,
+    force: { x: 0, y: 0 },
     field: null as (Field & { velAt: (p: { x: number; y: number }, t: number) => { x: number; y: number } }) | null,
     lines: [] as string[],
   })
@@ -240,19 +251,32 @@ export default function App() {
       // and the part of that pointing along the heading drives the boat. It speeds up or slows
       // towards the speed that drive can hold, over a couple of seconds.
       {
-        const co = state === 'luffing' ? { lift: 0, drag: 0.05 } : sailCoefficients(attack)
+        const backed = state === 'backed'
+        const co = state === 'luffing' ? { lift: 0, drag: 0.05 } : sailCoefficients(Math.abs(attack))
         const q = sp * sp
         const perp = { x: -a.y, y: a.x }
-        const toLee = perp.x * lee.x + perp.y * lee.y >= 0 ? 1 : -1
+        // Lift pushes to the side the air fills the sail from: the other way when backed.
+        const toLee = (perp.x * lee.x + perp.y * lee.y >= 0 ? 1 : -1) * (backed ? -1 : 1)
         const fx = (co.lift * perp.x * toLee + co.drag * a.x) * q
         const fy = (co.lift * perp.y * toLee + co.drag * a.y) * q
         const drive = fx * Math.sin(rad) - fy * Math.cos(rad)
+        // Yaw: the sail force at its centre of effort, about the daggerboard (eased, as the
+        // forces jump when the flow state changes).
+        const ease = 1 - Math.exp(-dt / 0.2)
+        s.force.x += (fx - s.force.x) * ease
+        s.force.y += (fy - s.force.y) * ease
         s.boatV += (speedFromDrive(drive) - s.boatV) * (1 - Math.exp(-dt / SPEED_TIME))
       }
 
       // Sail draft: full to leeward when drawing; flapping when luffing.
       const luffing = state === 'luffing'
-      const draft = luffing ? Math.sin(s.t * 22) * 4 : 14
+      // Backed: the wind fills it from the other side and the belly pops through.
+      s.fill += ((state === 'backed' ? -1 : 1) - s.fill) * (1 - Math.exp(-dt / 0.15))
+      const draft = luffing ? Math.sin(s.t * 22) * 4 : 14 * s.fill
+
+      const ce = sailPoints(s.boom, draft, h, 10)[4]
+      const clr = rot(CLR)
+      const moment = (ce.x - clr.x) * s.force.y - (ce.y - clr.y) * s.force.x
 
       // Wind tunnel: eddies shed off a stalled sail, then streamlines through the flow.
       if (modeRef.current === 'flow') {
@@ -343,7 +367,17 @@ export default function App() {
       }
 
       setPose((p) => {
-        const next = { heading: h, boom: s.boom, draft, rudder: s.rudder, crewX: s.crewX, boomSide: s.boomSide, boatV: s.boatV, feel }
+        const next = {
+          heading: h,
+          boom: s.boom,
+          draft,
+          rudder: s.rudder,
+          crewX: s.crewX,
+          boomSide: s.boomSide,
+          boatV: s.boatV,
+          feel,
+          helm: { ce, clr, force: { ...s.force }, moment },
+        }
         const still =
           !luffing &&
           p.heading === next.heading &&
@@ -351,6 +385,8 @@ export default function App() {
           Math.abs(p.boatV - next.boatV) < 0.0005 &&
           Math.abs(p.feel - next.feel) < 0.0005 &&
           Math.abs(p.boom - next.boom) < 0.01 &&
+          Math.abs(p.draft - next.draft) < 0.01 &&
+          Math.abs(p.helm.moment - next.helm.moment) < 0.05 &&
           Math.abs(p.rudder - next.rudder) < 0.01 &&
           Math.abs(p.crewX - next.crewX) < 0.01
         return still ? p : next
@@ -469,6 +505,7 @@ export default function App() {
           <line x1={0} y1={0} x2={marker.x} y2={marker.y} stroke={COLORS.course} strokeOpacity={0.35} strokeDasharray="4 5" pointerEvents="none" />
           <circle cx={marker.x} cy={marker.y} r={6} fill={COLORS.course} pointerEvents="none" />
           <Dinghy pose={pose} onGrab={onGrab} layer="rig" />
+          {showHelm && <HelmLayer {...pose.helm} heading={wrap(pose.heading)} />}
           {/* Telltales on the sail, either side, in the boat's frame */}
           <g transform={`rotate(${pose.heading})`}>
             <Telltales
@@ -500,7 +537,7 @@ export default function App() {
             </span>
             <span className="text-neutral-600">
               {' '}
-              · attack {Math.round(Math.max(0, flow.attack))}°
+              · attack {Math.round(flow.state === 'backed' ? flow.attack : Math.max(0, flow.attack))}°
             </span>
             <div className="text-neutral-600 md:max-w-52">{FLOW_TEXT[flow.state].what}</div>
             <div className="mt-1 flex items-center gap-1.5 text-[11px] text-neutral-600 md:max-w-52">
@@ -508,6 +545,20 @@ export default function App() {
               <span className="inline-block h-0.5 w-3 shrink-0 rounded" style={{ background: TELLTALE.starboard }} title="Starboard telltale" />
               <span>{telltaleAdvice(flow.attack, flow.state === 'luffing', pose.boomSide)}</span>
             </div>
+            {showHelm && (
+              <div className="mt-1 text-[11px] md:max-w-52">
+                {(() => {
+                  const t = helmTendency(pose.helm.moment, wrap(pose.heading))
+                  return t === 'balanced' ? (
+                    <span className="text-neutral-600">Balanced helm: no turning from the sail</span>
+                  ) : (
+                    <span style={{ color: t === 'weather' ? COLORS.course : LEE_COLOR }}>
+                      {t === 'weather' ? 'Weather helm: the sail turns the bow into the wind' : 'Lee helm: the sail pushes the bow away from the wind'}
+                    </span>
+                  )
+                })()}
+              </div>
+            )}
             {apparent > 0 && (
               <div className="mt-1 text-[11px] text-neutral-500">Apparent wind {Math.round(apparentAngle(heading, pose.feel))}° off the bow</div>
             )}
@@ -627,6 +678,15 @@ export default function App() {
               className={`rounded-md border px-2 py-1 font-medium ${pushOut ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`}
             >
               Push out
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowHelm((v) => !v)}
+              aria-pressed={showHelm}
+              title="Show the sail's turning moment on the boat (weather or lee helm)"
+              className={`rounded-md border px-2 py-1 font-medium ${showHelm ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`}
+            >
+              Helm
             </button>
             <label className="flex items-center gap-2" title="How much of the boat's own speed the sail feels as wind: 0 is the true wind alone, 1 the real apparent wind">
               <span className="font-medium">Apparent</span>

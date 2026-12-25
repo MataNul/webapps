@@ -20,6 +20,7 @@ export function telltaleAdvice(attack: number, luffing: boolean, boomSide: numbe
   const lee = boomSide > 0 ? 'green' : 'red'
   const wind = boomSide > 0 ? 'red' : 'green'
   if (luffing) return 'Both telltales flapping: sheet in or bear away'
+  if (attack < -6 && attack > -90) return 'Sail backed: let the boom come in'
   if (stall > 0.3) return `Leeward (${lee}) telltale stalling: ease the sheet`
   if (lift > 0.3) return `Windward (${wind}) telltale lifting: sheet in or bear away`
   return 'Both telltales streaming: well trimmed'
