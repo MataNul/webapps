@@ -116,8 +116,8 @@ coloured like navigation lights: **red on the port side, green on starboard**
 
 Each telltale is traced along the air actually flowing past it: in the Flow view the exact flow
 (with its churning wind shadow), in CFD the simulated air read back from the GPU round the
-telltales (`LbmTunnel.readVelocity`). Where the air is slow and churning the yarn hangs and
-wanders. So:
+telltales (`LbmTunnel.readVelocity`). Where the air is slow and churning the yarn wanders.
+Both yarns are always the same length. So:
 
 - **Well trimmed**: both fly straight aft along the sail.
 - **Over-sheeted**: the leeward one drops and wanders in the stalled air; sheeted right in on a

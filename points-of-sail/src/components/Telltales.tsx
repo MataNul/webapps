@@ -47,7 +47,8 @@ function trace({ boom, draft, attack, luffing, heading, sample }: Props, t: numb
     const angles: number[] = []
     let p = root
     let out = `M ${root.x.toFixed(1)} ${root.y.toFixed(1)}`
-    let len = length
+    // Both yarns are the same length, whatever the air does.
+    const len = length
     for (let i = 0; i < SEGMENTS; i++) {
       const f = (i + 1) / SEGMENTS
       const wave = Math.sin(t * speed - i * 0.8 + phase) + 0.5 * Math.sin(t * speed * 1.7 - i * 1.3 + phase * 2)
@@ -63,7 +64,6 @@ function trace({ boom, draft, attack, luffing, heading, sample }: Props, t: numb
         // Slow, churning air: the yarn hangs and wanders.
         const slack = Math.max(0, Math.min(1, 1 - r / 0.55))
         ang = flowAng + (1.5 + 70 * slack) * wave * f
-        if (i === 0) len = length * (1 - 0.4 * slack)
       }
       // Ease toward the new angle so read-back steps don't make it twitch.
       const last = prev[i]
@@ -85,7 +85,7 @@ function trace({ boom, draft, attack, luffing, heading, sample }: Props, t: numb
   // Fallback rules: windward lifts away and spins when under-sheeted; leeward drops and wanders
   // when over-sheeted.
   const windward = tail(0, -1, lift * 75, 1 + lift * 45, 9 + lift * 10, LENGTH, 0)
-  const lee = tail(1, 1, stall * 120, 1 + stall * 40, 7 - stall * 3, LENGTH * (1 - 0.45 * stall), 1.7)
+  const lee = tail(1, 1, stall * 120, 1 + stall * 40, 7 - stall * 3, LENGTH, 1.7)
 
   // Which side of the boat the leeward telltale is on (boat frame: starboard is +x).
   return { windward, leeward: lee, at, leeIsStarboard: nrm.x >= 0 }
