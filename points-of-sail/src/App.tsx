@@ -321,7 +321,8 @@ export default function App() {
       // Backed: the wind fills it from the other side and the belly pops through.
       s.fill += ((state === 'backed' ? -1 : 1) - s.fill) * (1 - Math.exp(-dt / 0.15))
       // The luff starts to flutter, then the whole sail flaps.
-      const draft = 14 * s.fill * (1 - luff) + Math.sin(s.t * 22) * 4 * luff
+      // The belly empties as it luffs; the flapping itself is a wave through the cloth (sailCurve).
+      const draft = 14 * s.fill * (1 - luff)
 
       const ce = sailPoints(s.boom, draft, h, 10, s.boomSide)[4]
       const clr = rot(CLR)
@@ -446,6 +447,8 @@ export default function App() {
           heading: h,
           boom: s.boom,
           draft,
+          flutter: luff,
+          wave: s.t,
           rudder: s.rudder,
           crewX: s.crewX,
           boomSide: s.boomSide,
@@ -617,6 +620,8 @@ export default function App() {
             <Telltales
               boom={pose.boom}
               boomSide={pose.boomSide}
+              flutter={pose.flutter ?? 0}
+              wave={pose.wave ?? 0}
               draft={pose.draft}
               attack={flow.attack}
               luffing={flow.state === 'luffing'}

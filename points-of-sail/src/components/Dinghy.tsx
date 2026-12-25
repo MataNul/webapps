@@ -1,4 +1,4 @@
-import { sailShape } from '../sail'
+import { sailCurve, sailShape } from '../sail'
 import { COLORS } from '../theme'
 
 /** Boat units: bow at y = -100, transom at y = +100 (bow up), starboard to the right (+x). */
@@ -22,6 +22,9 @@ export type DinghyPose = {
   crewX: number
   /** Side the sail fills to (+1 starboard); defaults to the side the boom is angled to. */
   boomSide?: number
+  /** How much the sail luffs (0..1) and the time for its wave (seconds). */
+  flutter?: number
+  wave?: number
 }
 
 /**
@@ -40,8 +43,9 @@ export function Dinghy({
 }) {
   const hull = layer !== 'rig'
   const rig = layer !== 'hull'
-  const { mast: MAST, ctrl, end } = sailShape(pose.boom, pose.draft, pose.boomSide)
-  const sail = `M ${MAST.x} ${MAST.y} Q ${ctrl.x} ${ctrl.y} ${end.x} ${end.y}`
+  const { mast: MAST, end } = sailShape(pose.boom, pose.draft, pose.boomSide)
+  const curve = sailCurve(pose.boom, pose.draft, pose.boomSide ?? (pose.boom >= 0 ? 1 : -1), pose.flutter ?? 0, pose.wave ?? 0)
+  const sail = 'M ' + curve.map((p) => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' L ')
   return (
     <g transform={`rotate(${pose.heading})`} onPointerDown={onGrab} style={{ cursor: 'grab', touchAction: 'none' }}>
       {hull && (<>

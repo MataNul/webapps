@@ -33,3 +33,26 @@ export function sailPoints(boom: number, draft: number, heading: number, count: 
     return { x: x * c - y * s, y: x * s + y * c }
   })
 }
+
+/**
+ * The drawn sail (boat units, `count + 1` points luff to leech): the steady curve, plus, when it
+ * luffs, a wave running from luff to leech. `flutter` 0..1 is how much it luffs, `phase` the
+ * time (seconds). The wave is strongest mid-sail and dies away at the mast and the boom end.
+ */
+export function sailCurve(boom: number, draft: number, side: number, flutter = 0, phase = 0, count = 28): Point[] {
+  const { mast, ctrl, end } = sailShape(boom, draft, side)
+  const a = (boom * Math.PI) / 180
+  // Normal to the boom (either way: the wave crosses from side to side).
+  const n = { x: Math.cos(a), y: -Math.sin(a) }
+  return Array.from({ length: count + 1 }, (_, i) => {
+    const k = i / count
+    const x = (1 - k) ** 2 * mast.x + 2 * (1 - k) * k * ctrl.x + k * k * end.x
+    const y = (1 - k) ** 2 * mast.y + 2 * (1 - k) * k * ctrl.y + k * k * end.y
+    if (flutter <= 0) return { x, y }
+    const envelope = Math.sin(Math.PI * k) ** 0.8
+    // Two waves travelling aft, a long one and a quicker ripple, for a cloth-like flap.
+    const wave = Math.sin(2 * Math.PI * (1.3 * k - 2.6 * phase)) + 0.35 * Math.sin(2 * Math.PI * (3.1 * k - 5.3 * phase) + 1.1)
+    const off = flutter * 5.5 * envelope * wave
+    return { x: x + n.x * off, y: y + n.y * off }
+  })
+}

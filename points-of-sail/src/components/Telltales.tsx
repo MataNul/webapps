@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { sailShape, type Point } from '../sail'
+import { sailCurve, sailShape, type Point } from '../sail'
 import { TELLTALE, telltaleState } from '../telltale'
 import { COLORS } from '../theme'
 
@@ -11,6 +11,8 @@ const SEGMENTS = 9
 type Props = {
   boom: number
   boomSide: number
+  flutter: number
+  wave: number
   draft: number
   attack: number
   luffing: boolean
@@ -19,14 +21,14 @@ type Props = {
 }
 
 /** Trace both telltales for time `t`, easing from the angles in `smooth` (updated in place). */
-function trace({ boom, boomSide, draft, attack, luffing, heading, sample }: Props, t: number, smooth: number[][]) {
-  const { mast, ctrl, end, leeward } = sailShape(boom, draft, boomSide)
-  const k = AT
-  const at = {
-    x: (1 - k) ** 2 * mast.x + 2 * (1 - k) * k * ctrl.x + k * k * end.x,
-    y: (1 - k) ** 2 * mast.y + 2 * (1 - k) * k * ctrl.y + k * k * end.y,
-  }
-  const d = { x: 2 * (1 - k) * (ctrl.x - mast.x) + 2 * k * (end.x - ctrl.x), y: 2 * (1 - k) * (ctrl.y - mast.y) + 2 * k * (end.y - ctrl.y) }
+function trace({ boom, boomSide, flutter, wave, draft, attack, luffing, heading, sample }: Props, t: number, smooth: number[][]) {
+  const { leeward } = sailShape(boom, draft, boomSide)
+  // On the drawn sail (waves and all) so the telltales ride the cloth.
+  const N = 40
+  const curve = sailCurve(boom, draft, boomSide, flutter, wave, N)
+  const i0 = Math.round(AT * N)
+  const at = curve[i0]
+  const d = { x: curve[i0 + 1].x - curve[i0 - 1].x, y: curve[i0 + 1].y - curve[i0 - 1].y }
   const dl = Math.hypot(d.x, d.y) || 1
   const tan = { x: d.x / dl, y: d.y / dl }
   // Normal to the sail here, pointing to leeward.

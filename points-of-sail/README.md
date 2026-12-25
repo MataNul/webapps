@@ -146,7 +146,9 @@ what they are telling you.
 
 - Heading up past close-hauled into the no-go zone (from 40° to 32° off the wind), or easing the
   sheet until the wind meets the sail edge-on, the sail starts to luff gradually: the luff
-  flutters, then the whole sail flaps, and its lift fades. Sheeted hard in, the boom stays put.
+  flutters, then the whole sail flaps, and its lift fades. The flapping is drawn as waves running
+  through the cloth from luff to leech (`sailCurve` in `src/sail.ts`), strongest mid-sail; the
+  telltales sit on that same curve, so they ride the waves. Sheeted hard in, the boom stays put.
 - The boat carries its way: it slows more gently (about 4.5 s) than it speeds up, so it carries
   through a tack.
 - The sail always fills to the side the boom belongs to, even with the boom on the centreline.
