@@ -37,7 +37,7 @@ export function CfdLayer({
 }: {
   sail: Point[]
   stream: Point
-  onFail: () => void
+  onFail: (reason: string) => void
   /** Filled with a sampler of the simulated air near `probeAt` (world units), time-averaged. */
   probe?: Probe
   probeAt?: Point
@@ -54,9 +54,16 @@ export function CfdLayer({
   useEffect(() => {
     const sim = LbmTunnel.create(canvas.current!, NX, NY)
     if (!sim) {
-      onFail()
+      onFail(LbmTunnel.lastError || 'could not start')
       return
     }
+    // The GPU gave up (driver reset, out of memory): say so rather than leave a blank tunnel.
+    const lost = (e: Event) => {
+      e.preventDefault()
+      onFail('the GPU reset the graphics context')
+    }
+    const el = canvas.current!
+    el.addEventListener('webglcontextlost', lost)
     let frame = 0
     let count = 0
     let ink = inkRgb().map((c) => c / 255) as [number, number, number]
@@ -124,6 +131,7 @@ export function CfdLayer({
     frame = requestAnimationFrame(tick)
     return () => {
       cancelAnimationFrame(frame)
+      el.removeEventListener('webglcontextlost', lost)
       if (probe) probe.current = null
       sim.dispose()
     }

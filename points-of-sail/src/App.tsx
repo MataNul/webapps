@@ -203,7 +203,10 @@ export default function App() {
     lineStyleRef.current = showFlow ? lineStyle : 'none'
   }, [lineStyle, showFlow])
   const [cfdOk, setCfdOk] = useState(() => cfdSupported())
-  const cfdFailed = useCallback(() => {
+  // Why the CFD turned itself off, if it did (shown under the quick toggles).
+  const [cfdError, setCfdError] = useState('')
+  const cfdFailed = useCallback((reason: string) => {
+    setCfdError(reason)
     setCfdOk(false)
     setMode('flow')
   }, [])
@@ -829,6 +832,7 @@ export default function App() {
             </button>
           ))}
       </div>
+      {cfdError && <div className="max-w-44 text-[10px] leading-tight text-red-700">CFD stopped: {cfdError}</div>}
       <div className="flex gap-1 landscape:flex-col" role="group" aria-label="Overlays">
         <span className="self-center text-[10px] font-semibold tracking-wider text-neutral-500 uppercase landscape:self-start short:hidden">Show</span>
         <button type="button" onClick={() => setShowForces((v) => !v)} aria-pressed={showForces} title="Physics: the sail's and the daggerboard's forces, leeway, thrust and drag" aria-label="Physics" className={quickBtn(showForces)}>

@@ -5,59 +5,25 @@ in vec2 pos;
 void main() { gl_Position = vec4(pos, 0.0, 1.0); }
 `
 
-/** The sail as a polyline (grid coordinates), and the distance to it. */
-const SAIL = `
+/** Solid cells: within a cell of the sail polyline (grid coordinates). */
+export const MASK = `#version 300 es
+precision highp float;
 uniform vec2 uSail[17];
 uniform int uSailN;
+out vec4 o;
 float segDist(vec2 p, vec2 a, vec2 b) {
   vec2 ab = b - a;
   float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
   return length(p - a - ab * t);
 }
-float sailDist(vec2 p) {
+void main() {
+  vec2 p = gl_FragCoord.xy;
   float d = 1e9;
   for (int i = 0; i < 16; i++) {
     if (i + 1 >= uSailN) break;
     d = min(d, segDist(p, uSail[i], uSail[i + 1]));
   }
-  return d;
-}
-`
-
-/**
- * Solid cells (within a cell of the sail polyline), and for each fluid cell, how far along each
- * of its 8 links to a solid neighbour the sail's surface lies (0..1; 0 for no wall), from the
- * distance at either end. Worked out once a frame here, so the step itself has no loops over
- * the sail (some drivers unroll nested loops into a shader too big to compile in time).
- */
-export const MASK = `#version 300 es
-precision highp float;
-${SAIL}
-const vec2 D[8] = vec2[8](vec2(1,0), vec2(0,1), vec2(-1,0), vec2(0,-1), vec2(1,1), vec2(-1,1), vec2(-1,-1), vec2(1,-1));
-layout(location = 0) out vec4 o;
-layout(location = 1) out vec4 q0;
-layout(location = 2) out vec4 q1;
-void main() {
-  vec2 a = gl_FragCoord.xy;
-  // One pass over the sail for the cell and its 8 neighbours (no nested loops).
-  float da = 1e9;
-  vec4 d0 = vec4(1e9), d1 = vec4(1e9);
-  for (int s = 0; s < 16; s++) {
-    if (s + 1 >= uSailN) break;
-    vec2 u = uSail[s], v = uSail[s + 1];
-    da = min(da, segDist(a, u, v));
-    d0 = min(d0, vec4(segDist(a + D[0], u, v), segDist(a + D[1], u, v), segDist(a + D[2], u, v), segDist(a + D[3], u, v)));
-    d1 = min(d1, vec4(segDist(a + D[4], u, v), segDist(a + D[5], u, v), segDist(a + D[6], u, v), segDist(a + D[7], u, v)));
-  }
-  bool solid = da < 1.0;
-  float q[8];
-  for (int i = 0; i < 8; i++) {
-    float db = i < 4 ? d0[i] : d1[i - 4];
-    q[i] = !solid && db < 1.0 ? clamp((da - 1.0) / max(da - db, 1e-4), 0.05, 1.0) : 0.0;
-  }
-  o = vec4(solid ? 1.0 : 0.0, 0.0, 0.0, 1.0);
-  q0 = vec4(q[0], q[1], q[2], q[3]);
-  q1 = vec4(q[4], q[5], q[6], q[7]);
+  o = vec4(d < 1.0 ? 1.0 : 0.0, 0.0, 0.0, 1.0);
 }
 `
 
@@ -95,8 +61,6 @@ precision highp float;
 precision highp int;
 ${COMMON}
 uniform sampler2D uMask;
-uniform sampler2D uQ0;
-uniform sampler2D uQ1;
 uniform vec2 uU;
 uniform float uOmega;
 uniform float uStripe;
@@ -129,18 +93,7 @@ void main() {
     ivec2 q = p - C[i];
     // Outflow edge: zero gradient (the air just leaves); other edges: the free stream.
     if (!inside(q)) f[i] = q.x >= uSize.x ? fget(ivec2(uSize.x - 2, clamp(q.y, 0, uSize.y - 1)), i) : feq(i, 1.0, uU);
-    else if (texelFetch(uMask, q, 0).r > 0.5) {
-      // Bounce-back off the sail, with the wall where it really is along the link (interpolated,
-      // Bouzidi): the sail's surface moves smoothly as it turns, not a cell at a time, so the
-      // flow doesn't jump about with how the sail happens to sit on the grid.
-      int j = OPP[i];
-      float qf = j < 5 ? texelFetch(uQ0, p, 0)[j - 1] : texelFetch(uQ1, p, 0)[j - 5];
-      if (qf <= 0.0) qf = 0.5;
-      float fo = fget(p, j);
-      ivec2 pp = p + C[i];
-      if (qf < 0.5) f[i] = inside(pp) && texelFetch(uMask, pp, 0).r < 0.5 ? 2.0 * qf * fo + (1.0 - 2.0 * qf) * fget(pp, j) : fo;
-      else f[i] = fo / (2.0 * qf) + (2.0 * qf - 1.0) / (2.0 * qf) * fget(p, i);
-    }
+    else if (texelFetch(uMask, q, 0).r > 0.5) f[i] = fget(p, OPP[i]);
     else f[i] = fget(q, i);
   }
   float rho = 0.0; vec2 m = vec2(0.0);

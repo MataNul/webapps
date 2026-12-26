@@ -358,4 +358,7 @@ round, so panels, text and borders follow without separate dark classes.
   Where the wall lies along each link is worked out once a frame in the mask pass (stored in two
   small textures), not in the step: a bisection over the sail inside the step shader was too big
   for some drivers (Chrome on Windows) to compile, which froze the page and dropped CFD from the menu.
+  (Since rolled back: the interpolated bounce-back still crashed CFD on at least one real GPU, so
+  the tunnel is back on the plain bounce-back shaders that ran before; the matched angle stays.
+  If CFD stops now, the reason shows under the quick toggles, including a GPU context reset.)
 
