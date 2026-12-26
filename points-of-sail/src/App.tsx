@@ -9,6 +9,7 @@ import { WindField } from './components/WindField'
 import { WindyLayer } from './components/WindyLayer'
 import { Sternway, type SternwayStyle } from './components/Sternway'
 import { ChordLayer } from './components/ChordLayer'
+import { ForcesLayer } from './components/ForcesLayer'
 import { HelmLayer } from './components/HelmLayer'
 import { helmTendency, LEE_COLOR } from './helm'
 import { Telltales } from './components/Telltales'
@@ -87,7 +88,7 @@ export default function App() {
   const [heading, setHeading] = useState(60)
   const headingRef = useRef(heading)
   const [pose, setPose] = useState<
-    DinghyPose & { boomSide: number; boatV: number; accel: number; feel: number; helm: { ce: Pt; clr: Pt; force: Pt; moment: number } }
+    DinghyPose & { boomSide: number; boatV: number; accel: number; feel: number; helm: { ce: Pt; clr: Pt; force: Pt; moment: number; hold: number } }
   >({
     heading,
     boom: 30,
@@ -98,7 +99,7 @@ export default function App() {
     boatV: 0.45,
     accel: 0,
     feel: 0,
-    helm: { ce: { x: 0, y: 0 }, clr: { x: 0, y: 0 }, force: { x: 0, y: 0 }, moment: 0 },
+    helm: { ce: { x: 0, y: 0 }, clr: { x: 0, y: 0 }, force: { x: 0, y: 0 }, moment: 0, hold: 0 },
   })
   const [flash, setFlash] = useState<{ text: string; key: number } | null>(null)
   const svgRef = useRef<SVGSVGElement>(null)
@@ -128,6 +129,7 @@ export default function App() {
   const [pushOut, setPushOut] = useState(false)
   const [showHelm, setShowHelm] = useState(false)
   const [showChord, setShowChord] = useState(false)
+  const [showForces, setShowForces] = useState(false)
   const [ironsHint, setIronsHint] = useState(false)
   // Theme: remembered, else the system setting.
   const [dark, setDark] = useState(() => {
@@ -206,6 +208,7 @@ export default function App() {
     boatV: 0.45,
     fill: 1,
     irons: 0,
+    holdM: 0,
     accel: 0,
     hinted: false,
     yaw: 0,
@@ -378,6 +381,7 @@ export default function App() {
         // Drawn exaggerated, so the helm being held shows clearly on the tiller.
         s.hold = Math.max(-30, Math.min(30, (hold / (RUDDER_POWER * 0.36)) * 15))
       }
+      s.holdM = hold
       if (grab.current) s.yaw = 0
       // Sailing (not backing the main), the hull and daggerboard damp the sail's turning: a boat
       // sheeting in from rest only luffs up a little, without needing a hard rudder.
@@ -503,7 +507,7 @@ export default function App() {
           boatV: s.boatV,
           accel: s.accel,
           feel,
-          helm: { ce, clr, force: { ...s.force }, moment },
+          helm: { ce, clr, force: { ...s.force }, moment, hold: s.holdM },
         }
         const still =
           luff === 0 &&
@@ -683,6 +687,7 @@ export default function App() {
           <circle cx={marker.x} cy={marker.y} r={6} fill={COLORS.course} pointerEvents="none" />
           <Dinghy pose={pose} onGrab={onGrab} layer="rig" />
           {showHelm && <HelmLayer {...pose.helm} heading={wrap(pose.heading)} />}
+          {showForces && <ForcesLayer {...pose.helm} heading={pose.heading} boatV={pose.boatV} />}
           {showChord && (
             <g transform={`rotate(${pose.heading})`}>
               <ChordLayer boom={pose.boom} awa={apparentAngle(pose.heading, pose.feel)} side={pose.boomSide} heading={pose.heading} />
@@ -900,6 +905,15 @@ export default function App() {
               className={`rounded-md border px-2 py-1 font-medium ${showChord ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`}
             >
               Chord
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowForces((v) => !v)}
+              aria-pressed={showForces}
+              title="Show the forces: the sail's at its centre of effort, the water's on the daggerboard (with the leeway that makes it lift) and the rudder's"
+              className={`rounded-md border px-2 py-1 font-medium ${showForces ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`}
+            >
+              Forces
             </button>
             <button
               type="button"

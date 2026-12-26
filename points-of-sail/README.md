@@ -234,4 +234,12 @@ round, so panels, text and borders follow without separate dark classes.
 - **Chord** shows the sail's chord line (through the boom end and the mast, extended out beyond
   the boat both ways), the apparent wind arriving at the mast, and the angle between them: the
   angle of attack, the same number as the readout.
+- **Forces** shows the forces on the boat: the sail's total force at its centre of effort (CE),
+  split into drive (along the boat) and side force (across it); the water's force on the
+  daggerboard at the centre of lateral resistance (CLR), which in balance cancels the sail's,
+  split into board lift (square to the water flow) and drag (along it); and the rudder's force.
+  The boat doesn't really slide sideways here, so its leeway is worked out from the side force
+  and the speed (`leeway ≈ 2 × side / v²` degrees, at most 12°): the heading and the actual track
+  are drawn ahead of the bow with the angle between them, and the water is shown meeting the
+  board at that angle, which is what lets the board make lift.
 
