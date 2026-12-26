@@ -14,6 +14,8 @@ import { PolarDiagram } from './components/PolarDiagram'
 import { SceneTurn } from './upright'
 import { QUICK_ICONS, type QuickIcon } from './components/QuickIcons'
 import { WindDial } from './components/WindDial'
+import { TutorialCard } from './components/TutorialCard'
+import { useTutorial, type Allow } from './tutorial'
 import { potentialSpeed } from './potential'
 import { forceBalance } from './forces'
 import { ForcesLayer } from './components/ForcesLayer'
@@ -189,6 +191,8 @@ export default function App() {
   // all works in the wind's frame (wind from the top); the scene is drawn turned by this much.
   const [wind, setWind] = useState(0)
   const windRef = useRef(0)
+  // What the tutorial lets the student use (everything, outside it).
+  const allowRef = useRef<Allow>({ steer: true, sheet: true, wind: true })
   const [dragging, setDragging] = useState(false)
   const [mode, setMode] = useState<'flow' | 'cfd'>('flow')
   // Visualiser off: the air is still worked out (the telltales read it), just not drawn.
@@ -672,6 +676,7 @@ export default function App() {
 
   const onGrab = (e: React.PointerEvent) => {
     e.preventDefault()
+    if (!allowRef.current.steer) return
     svgRef.current!.setPointerCapture(e.pointerId)
     // Turn about the centre, keeping hold of whichever part of the boat was grabbed.
     grab.current = { offset: wrap(bearing(e) - windRef.current - headingRef.current), id: e.pointerId }
@@ -680,6 +685,7 @@ export default function App() {
   // The band outside the ring turns the wind, keeping hold of the point grabbed.
   const onWindGrab = (e: React.PointerEvent) => {
     e.preventDefault()
+    if (!allowRef.current.wind) return
     svgRef.current!.setPointerCapture(e.pointerId)
     grab.current = { offset: wrap(bearing(e) - windRef.current), id: e.pointerId, wind: true }
     setDragging(true)
@@ -697,6 +703,14 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const allow = allowRef.current
+      const steerKey = e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'g' || e.key === 'G'
+      const sheetKey = e.key === 'ArrowUp' || e.key === 'ArrowDown'
+      const windKey = e.key === '[' || e.key === ']'
+      if ((steerKey && !allow.steer) || (sheetKey && !allow.sheet) || (windKey && !allow.wind)) {
+        if (steerKey || sheetKey) e.preventDefault()
+        return
+      }
       if (e.key === 'ArrowLeft') turnTo(headingRef.current - (e.shiftKey ? 15 : 3))
       else if (e.key === 'ArrowRight') turnTo(headingRef.current + (e.shiftKey ? 15 : 3))
       else if (e.key === 'g' || e.key === 'G') gybeRef.current = true
@@ -718,6 +732,7 @@ export default function App() {
     let acc = 0
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
+      if (!allowRef.current.sheet) return
       // Trackpads send many small deltas, a mouse wheel a few big ones: step 1% per 25 px.
       acc -= e.deltaMode === 1 ? e.deltaY * 25 : e.deltaY
       const step = Math.trunc(acc / 25)
@@ -758,6 +773,52 @@ export default function App() {
     `rounded-md border px-2 py-1 font-medium ${on ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`
   // Attached but over-sheeted: the flow breaking away at the leech, on its way to a stall.
   const partial = flow.state === 'attached' && flow.attack > PARTIAL_FROM
+
+  // The tutorial: starts by itself on a first visit, and can be replayed from the options.
+  const tut = useTutorial(
+    { heading: wrap(heading), pos: pos.name, flow: flow.state, partial, sheet, tack, wind },
+    {
+      setHeading: turnTo,
+      setSheet,
+      setWind: turnWind,
+      shiftWind: (delta) => {
+        // Swing the wind over a second and a half, eased, the boat holding its course.
+        const from = windRef.current
+        const t0 = performance.now()
+        const tick = (now: number) => {
+          const k = Math.min(1, (now - t0) / 1500)
+          turnWind(from + delta * k * k * (3 - 2 * k))
+          if (k < 1) requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      },
+      pushOut: (on) => {
+        setPushOut(on)
+        if (on) setSheet((v) => Math.max(v ?? 0, 60))
+      },
+    },
+  )
+  useEffect(() => {
+    allowRef.current = tut.allow
+  }, [tut.allow])
+  const focus = tut.ticked ? null : (tut.step?.focus ?? null)
+  const tutorialCard = tut.step && tut.index !== null && (
+    <TutorialCard
+      step={tut.step}
+      index={tut.index}
+      ticked={tut.ticked}
+      visited={tut.visited}
+      onNext={tut.next}
+      onBack={tut.back}
+      onSkip={tut.skip}
+      onFinish={tut.finish}
+      onPushOut={() => {
+        setPushOut(true)
+        setSheet((v) => Math.max(v ?? 0, 60))
+      }}
+      className={short ? 'border-0 p-0 shadow-none' : ''}
+    />
+  )
   const flowLabel = partial ? PARTIAL_CHIP : FLOW_CHIP[flow.state]
   const iconColor = partial ? PARTIAL_COLOR : FLOW_ICON_COLOR[flow.state]
   const helmTend = helmTendency(pose.helm.moment, wrap(pose.heading))
@@ -935,6 +996,24 @@ export default function App() {
         {showForces && !wide && <ForceSum force={pose.helm.force} heading={pose.heading} boatV={pose.boatV} />}
       </section>
 
+      <section className="flex flex-col gap-1.5">
+        <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Help</h2>
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setPanelOpen(false)
+              setLearning(false)
+              tut.start()
+            }}
+            title="Step-by-step introduction: steering, the points of sail, trimming the sail and wind shifts"
+            className={tog(false)}
+          >
+            ▶ Tutorial
+          </button>
+        </div>
+      </section>
+
       <section className="flex flex-wrap items-center gap-1.5 border-t border-neutral-200 pt-2 text-neutral-500">
         <button type="button" onClick={() => setDebug((v) => !v)} aria-pressed={debug} title="Debug: try out different visual styles" className={`rounded-md border px-2 py-1 ${debug ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`}>
           Debug
@@ -1107,7 +1186,7 @@ export default function App() {
               {mode === 'flow' && showFlow && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} />}
             </g>
             {/* The diagram over the flow, so its names stay readable. */}
-            <PointsOfSailDiagram radius={RING} current={pos.name} side={wrap(heading) >= 0 ? 1 : -1} learning={learning} />
+            <PointsOfSailDiagram radius={RING} current={pos.name} side={wrap(heading) >= 0 ? 1 : -1} learning={learning || tut.active} />
             {/* Wind from the top: inside the ring, under the no-sail zone's name, so no space is
                 lost above the diagram. */}
             <g pointerEvents="none" transform={`translate(0 ${-RING + 46})`} fill={COLORS.ink}>
@@ -1132,6 +1211,18 @@ export default function App() {
               onPointerDown={onGrab}
               style={{ cursor: dragging ? 'grabbing' : 'grab' }}
             />
+            {/* The tutorial's pointer: a pulsing dashed ring round the boat, or along the wind band. */}
+            {(focus === 'boat' || focus === 'wind') && (
+              <circle
+                r={focus === 'boat' ? 100 : WIND_LABEL_R - 18}
+                fill="none"
+                stroke={COLORS.course}
+                strokeWidth={2.5}
+                strokeDasharray="8 7"
+                className="animate-pulse"
+                pointerEvents="none"
+              />
+            )}
             {/* Heading marker on the ring */}
             <circle cx={marker.x} cy={marker.y} r={4.5} fill={COLORS.ink} pointerEvents="none" />
             <Dinghy pose={pose} onGrab={onGrab} layer="rig" />
@@ -1221,15 +1312,18 @@ export default function App() {
               )}
             </div>
           )}
-          <WindDial wind={wind} onWind={turnWind} />
+          <WindDial wind={wind} onWind={(d) => allowRef.current.wind && turnWind(d)} highlight={focus === 'wind'} />
           {showPolar && (
             <div className="pointer-events-auto origin-top-right scale-75 sm:scale-100">
               <PolarDiagram apparent={apparent} heading={heading} speed={Math.max(0, pose.boatV) * WIND_KNOTS} />
             </div>
           )}
           </div>
-          {quick}
-          {ironsHint && !learning && (
+          {!tut.active && quick}
+          {tutorialCard && !short && (
+            <div className="absolute bottom-2 left-1/2 z-20 w-[min(26rem,calc(100%-1rem))] -translate-x-1/2">{tutorialCard}</div>
+          )}
+          {ironsHint && !learning && !tut.active && (
             <div className="absolute bottom-2 left-1/2 z-10 flex w-[min(28rem,calc(100%-1rem))] -translate-x-1/2 portrait:top-[4.75rem] portrait:bottom-auto short:w-[min(22rem,calc(100%-1rem))] items-center gap-2 rounded-md bg-white/95 px-3 py-2 text-xs text-neutral-700 shadow">
               <span>
                 <span className="font-semibold" style={{ color: COLORS.course }}>
@@ -1269,7 +1363,7 @@ export default function App() {
           <aside className="relative z-20 flex flex-row border-l border-neutral-200 bg-white pr-[env(safe-area-inset-right)] text-xs text-neutral-700">
             {/* On its side there's room for the options: always open beside the sheet. */}
             <div id="more-panel" className="w-56 overflow-y-auto border-r border-neutral-200 p-3">
-              {panelBody}
+              {tutorialCard || panelBody}
             </div>
             <div className="flex w-[4.75rem] flex-col items-center gap-1 py-2">
               <span className="text-neutral-500">out</span>
@@ -1280,14 +1374,15 @@ export default function App() {
                 step={1}
                 value={pct}
                 onChange={(e) => setSheet(Number(e.target.value))}
-                className="min-h-0 w-8 flex-1 accent-neutral-900"
+                disabled={!tut.allow.sheet}
+                className={`min-h-0 w-8 flex-1 accent-neutral-900 disabled:opacity-40 ${focus === 'sheet' ? 'tut-focus' : ''}`}
                 // Vertical, in at the bottom: pull down to sheet in.
                 style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
                 aria-label="Mainsheet: how far out it lets the boom go, 0 to 100% (down sheets in)"
               />
               <span className="text-neutral-500">in</span>
               <span className="tabular-nums text-neutral-600">{pct}%</span>
-              <button type="button" onClick={() => setSheet(null)} aria-pressed={sheet === null} title="Best trim" className={`${tog(sheet === null)} w-16 px-1`}>
+              <button type="button" onClick={() => setSheet(null)} disabled={!tut.allow.sheet} aria-pressed={sheet === null} title="Best trim" className={`${tog(sheet === null)} w-16 px-1 disabled:opacity-40 ${focus === 'best' ? 'tut-focus' : ''}`}>
                 Best
               </button>
             </div>
@@ -1304,12 +1399,13 @@ export default function App() {
                 step={1}
                 value={pct}
                 onChange={(e) => setSheet(Number(e.target.value))}
-                className="min-w-0 flex-1 accent-neutral-900"
+                disabled={!tut.allow.sheet}
+                className={`min-w-0 flex-1 accent-neutral-900 disabled:opacity-40 ${focus === 'sheet' ? 'tut-focus' : ''}`}
                 aria-label="Mainsheet: how far out it lets the boom go, 0 to 100%"
               />
               <span className="w-9 text-right tabular-nums text-neutral-600">{pct}%</span>
             </label>
-            <button type="button" onClick={() => setSheet(null)} aria-pressed={sheet === null} className={`${tog(sheet === null)} whitespace-nowrap`}>
+            <button type="button" onClick={() => setSheet(null)} disabled={!tut.allow.sheet} aria-pressed={sheet === null} className={`${tog(sheet === null)} whitespace-nowrap disabled:opacity-40 ${focus === 'best' ? 'tut-focus' : ''}`}>
               Best trim
             </button>
             <button
@@ -1318,13 +1414,13 @@ export default function App() {
               aria-expanded={panelOpen}
               aria-controls="more-panel"
               title="More options"
-              className={`${tog(panelOpen)} whitespace-nowrap landscape:flex-1 wide:flex-1 wide:hidden`}
+              className={`${tog(panelOpen)} whitespace-nowrap landscape:flex-1 wide:flex-1 wide:hidden ${tut.active ? 'hidden' : ''}`}
             >
               {panelOpen ? '✕ Close' : '☰ More'}
             </button>
           </div>
 
-          {(panelOpen || wide) && (
+          {(panelOpen || wide) && !tut.active && (
             <div
               id="more-panel"
               className="absolute right-2 bottom-full left-2 mb-2 max-h-[60vh] overflow-y-auto rounded-md border border-neutral-200 bg-white p-3 shadow-lg landscape:static wide:static landscape:m-0 wide:m-0 landscape:max-h-none wide:max-h-none landscape:min-h-0 wide:min-h-0 landscape:flex-1 wide:flex-1 landscape:rounded-none wide:rounded-none landscape:border-0 wide:border-0 landscape:border-t wide:border-t landscape:shadow-none wide:shadow-none"

@@ -371,3 +371,18 @@ round, so panels, text and borders follow without separate dark classes.
 - **Telltales when luffing**: the windward yarn's nudge peaks around 7° of attack and fades to
   nothing as the sail luffs: lined up with the wind, the air runs along both faces again and both
   yarns stream. The luffing tip says so.
+- **Tutorial** (`tutorial.ts`, `components/TutorialCard.tsx`): starts by itself on a first visit
+  (remembered in localStorage), replay it from Help → ▶ Tutorial; Skip any time, Back a step.
+  Each step says which controls work (the rest are locked and greyed), what to point at (a
+  pulsing ring on the boat, the sheet, Best trim or the wind band and dial), an optional setup,
+  and a check that ticks it off (held for a moment) before moving on by itself. The diagram's
+  names stay hidden as in learning mode, so they appear as you reach them; the quick toggles and
+  options are hidden until the end.
+  - Part 1: welcome → steer a quarter turn → visit close-hauled, beam, broad and a run
+    (checklist) → into irons → push out and steer away → on a beam reach with steering locked:
+    ease to luffing → sheet in to laminar → over-sheet to a stall → Best trim → steer and trim
+    together to close-hauled with laminar flow.
+  - Part 2: a header (the wind swings 20° toward the bow; bear away) → a lift (30° back; head up
+    to close-hauled) → turn the wind yourself 45° → challenge: the wind goes somewhere new; sail
+    close-hauled on starboard tack with laminar flow → done (try Learning mode).
+  - `?tut=N` in the URL starts at step N, for trying out a step.

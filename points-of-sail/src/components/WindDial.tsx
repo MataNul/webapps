@@ -5,7 +5,7 @@ const STEP = 5
 const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 
 /** Compass dial: shows where the wind comes from; drag round it (or use the arrow keys) to turn it. */
-export function WindDial({ wind, onWind }: { wind: number; onWind: (deg: number) => void }) {
+export function WindDial({ wind, onWind, highlight = false }: { wind: number; onWind: (deg: number) => void; highlight?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const dragging = useRef<number | null>(null)
   const bearing = Math.round(((wind % 360) + 360) % 360) % 360
@@ -30,7 +30,7 @@ export function WindDial({ wind, onWind }: { wind: number; onWind: (deg: number)
         aria-valuetext={`From ${label}, ${bearing} degrees`}
         tabIndex={0}
         title="Wind direction: drag round to turn it"
-        className="size-14 cursor-grab touch-none rounded-full border border-neutral-300 bg-white/90 shadow-sm"
+        className={`size-14 cursor-grab touch-none rounded-full border border-neutral-300 bg-white/90 shadow-sm ${highlight ? 'tut-focus' : ''}`}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId)
           dragging.current = e.pointerId

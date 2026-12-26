@@ -100,3 +100,14 @@ body {
   --color-neutral-900: #eceff1;
   --color-neutral-950: #f6f7f8;
 }
+
+/* The tutorial's pointer: a red ring pulsing out from what to touch next. */
+@keyframes tut-ring {
+  0% { box-shadow: 0 0 0 0 rgb(201 42 42 / 0.7); }
+  70% { box-shadow: 0 0 0 8px rgb(201 42 42 / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(201 42 42 / 0); }
+}
+.tut-focus {
+  animation: tut-ring 1.4s ease-out infinite;
+  border-radius: 9999px;
+}
