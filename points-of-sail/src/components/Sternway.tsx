@@ -42,7 +42,7 @@ export function Sternway({ speed, style = 'slide', ahead = false }: { speed: num
       {[0, 1, 2].map((i) => {
         // `ahead`: the same chevrons ahead of the bow, pointing forward (the boat gathering way).
         const dir = ahead ? -1 : 1
-        let y = ahead ? -118 - i * 11 : 150 + i * 11
+        let y = ahead ? -118 - i * 11 : 130 + i * 11
         let opacity = (0.3 + 0.5 * strength) * Math.min(1, strength / 0.15)
         if (style === 'slide') {
           // Each cycle the chevrons drift ~8 units aft and fade.

@@ -51,7 +51,7 @@ export function Dinghy({
       {hull && (<>
       {/* Rudder blade, aft of the transom (the tiller is drawn on deck, with the rig) */}
       <g transform={`translate(0 98) rotate(${-pose.rudder})`}>
-        <path d="M -1.75 0 L 1.75 0 L 1.5 44 Q 0 47 -1.5 44 Z" fill={COLORS.ink} />
+        <path d="M -1.75 0 L 1.75 0 L 1.5 22 Q 0 24.5 -1.5 22 Z" fill={COLORS.ink} />
       </g>
       <path d={HULL} fill={COLORS.hull} stroke={COLORS.ink} strokeOpacity={0.4} strokeWidth={1.5} strokeLinejoin="round" />
       <path d={COCKPIT} fill={COLORS.cockpit} stroke={COLORS.ink} strokeOpacity={0.18} strokeWidth={1.2} />
