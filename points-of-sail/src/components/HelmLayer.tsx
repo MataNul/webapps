@@ -1,5 +1,6 @@
 import { helmTendency, LEE_COLOR } from '../helm'
 import { COLORS } from '../theme'
+import { useUpright } from '../upright'
 
 type Point = { x: number; y: number }
 
@@ -9,6 +10,7 @@ type Point = { x: number; y: number }
  * moment it makes: red weather helm (wants to round up), blue lee helm (wants to bear away).
  */
 export function HelmLayer({ ce, clr, force, moment, heading }: { ce: Point; clr: Point; force: Point; moment: number; heading: number }) {
+  const up = useUpright()
   const tendency = helmTendency(moment, heading)
   const color = tendency === 'weather' ? COLORS.course : tendency === 'lee' ? LEE_COLOR : COLORS.muted
   const f = Math.hypot(force.x, force.y)
@@ -57,6 +59,7 @@ export function HelmLayer({ ce, clr, force, moment, heading }: { ce: Point; clr:
           <text
             x={label.x}
             y={label.y}
+            transform={up(label.x, label.y)}
             dy="0.35em"
             textAnchor="middle"
             fontSize={13}

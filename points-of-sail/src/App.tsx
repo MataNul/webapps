@@ -10,6 +10,7 @@ import { Sternway, type SternwayStyle } from './components/Sternway'
 import { ChordLayer } from './components/ChordLayer'
 import { ForceSum } from './components/ForceSum'
 import { PolarDiagram } from './components/PolarDiagram'
+import { SceneTurn } from './upright'
 import { potentialSpeed } from './potential'
 import { forceBalance } from './forces'
 import { ForcesLayer } from './components/ForcesLayer'
@@ -44,6 +45,9 @@ import { COLORS } from './theme'
 // Just the ring and its labels: the wind arrow sits inside the ring.
 const VIEW = { x: -300, y: -290, w: 600, h: 592 }
 const RING = 256
+/** The wind handle: the band round the outside of the ring (radii), and where its labels run. */
+const WIND_BAND = { from: RING + 22, to: RING + 160 }
+const WIND_LABEL_R = RING + 52
 /** The Flow view's air shows fully out to `from` round the boat, fading to nothing at `to`. */
 const FLOW_CLEAR = { from: 150, to: 215 }
 
@@ -172,7 +176,11 @@ export default function App() {
   })
   const [flash, setFlash] = useState<{ text: string; key: number } | null>(null)
   const svgRef = useRef<SVGSVGElement>(null)
-  const grab = useRef<{ offset: number; id: number } | null>(null)
+  const grab = useRef<{ offset: number; id: number; wind?: boolean } | null>(null)
+  // The wind's direction on screen (degrees clockwise from up, where it blows from). The physics
+  // all works in the wind's frame (wind from the top); the scene is drawn turned by this much.
+  const [wind, setWind] = useState(0)
+  const windRef = useRef(0)
   const [dragging, setDragging] = useState(false)
   const [mode, setMode] = useState<'flow' | 'cfd'>('flow')
   // How the Flow view draws the air: exact streamlines, smoke particles, or traced (the first try).
@@ -626,7 +634,19 @@ export default function App() {
     setHeading(n)
   }
 
-  /** Bearing (degrees clockwise from north) of a pointer from the centre of the diagram. */
+  /**
+   * Turn the wind to `d` on screen. The boat holds its course over the ground, so its angle to the
+   * wind (the heading the physics sees) changes by the same amount the other way.
+   */
+  const turnWind = (d: number) => {
+    const n = wrap(d)
+    const delta = wrap(n - windRef.current)
+    windRef.current = n
+    setWind(n)
+    turnTo(headingRef.current - delta)
+  }
+
+  /** Bearing (degrees clockwise from up, on screen) of a pointer from the centre of the diagram. */
   const bearing = (e: { clientX: number; clientY: number }) => {
     const svg = svgRef.current!
     const m = svg.getScreenCTM()!.inverse()
@@ -638,12 +658,20 @@ export default function App() {
     e.preventDefault()
     svgRef.current!.setPointerCapture(e.pointerId)
     // Turn about the centre, keeping hold of whichever part of the boat was grabbed.
-    grab.current = { offset: wrap(bearing(e) - headingRef.current), id: e.pointerId }
+    grab.current = { offset: wrap(bearing(e) - windRef.current - headingRef.current), id: e.pointerId }
+    setDragging(true)
+  }
+  // The band outside the ring turns the wind, keeping hold of the point grabbed.
+  const onWindGrab = (e: React.PointerEvent) => {
+    e.preventDefault()
+    svgRef.current!.setPointerCapture(e.pointerId)
+    grab.current = { offset: wrap(bearing(e) - windRef.current), id: e.pointerId, wind: true }
     setDragging(true)
   }
   const onMove = (e: React.PointerEvent) => {
     if (!grab.current || grab.current.id !== e.pointerId) return
-    turnTo(bearing(e) - grab.current.offset)
+    if (grab.current.wind) turnWind(bearing(e) - grab.current.offset)
+    else turnTo(bearing(e) - windRef.current - grab.current.offset)
   }
   const onUp = (e: React.PointerEvent) => {
     if (grab.current?.id !== e.pointerId) return
@@ -656,6 +684,8 @@ export default function App() {
       if (e.key === 'ArrowLeft') turnTo(headingRef.current - (e.shiftKey ? 15 : 3))
       else if (e.key === 'ArrowRight') turnTo(headingRef.current + (e.shiftKey ? 15 : 3))
       else if (e.key === 'g' || e.key === 'G') gybeRef.current = true
+      else if (e.key === '[') turnWind(windRef.current - 5)
+      else if (e.key === ']') turnWind(windRef.current + 5)
       else if (e.key === 'ArrowUp') setSheet((v) => Math.max(0, (v ?? sheetPercent(null, headingRef.current, apparentRef.current * sim.current.boatV)) - 2))
       else if (e.key === 'ArrowDown') setSheet((v) => Math.min(100, (v ?? sheetPercent(null, headingRef.current, apparentRef.current * sim.current.boatV)) + 2))
       else return
@@ -953,10 +983,46 @@ export default function App() {
             onPointerMove={onMove}
             onPointerUp={onUp}
             onPointerCancel={onUp}
-            style={{ cursor: dragging ? 'grabbing' : undefined, touchAction: 'none' }}
+            // Overflow shows the band outside the ring (the wind handle) in the spare space round
+            // the view.
+            style={{ cursor: dragging ? 'grabbing' : undefined, touchAction: 'none', overflow: 'visible' }}
             role="img"
             aria-label={`Dinghy heading ${off}° off the wind: ${pos.name}, ${tack}`}
           >
+            <SceneTurn.Provider value={wind}>
+            {/* The wind handle: a band round the outside of the ring. Drag it to turn the wind. */}
+            <path
+              d={`M 0 ${-WIND_BAND.to} A ${WIND_BAND.to} ${WIND_BAND.to} 0 1 1 0 ${WIND_BAND.to} A ${WIND_BAND.to} ${WIND_BAND.to} 0 1 1 0 ${-WIND_BAND.to} Z M 0 ${-WIND_BAND.from} A ${WIND_BAND.from} ${WIND_BAND.from} 0 1 0 0 ${WIND_BAND.from} A ${WIND_BAND.from} ${WIND_BAND.from} 0 1 0 0 ${-WIND_BAND.from} Z`}
+              fill="transparent"
+              fillRule="evenodd"
+              onPointerDown={onWindGrab}
+              style={{ cursor: dragging ? 'grabbing' : 'grab' }}
+            />
+            <g pointerEvents="none" fontSize={11} fill={COLORS.muted} fillOpacity={0.8} letterSpacing={0.5}>
+              <defs>
+                {/* Clockwise for the top and right, anticlockwise for the bottom and left, so all read upright-ish. */}
+                <path id="wind-cw" d={`M 0 ${WIND_LABEL_R} A ${WIND_LABEL_R} ${WIND_LABEL_R} 0 1 1 0 ${-WIND_LABEL_R} A ${WIND_LABEL_R} ${WIND_LABEL_R} 0 1 1 0 ${WIND_LABEL_R}`} />
+                <path id="wind-ccw" d={`M 0 ${-WIND_LABEL_R - 8} A ${WIND_LABEL_R + 8} ${WIND_LABEL_R + 8} 0 1 0 0 ${WIND_LABEL_R + 8} A ${WIND_LABEL_R + 8} ${WIND_LABEL_R + 8} 0 1 0 0 ${-WIND_LABEL_R - 8}`} />
+              </defs>
+              {/* Along the clockwise path (starting at the bottom): the top at 50%, the right at 75%. */}
+              {[50, 75].map((at) => (
+                <text key={`cw-${at}`} textAnchor="middle">
+                  <textPath href="#wind-cw" startOffset={`${at}%`}>
+                    ⟲ drag to turn the wind ⟳
+                  </textPath>
+                </text>
+              ))}
+              {/* Along the anticlockwise path (starting at the top): the left at 25%, the bottom at 50%. */}
+              {[25, 50].map((at) => (
+                <text key={`ccw-${at}`} textAnchor="middle">
+                  <textPath href="#wind-ccw" startOffset={`${at}%`}>
+                    ⟲ drag to turn the wind ⟳
+                  </textPath>
+                </text>
+              ))}
+            </g>
+            {/* The whole scene turned to the wind. */}
+            <g transform={`rotate(${wind})`}>
             <Dinghy pose={pose} onGrab={onGrab} layer="hull" />
             {/* The simulated air over the hull, under the rig, so the boom and sail stay clear. */}
             {mode === 'cfd' && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} probe={cfdProbe} probeAt={telltaleAt} />}
@@ -979,11 +1045,12 @@ export default function App() {
             {/* Wind from the top: inside the ring, under the no-sail zone's name, so no space is
                 lost above the diagram. */}
             <g pointerEvents="none" transform={`translate(0 ${-RING + 46})`} fill={COLORS.ink}>
-              <text textAnchor="middle" fontSize={11} fontWeight={600} letterSpacing={1.5}>
+              {/* Upright on screen, centred on its spot so it clears the arrow whichever way it points. */}
+              <text textAnchor="middle" dy="-0.1em" fontSize={11} fontWeight={600} letterSpacing={1.5} transform={wind ? `rotate(${-wind})` : undefined}>
                 WIND
               </text>
-              <path d="M 0 5 V 27" stroke={COLORS.ink} strokeWidth={1.5} />
-              <path d="M -5 21 L 0 28 L 5 21" fill="none" stroke={COLORS.ink} strokeWidth={1.5} strokeLinejoin="round" />
+              <path d="M 0 12 V 34" stroke={COLORS.ink} strokeWidth={1.5} />
+              <path d="M -5 28 L 0 35 L 5 28" fill="none" stroke={COLORS.ink} strokeWidth={1.5} strokeLinejoin="round" />
             </g>
             {/* Grab handle: the heading line and everything ahead of the bow turn the boat too */}
             <path
@@ -1030,6 +1097,8 @@ export default function App() {
                 sample={sampleAir}
               />
             </g>
+            </g>
+            </SceneTurn.Provider>
           </svg>
 
           {/* The state at a glance: the flow and the tack */}

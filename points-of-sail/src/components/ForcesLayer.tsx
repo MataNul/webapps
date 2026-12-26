@@ -1,5 +1,6 @@
 import { forceBalance, toWorld } from '../forces'
 import { COLORS } from '../theme'
+import { useUpright } from '../upright'
 
 type Point = { x: number; y: number }
 
@@ -35,6 +36,7 @@ export function ForcesLayer({
   heading: number
   boatV: number
 }) {
+  const up = useUpright()
   const h = (heading * Math.PI) / 180
   const fwd = { x: Math.sin(h), y: -Math.cos(h) }
   const stbd = { x: Math.cos(h), y: Math.sin(h) }
@@ -83,7 +85,7 @@ export function ForcesLayer({
     if (l < 4) return null
     const u = { x: f.x / Math.hypot(f.x, f.y), y: f.y / Math.hypot(f.x, f.y) }
     return (
-      <text key={key} x={p.x + u.x * (l + 12)} y={p.y + u.y * (l + 12)} dy="0.35em" textAnchor="middle" fontSize={10.5} fontWeight={600} fill={color} stroke={COLORS.water} strokeWidth={3} paintOrder="stroke">
+      <text key={key} x={p.x + u.x * (l + 12)} y={p.y + u.y * (l + 12)} transform={up(p.x + u.x * (l + 12), p.y + u.y * (l + 12))} dy="0.35em" textAnchor="middle" fontSize={10.5} fontWeight={600} fill={color} stroke={COLORS.water} strokeWidth={3} paintOrder="stroke">
         {text}
       </text>
     )
@@ -116,6 +118,7 @@ export function ForcesLayer({
                 <text
                   x={end.x - stbd.x * lee * 8}
                   y={end.y - stbd.y * lee * 8}
+                  transform={up(end.x - stbd.x * lee * 8, end.y - stbd.y * lee * 8)}
                   dy="0.35em"
                   textAnchor={stbd.x * lee >= 0 ? 'end' : 'start'}
                   fontSize={10}
@@ -140,6 +143,7 @@ export function ForcesLayer({
           <text
             x={hEnd.x - stbd.x * lee * 10}
             y={hEnd.y - stbd.y * lee * 10}
+            transform={up(hEnd.x - stbd.x * lee * 10, hEnd.y - stbd.y * lee * 10)}
             dy="0.35em"
             textAnchor={stbd.x * lee >= 0 ? 'end' : 'start'}
             fontSize={10.5}
@@ -178,10 +182,10 @@ export function ForcesLayer({
       {/* CE and CLR */}
       <circle cx={ce.x} cy={ce.y} r={4} fill={SAIL} stroke={COLORS.hull} strokeWidth={1.2} />
       <circle cx={clr.x} cy={clr.y} r={4} fill={WATER} stroke={COLORS.hull} strokeWidth={1.2} />
-      <text x={ce.x - 9} y={ce.y - 9} textAnchor="end" fontSize={10.5} fontWeight={700} fill={SAIL} stroke={COLORS.water} strokeWidth={3} paintOrder="stroke">
+      <text x={ce.x - 9} y={ce.y - 9} transform={up(ce.x - 9, ce.y - 9)} textAnchor="end" fontSize={10.5} fontWeight={700} fill={SAIL} stroke={COLORS.water} strokeWidth={3} paintOrder="stroke">
         CE
       </text>
-      <text x={clr.x - 9} y={clr.y + 14} textAnchor="end" fontSize={10.5} fontWeight={700} fill={WATER} stroke={COLORS.water} strokeWidth={3} paintOrder="stroke">
+      <text x={clr.x - 9} y={clr.y + 14} transform={up(clr.x - 9, clr.y + 14)} textAnchor="end" fontSize={10.5} fontWeight={700} fill={WATER} stroke={COLORS.water} strokeWidth={3} paintOrder="stroke">
         CLR
       </text>
     </g>

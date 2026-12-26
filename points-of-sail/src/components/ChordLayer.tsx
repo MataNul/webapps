@@ -1,5 +1,6 @@
 import { MAST, BOOM } from '../sail'
 import { COLORS } from '../theme'
+import { useUpright } from '../upright'
 
 /**
  * The sail's chord line (mast to boom end, extended forward of the mast) and the apparent wind
@@ -9,6 +10,7 @@ import { COLORS } from '../theme'
  * the boat's, so the label can be drawn upright.
  */
 export function ChordLayer({ boom, awa, side, heading = 0 }: { boom: number; awa: number; side: number; heading?: number }) {
+  const upright = useUpright()
   const b = (boom * Math.PI) / 180
   // Aft along the chord, and forward (the chord line's extension ahead of the mast).
   const aft = { x: Math.sin(b), y: Math.cos(b) }
@@ -50,7 +52,7 @@ export function ChordLayer({ boom, awa, side, heading = 0 }: { boom: number; awa
       {Math.abs(da) > 0.02 && (
         <path d={`M ${p0.x} ${p0.y} A ${R} ${R} 0 0 ${sweep} ${p1.x} ${p1.y}`} fill="none" stroke={COLORS.course} strokeWidth={1.5} />
       )}
-      <text x={label.x} y={label.y} dy="0.35em" transform={`rotate(${-heading} ${label.x} ${label.y})`} textAnchor="middle" fontSize={12} fontWeight={600} fill={COLORS.course}>
+      <text x={label.x} y={label.y} dy="0.35em" transform={upright(label.x, label.y, heading)} textAnchor="middle" fontSize={12} fontWeight={600} fill={COLORS.course}>
         {attack}°
       </text>
     </g>

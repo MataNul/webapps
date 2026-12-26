@@ -322,4 +322,10 @@ round, so panels, text and borders follow without separate dark classes.
 - The flow chip has a fifth state, **Partially detached** (orange **!**): still attached but past
   24° of attack, so the flow is starting to break away at the leech (the trailing-edge separation
   the Flow view draws from 22°), on its way to the full stall at 30°.
+- **Wind direction**: drag the band round the outside of the ring ("drag to turn the wind") or
+  press **[** / **]** (5° a press). The whole diagram, the wind arrow and the flow turn with the
+  wind; the boat holds its course on screen, so its angle to the wind (its point of sail) changes,
+  as it would in a wind shift. The physics still works in the wind's frame: the scene is drawn
+  turned by the wind direction (`upright.ts` keeps the text the right way up, and the labels
+  anchor by where they sit on screen). The No-sail zone's name now runs along its arc.
 
