@@ -24,13 +24,40 @@ float sailDist(vec2 p) {
 }
 `
 
-/** Solid cells: within a cell of the sail polyline. */
+/**
+ * Solid cells (within a cell of the sail polyline), and for each fluid cell, how far along each
+ * of its 8 links to a solid neighbour the sail's surface lies (0..1; 0 for no wall), from the
+ * distance at either end. Worked out once a frame here, so the step itself has no loops over
+ * the sail (some drivers unroll nested loops into a shader too big to compile in time).
+ */
 export const MASK = `#version 300 es
 precision highp float;
 ${SAIL}
-out vec4 o;
+const vec2 D[8] = vec2[8](vec2(1,0), vec2(0,1), vec2(-1,0), vec2(0,-1), vec2(1,1), vec2(-1,1), vec2(-1,-1), vec2(1,-1));
+layout(location = 0) out vec4 o;
+layout(location = 1) out vec4 q0;
+layout(location = 2) out vec4 q1;
 void main() {
-  o = vec4(sailDist(gl_FragCoord.xy) < 1.0 ? 1.0 : 0.0, 0.0, 0.0, 1.0);
+  vec2 a = gl_FragCoord.xy;
+  // One pass over the sail for the cell and its 8 neighbours (no nested loops).
+  float da = 1e9;
+  vec4 d0 = vec4(1e9), d1 = vec4(1e9);
+  for (int s = 0; s < 16; s++) {
+    if (s + 1 >= uSailN) break;
+    vec2 u = uSail[s], v = uSail[s + 1];
+    da = min(da, segDist(a, u, v));
+    d0 = min(d0, vec4(segDist(a + D[0], u, v), segDist(a + D[1], u, v), segDist(a + D[2], u, v), segDist(a + D[3], u, v)));
+    d1 = min(d1, vec4(segDist(a + D[4], u, v), segDist(a + D[5], u, v), segDist(a + D[6], u, v), segDist(a + D[7], u, v)));
+  }
+  bool solid = da < 1.0;
+  float q[8];
+  for (int i = 0; i < 8; i++) {
+    float db = i < 4 ? d0[i] : d1[i - 4];
+    q[i] = !solid && db < 1.0 ? clamp((da - 1.0) / max(da - db, 1e-4), 0.05, 1.0) : 0.0;
+  }
+  o = vec4(solid ? 1.0 : 0.0, 0.0, 0.0, 1.0);
+  q0 = vec4(q[0], q[1], q[2], q[3]);
+  q1 = vec4(q[4], q[5], q[6], q[7]);
 }
 `
 
@@ -67,8 +94,9 @@ export const STEP = `#version 300 es
 precision highp float;
 precision highp int;
 ${COMMON}
-${SAIL}
 uniform sampler2D uMask;
+uniform sampler2D uQ0;
+uniform sampler2D uQ1;
 uniform vec2 uU;
 uniform float uOmega;
 uniform float uStripe;
@@ -106,14 +134,8 @@ void main() {
       // Bouzidi): the sail's surface moves smoothly as it turns, not a cell at a time, so the
       // flow doesn't jump about with how the sail happens to sit on the grid.
       int j = OPP[i];
-      vec2 a = vec2(p) + 0.5;
-      vec2 b = a - vec2(C[i]);
-      float lo = 0.0, hi = 1.0;
-      for (int k = 0; k < 6; k++) {
-        float m = 0.5 * (lo + hi);
-        if (sailDist(mix(a, b, m)) < 1.0) hi = m; else lo = m;
-      }
-      float qf = clamp(0.5 * (lo + hi), 0.05, 1.0);
+      float qf = j < 5 ? texelFetch(uQ0, p, 0)[j - 1] : texelFetch(uQ1, p, 0)[j - 5];
+      if (qf <= 0.0) qf = 0.5;
       float fo = fget(p, j);
       ivec2 pp = p + C[i];
       if (qf < 0.5) f[i] = inside(pp) && texelFetch(uMask, pp, 0).r < 0.5 ? 2.0 * qf * fo + (1.0 - 2.0 * qf) * fget(pp, j) : fo;

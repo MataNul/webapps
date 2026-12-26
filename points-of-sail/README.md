@@ -355,4 +355,7 @@ round, so panels, text and borders follow without separate dark classes.
   turned a little toward the sail (`cfd/match.ts`: real 24° → model 6.5°, 30° → 10°, 45° → 17°)
   so it shows the same state as the sailing model. The sail's wall is also placed along each grid
   link (interpolated, Bouzidi bounce-back), so it moves smoothly instead of a cell at a time.
+  Where the wall lies along each link is worked out once a frame in the mask pass (stored in two
+  small textures), not in the step: a bisection over the sail inside the step shader was too big
+  for some drivers (Chrome on Windows) to compile, which froze the page and dropped CFD from the menu.
 

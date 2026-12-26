@@ -18,6 +18,7 @@ export class LbmTunnel {
   private render: WebGLProgram
   private sets: { tex: WebGLTexture[]; fb: WebGLFramebuffer }[]
   private maskTex: WebGLTexture
+  private qTex: WebGLTexture[]
   private maskFb: WebGLFramebuffer
   private cur = 0
   private vao: WebGLVertexArrayObject
@@ -59,6 +60,13 @@ export class LbmTunnel {
     this.maskFb = gl.createFramebuffer()!
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.maskFb)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.maskTex, 0)
+    // Where the wall lies along each link (two textures, four links each).
+    this.qTex = [0, 1].map((i) => {
+      const t = texture(gl, nx, ny, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1 + i, gl.TEXTURE_2D, t, 0)
+      return t
+    })
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('mask framebuffer incomplete')
     this.reset(0.09)
   }
 
@@ -87,14 +95,11 @@ export class LbmTunnel {
   setSail(points: { x: number; y: number }[]) {
     const { gl } = this
     const flat = new Float32Array(points.flatMap((p) => [p.x, p.y]))
-    // The step needs the sail too, for the interpolated bounce-back.
-    gl.useProgram(this.step)
-    gl.uniform2fv(gl.getUniformLocation(this.step, 'uSail'), flat)
-    gl.uniform1i(gl.getUniformLocation(this.step, 'uSailN'), points.length)
     gl.useProgram(this.mask)
     gl.uniform2fv(gl.getUniformLocation(this.mask, 'uSail'), flat)
     gl.uniform1i(gl.getUniformLocation(this.mask, 'uSailN'), points.length)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.maskFb)
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2])
     gl.viewport(0, 0, this.nx, this.ny)
     gl.bindVertexArray(this.vao)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -111,6 +116,11 @@ export class LbmTunnel {
     gl.activeTexture(gl.TEXTURE3)
     gl.bindTexture(gl.TEXTURE_2D, this.maskTex)
     gl.uniform1i(gl.getUniformLocation(prog, 'uMask'), 3)
+    this.qTex.forEach((t, i) => {
+      gl.activeTexture(gl.TEXTURE4 + i)
+      gl.bindTexture(gl.TEXTURE_2D, t)
+      gl.uniform1i(gl.getUniformLocation(prog, `uQ${i}`), 4 + i)
+    })
     gl.uniform2i(gl.getUniformLocation(prog, 'uSize'), this.nx, this.ny)
   }
 
