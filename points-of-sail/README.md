@@ -231,4 +231,7 @@ round, so panels, text and borders follow without separate dark classes.
 - Windy trails are about 3.5× longer (24 points, one kept every 3 frames, the head following the
   particle), and particles spawn from the R2 low-discrepancy sequence, so they cover the view
   evenly instead of clumping.
+- **Chord** shows the sail's chord line (through the boom end and the mast, extended out beyond
+  the boat both ways), the apparent wind arriving at the mast, and the angle between them: the
+  angle of attack, the same number as the readout.
 

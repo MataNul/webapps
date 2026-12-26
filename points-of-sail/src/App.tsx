@@ -8,6 +8,7 @@ import { PointsOfSailDiagram } from './components/PointsOfSailDiagram'
 import { WindField } from './components/WindField'
 import { WindyLayer } from './components/WindyLayer'
 import { Sternway, type SternwayStyle } from './components/Sternway'
+import { ChordLayer } from './components/ChordLayer'
 import { HelmLayer } from './components/HelmLayer'
 import { helmTendency, LEE_COLOR } from './helm'
 import { Telltales } from './components/Telltales'
@@ -126,6 +127,7 @@ export default function App() {
   // swing it in (backing the sail).
   const [pushOut, setPushOut] = useState(false)
   const [showHelm, setShowHelm] = useState(false)
+  const [showChord, setShowChord] = useState(false)
   const [ironsHint, setIronsHint] = useState(false)
   // Theme: remembered, else the system setting.
   const [dark, setDark] = useState(() => {
@@ -681,6 +683,11 @@ export default function App() {
           <circle cx={marker.x} cy={marker.y} r={6} fill={COLORS.course} pointerEvents="none" />
           <Dinghy pose={pose} onGrab={onGrab} layer="rig" />
           {showHelm && <HelmLayer {...pose.helm} heading={wrap(pose.heading)} />}
+          {showChord && (
+            <g transform={`rotate(${pose.heading})`}>
+              <ChordLayer boom={pose.boom} awa={apparentAngle(pose.heading, pose.feel)} side={pose.boomSide} heading={pose.heading} />
+            </g>
+          )}
           {/* Going astern: chevrons streaming back from the transom */}
           {/* Always mounted: it fades itself in and out with the sternway */}
           <g transform={`rotate(${pose.heading})`}>
@@ -884,6 +891,15 @@ export default function App() {
               className={`rounded-md border px-2 py-1 font-medium ${showHelm ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`}
             >
               Helm
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowChord((v) => !v)}
+              aria-pressed={showChord}
+              title="Show the sail's chord line and the apparent wind: the angle between them is the angle of attack"
+              className={`rounded-md border px-2 py-1 font-medium ${showChord ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`}
+            >
+              Chord
             </button>
             <button
               type="button"
