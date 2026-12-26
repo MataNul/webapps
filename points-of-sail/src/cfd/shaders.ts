@@ -5,25 +5,32 @@ in vec2 pos;
 void main() { gl_Position = vec4(pos, 0.0, 1.0); }
 `
 
-/** Solid cells: within a cell of the sail polyline (grid coordinates). */
-export const MASK = `#version 300 es
-precision highp float;
+/** The sail as a polyline (grid coordinates), and the distance to it. */
+const SAIL = `
 uniform vec2 uSail[17];
 uniform int uSailN;
-out vec4 o;
 float segDist(vec2 p, vec2 a, vec2 b) {
   vec2 ab = b - a;
   float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
   return length(p - a - ab * t);
 }
-void main() {
-  vec2 p = gl_FragCoord.xy;
+float sailDist(vec2 p) {
   float d = 1e9;
   for (int i = 0; i < 16; i++) {
     if (i + 1 >= uSailN) break;
     d = min(d, segDist(p, uSail[i], uSail[i + 1]));
   }
-  o = vec4(d < 1.0 ? 1.0 : 0.0, 0.0, 0.0, 1.0);
+  return d;
+}
+`
+
+/** Solid cells: within a cell of the sail polyline. */
+export const MASK = `#version 300 es
+precision highp float;
+${SAIL}
+out vec4 o;
+void main() {
+  o = vec4(sailDist(gl_FragCoord.xy) < 1.0 ? 1.0 : 0.0, 0.0, 0.0, 1.0);
 }
 `
 
@@ -60,6 +67,7 @@ export const STEP = `#version 300 es
 precision highp float;
 precision highp int;
 ${COMMON}
+${SAIL}
 uniform sampler2D uMask;
 uniform vec2 uU;
 uniform float uOmega;
@@ -93,7 +101,24 @@ void main() {
     ivec2 q = p - C[i];
     // Outflow edge: zero gradient (the air just leaves); other edges: the free stream.
     if (!inside(q)) f[i] = q.x >= uSize.x ? fget(ivec2(uSize.x - 2, clamp(q.y, 0, uSize.y - 1)), i) : feq(i, 1.0, uU);
-    else if (texelFetch(uMask, q, 0).r > 0.5) f[i] = fget(p, OPP[i]);
+    else if (texelFetch(uMask, q, 0).r > 0.5) {
+      // Bounce-back off the sail, with the wall where it really is along the link (interpolated,
+      // Bouzidi): the sail's surface moves smoothly as it turns, not a cell at a time, so the
+      // flow doesn't jump about with how the sail happens to sit on the grid.
+      int j = OPP[i];
+      vec2 a = vec2(p) + 0.5;
+      vec2 b = a - vec2(C[i]);
+      float lo = 0.0, hi = 1.0;
+      for (int k = 0; k < 6; k++) {
+        float m = 0.5 * (lo + hi);
+        if (sailDist(mix(a, b, m)) < 1.0) hi = m; else lo = m;
+      }
+      float qf = clamp(0.5 * (lo + hi), 0.05, 1.0);
+      float fo = fget(p, j);
+      ivec2 pp = p + C[i];
+      if (qf < 0.5) f[i] = inside(pp) && texelFetch(uMask, pp, 0).r < 0.5 ? 2.0 * qf * fo + (1.0 - 2.0 * qf) * fget(pp, j) : fo;
+      else f[i] = fo / (2.0 * qf) + (2.0 * qf - 1.0) / (2.0 * qf) * fget(p, i);
+    }
     else f[i] = fget(q, i);
   }
   float rho = 0.0; vec2 m = vec2(0.0);

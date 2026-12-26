@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dinghy, type DinghyPose } from './components/Dinghy'
 import { CfdLayer } from './cfd/CfdLayer'
 import { cfdSupported } from './cfd/lbm'
+import { tunnelStream } from './cfd/match'
 import { FlowField, type Wake } from './components/FlowField'
 import type { Probe } from './probe'
 import { PointsOfSailDiagram } from './components/PointsOfSailDiagram'
@@ -731,18 +732,20 @@ export default function App() {
   const stream = useMemo(() => apparentWind(heading, pose.feel), [heading, pose.feel])
   // The best speed this heading allows with perfect trim (rounded heading, so it's cheap).
   const maxSpeed = useMemo(() => potentialSpeed(Math.round(heading), apparent), [heading, apparent])
-  // The CFD sail: steady (flat while luffing), from the drawn boom angle.
-  // (A little shallower in the tunnel: at its Reynolds number the full drawn camber would peel
-  // off at the leech even at the right trim.)
   // Where the telltales sit (world units), for the CFD read-back; rounded so it rarely changes.
   const telltaleAt = useMemo(() => {
     const q = sailPoints(Math.round(pose.boom), 14, heading, 10, pose.boomSide)[3]
     return { x: Math.round(q.x / 4) * 4, y: Math.round(q.y / 4) * 4 }
   }, [pose.boom, pose.boomSide, heading])
+  // The CFD sail: steady (flat while luffing), from the drawn boom angle.
+  // (A little shallower in the tunnel: at its Reynolds number the full drawn camber would peel
+  // off at the leech even at the right trim.)
   const cfdSail = useMemo(
     () => sailPoints(pose.boom, flow.state === 'luffing' ? 0 : 10, pose.heading, SAIL_PANELS, pose.boomSide),
     [pose.boom, pose.boomSide, pose.heading, flow.state],
   )
+  // The tunnel's air: turned a little toward the sail, to match the model's flow to the real sail's (cfd/match.ts).
+  const cfdStream = useMemo(() => tunnelStream(stream, cfdSail), [stream, cfdSail])
   const pos = pointOfSail(heading)
   const off = Math.round(offWind(heading))
   const tack = tackName(pose.boomSide, heading)
@@ -784,7 +787,7 @@ export default function App() {
         <span className="inline-block h-0.5 w-3 shrink-0 rounded" style={{ background: TELLTALE.starboard }} />
         <span>{telltaleAdvice(flow.attack, flow.state === 'luffing', pose.boomSide)}</span>
       </div>
-      {mode === 'cfd' && <div className="text-neutral-500">Live CFD (experimental): simulated air at a small-model scale, so it stalls earlier than a real sail.</div>}
+      {mode === 'cfd' && <div className="text-neutral-500">Live CFD (experimental): a small-scale model run at matched conditions: the air in the tunnel is turned a little toward the sail, so it stalls where a real sail would.</div>}
     </>
   )
 
@@ -1097,7 +1100,7 @@ export default function App() {
             <g transform={`rotate(${wind})`}>
             <Dinghy pose={pose} onGrab={onGrab} layer="hull" />
             {/* The simulated air over the hull, under the rig, so the boom and sail stay clear. */}
-            {mode === 'cfd' && showFlow && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} probe={cfdProbe} probeAt={telltaleAt} />}
+            {mode === 'cfd' && showFlow && <CfdLayer sail={cfdSail} stream={cfdStream} onFail={cfdFailed} probe={cfdProbe} probeAt={telltaleAt} />}
             {/* The air only round the boat: it fades out before the ring's labels, to keep them clear. */}
             <defs>
               <radialGradient id="flow-fade" gradientUnits="userSpaceOnUse" cx={0} cy={0} r={FLOW_CLEAR.to}>

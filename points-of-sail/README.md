@@ -345,4 +345,14 @@ round, so panels, text and borders follow without separate dark classes.
   UPWIND/DOWNWIND, the tack, the flow-state chip, the readout and the "stuck in irons" tip. Only
   the point of sail the boat is on is named (the No-sail zone too, when it's in irons). The arcs,
   ticks, compass and wind arrow stay, so the student works the rest out from the boat.
+- **CFD at matched flow conditions**: the tunnel's sail is ~55 cells long, a Reynolds number of a
+  few thousand against about a million for a real sail, and measured on a CPU copy of the tunnel
+  (`tools/lbm-check.c`) it was attached only to ~6°, separating by 10° and fully stalled by 15°,
+  so in the app's "laminar" range (10–24°) it already showed a stalled wake. Near that edge it
+  also flipped with sub-cell shifts of the sail (lift ±18%). A solid cambered wing section was
+  worse at this scale (separated even at 0–5°), and doubling the resolution barely moved the
+  stall. Now, as in a wind tunnel, the model runs at matched conditions: the tunnel's air is
+  turned a little toward the sail (`cfd/match.ts`: real 24° → model 6.5°, 30° → 10°, 45° → 17°)
+  so it shows the same state as the sailing model. The sail's wall is also placed along each grid
+  link (interpolated, Bouzidi bounce-back), so it moves smoothly instead of a cell at a time.
 

@@ -86,8 +86,13 @@ export class LbmTunnel {
   /** The sail as a polyline in grid cells (x downwind, y up the canvas). */
   setSail(points: { x: number; y: number }[]) {
     const { gl } = this
+    const flat = new Float32Array(points.flatMap((p) => [p.x, p.y]))
+    // The step needs the sail too, for the interpolated bounce-back.
+    gl.useProgram(this.step)
+    gl.uniform2fv(gl.getUniformLocation(this.step, 'uSail'), flat)
+    gl.uniform1i(gl.getUniformLocation(this.step, 'uSailN'), points.length)
     gl.useProgram(this.mask)
-    gl.uniform2fv(gl.getUniformLocation(this.mask, 'uSail'), new Float32Array(points.flatMap((p) => [p.x, p.y])))
+    gl.uniform2fv(gl.getUniformLocation(this.mask, 'uSail'), flat)
     gl.uniform1i(gl.getUniformLocation(this.mask, 'uSailN'), points.length)
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.maskFb)
     gl.viewport(0, 0, this.nx, this.ny)
