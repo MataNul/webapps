@@ -304,4 +304,6 @@ round, so panels, text and borders follow without separate dark classes.
 - A phone on its side gets the **sheet as a tall vertical slider** down the right edge, for the
   right thumb, while the left thumb turns the boat: out at the top, in at the bottom (pull down to
   sheet in), with Best and More under it; More opens beside it.
+- The flow chip has an icon: a grey **~** luffing, a green **✓** laminar, a red **✕** detached
+  (stalled), a red **↺** backed; and on phones it is larger (base text, 24 px icon).
 

@@ -104,12 +104,14 @@ function useMedia(query: string) {
 }
 
 /** The flow, in a word, for the compact readout. */
-const FLOW_CHIP: Record<FlowState, { name: string; color: 'ink' | 'muted' | 'course' }> = {
-  luffing: { name: 'Neutral (luffing)', color: 'muted' },
-  attached: { name: 'Laminar flow', color: 'ink' },
-  stalled: { name: 'Detached flow', color: 'course' },
-  backed: { name: 'Backed', color: 'course' },
+const FLOW_CHIP: Record<FlowState, { name: string; color: 'ink' | 'muted' | 'course'; icon: string }> = {
+  luffing: { name: 'Neutral (luffing)', color: 'muted', icon: '~' },
+  attached: { name: 'Laminar flow', color: 'ink', icon: '✓' },
+  stalled: { name: 'Detached flow', color: 'course', icon: '✕' },
+  backed: { name: 'Backed', color: 'course', icon: '↺' },
 }
+/** The icon's own colour: grey for luffing, green for laminar, red for stalled or backed. */
+const FLOW_ICON_COLOR: Record<FlowState, string> = { luffing: '#8a8a8a', attached: '#2b8a3e', stalled: '#c92a2a', backed: '#c92a2a' }
 
 export default function App() {
   const [heading, setHeading] = useState(60)
@@ -968,12 +970,20 @@ export default function App() {
           </svg>
 
           {/* The state at a glance: the flow and the tack */}
-          <div className="pointer-events-none absolute top-2 left-2 max-w-[calc(100%-1rem)] rounded-md bg-white/85 px-2.5 py-1.5 text-xs text-neutral-700 shadow-sm">
-            <div>
+          <div className="pointer-events-none absolute top-2 left-2 max-w-[calc(100%-1rem)] rounded-md bg-white/85 px-3 py-2 text-xs text-neutral-700 shadow-sm wide:px-2.5 wide:py-1.5">
+            <div className="flex items-center gap-1.5 text-base wide:text-xs">
+              <span
+                aria-hidden
+                className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-base leading-none font-bold text-white wide:size-4 wide:text-[11px]"
+                style={{ background: FLOW_ICON_COLOR[flow.state] }}
+              >
+                {/* The tilde sits small in the font: draw it larger, raised a little. */}
+                {flow.state === 'luffing' ? <span className="-mt-1 text-xl wide:-mt-0.5 wide:text-sm">~</span> : flowLabel.icon}
+              </span>
               <span className="font-semibold" style={{ color: flowLabel.color === 'ink' ? COLORS.ink : flowLabel.color === 'muted' ? COLORS.muted : COLORS.course }}>
                 {flowLabel.name}
               </span>
-              <span className="text-neutral-500"> · </span>
+              <span className="text-neutral-500">·</span>
               <span className="font-medium" style={{ color: tack === 'Port tack' ? TELLTALE.port : tack === 'Starboard tack' ? TELLTALE.starboard : undefined }}>
                 {tack}
               </span>
