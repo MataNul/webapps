@@ -44,7 +44,7 @@ export function potentialSpeed(heading: number, apparent: number): { v: number; 
       const drag = raw.drag * (1 - nogo) + 0.05 * nogo
       const f = { x: (lift * perp.x + drag * a.x) * q, y: (lift * perp.y + drag * a.y) * q }
       const fb = forceBalance(f, heading, v)
-      const w = Math.max(0, speedFromDrive(fb.thrust))
+      const w = Math.max(0, speedFromDrive(fb.effective))
       if (w > want) {
         want = w
         best = attack

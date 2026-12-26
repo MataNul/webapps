@@ -269,4 +269,10 @@ round, so panels, text and borders follow without separate dark classes.
   of the mast.
 - The diagram labels its halves **UPWIND** (top, sailing toward the wind) and **DOWNWIND**
   (bottom, away from it).
+- Resistance includes **induced drag**: resisting the side force costs drag (the board's lift,
+  heel), `0.25 × side force²`, on top of the hull's speed² drag. Close-hauled, where the side force
+  is big, the boat is now slowest (about 4.6 kn at 45° in 12 kn of wind), fastest on a beam to
+  broad reach (about 7.2 kn) and a little slower dead downwind (5.8 kn), like a real dinghy's
+  polar; the best upwind VMG is now well below the downwind one. (Planing isn't modelled, so the
+  peak sits nearer a beam reach than a real planing dinghy's.)
 

@@ -338,7 +338,8 @@ export default function App() {
         // Drive along the boat's actual track (with its leeway), which is what the water drag
         // opposes: the sail's forward part plus a little of its side force (see forces.ts).
         const balance = forceBalance({ x: fx, y: fy }, h, s.boatV)
-        const drive = balance.sail.x * balance.track.x + balance.sail.y * balance.track.y
+        // (Less the induced drag of resisting the side force.)
+        const drive = balance.effective
         // Yaw: the sail force at its centre of effort, about the daggerboard (eased, as the
         // forces jump when the flow state changes).
         const ease = 1 - Math.exp(-dt / 0.2)

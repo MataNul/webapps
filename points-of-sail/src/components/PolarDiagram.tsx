@@ -70,8 +70,7 @@ export function PolarDiagram({ apparent, heading, speed }: { apparent: number; h
           {down.twa.toFixed(0)}° ({(-down.vmg).toFixed(1)} kn)
         </div>
         <div>
-          <span style={{ color: COLORS.course }}>You</span>: VMG {myVmg >= 0 ? '' : '−'}
-          {Math.abs(myVmg).toFixed(1)} kn {myVmg >= 0 ? 'upwind' : 'downwind'}
+          <span style={{ color: COLORS.course }}>You</span>: VMG {Math.abs(myVmg).toFixed(1)} kn {myVmg >= 0 ? 'upwind' : 'downwind'}
         </div>
       </div>
     </div>

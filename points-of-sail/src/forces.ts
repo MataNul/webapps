@@ -1,3 +1,6 @@
+/** Induced drag per side force² (see forceBalance). */
+const INDUCED = 0.25
+
 /** Boat-frame vectors: x to starboard, y forward. */
 export type BoatVec = { x: number; y: number }
 
@@ -31,11 +34,19 @@ export function forceBalance(force: BoatVec, heading: number, boatV: number) {
   const across = { x: -lee * track.y, y: lee * track.x }
   const push = sail.x * across.x + sail.y * across.y
   const lift = { x: -across.x * push, y: -across.y * push }
-  const dragMag = (v / 0.526) ** 2
+  // Resistance: the hull's drag, growing with speed², plus the induced drag of resisting the
+  // side force (the board's lift costs drag, and the boat heels), growing with side force².
+  // That's what makes a boat slow close-hauled, where the side force is big, and fastest on a
+  // broad reach.
+  const hullDrag = (v / 0.526) ** 2
+  const induced = INDUCED * sail.x * sail.x
+  const dragMag = hullDrag + induced
   const drag = { x: -track.x * dragMag, y: -track.y * dragMag }
   const net = { x: sail.x + lift.x + drag.x, y: sail.y + lift.y + drag.y }
   const thrust = sail.x * track.x + sail.y * track.y
-  return { sail, drive: sail.y, side: sail.x, leeway, track, lift, drag, dragMag, net, thrust, netThrust: thrust - dragMag }
+  // The drive left for the hull to push against: what sets the speed (see speedFromDrive).
+  const effective = thrust > 0 ? Math.max(0, thrust - induced) : thrust
+  return { sail, drive: sail.y, side: sail.x, leeway, track, lift, drag, dragMag, hullDrag, induced, effective, net, thrust, netThrust: thrust - dragMag }
 }
 
 /** Boat frame to world (y down) for a heading. */

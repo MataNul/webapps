@@ -64,7 +64,7 @@ export function ForceSum({ force, heading, boatV }: { force: { x: number; y: num
             net {fmt(fb.drive + liftFwd + fb.drag.y)}
           </div>
           <div className="mt-0.5" style={{ color: NET }}>
-            thrust {fb.thrust.toFixed(2)} · drag {fb.dragMag.toFixed(2)}
+            thrust {fb.thrust.toFixed(2)} · drag {fb.dragMag.toFixed(2)} (hull {fb.hullDrag.toFixed(2)} + induced {fb.induced.toFixed(2)})
           </div>
         </div>
       </div>
