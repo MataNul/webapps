@@ -367,3 +367,7 @@ round, so panels, text and borders follow without separate dark classes.
   off the sail as the sheet eases (`windwardLift`: from about 14° of attack, fully lifting by 4°):
   it lifts toward the luff and twitches, more the further you ease. The flow models keep that
   face streaming right down to a luff, so without it the yarn barely moved.
+- **Simpler compass**: just N E S W and the heading marker (no numbers or 10° ticks).
+- **Telltales when luffing**: the windward yarn's nudge peaks around 7° of attack and fades to
+  nothing as the sail luffs: lined up with the wind, the air runs along both faces again and both
+  yarns stream. The luffing tip says so.

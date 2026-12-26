@@ -1043,44 +1043,31 @@ export default function App() {
                 </text>
               ))}
             </g>
-            {/* The compass: fixed on screen, north up. Ticks every 10°, numbers every 30°, the
-                cardinal points in bold, and the boat's heading marked. */}
+            {/* The compass: fixed on screen, north up: just N E S W and the boat's heading. */}
             {showCompass && (
             <g pointerEvents="none">
-              {Array.from({ length: 36 }, (_, i) => i * 10).map((d) => {
+              {(
+                [
+                  [0, 'N'],
+                  [90, 'E'],
+                  [180, 'S'],
+                  [270, 'W'],
+                ] as const
+              ).map(([d, name]) => {
                 const t = (d * Math.PI) / 180
-                const long = d % 30 === 0
-                const r0 = COMPASS.tick
-                const r1 = COMPASS.tick + (long ? 7 : 4)
-                return (
-                  <line
-                    key={`ct-${d}`}
-                    x1={Math.sin(t) * r0}
-                    y1={-Math.cos(t) * r0}
-                    x2={Math.sin(t) * r1}
-                    y2={-Math.cos(t) * r1}
-                    stroke={COLORS.ink}
-                    strokeOpacity={long ? 0.4 : 0.22}
-                    strokeWidth={1}
-                  />
-                )
-              })}
-              {Array.from({ length: 12 }, (_, i) => i * 30).map((d) => {
-                const t = (d * Math.PI) / 180
-                const cardinal = ({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' } as Record<number, string>)[d]
                 return (
                   <text
-                    key={`cl-${d}`}
+                    key={name}
                     x={Math.sin(t) * COMPASS.label}
                     y={-Math.cos(t) * COMPASS.label}
                     dy="0.35em"
                     textAnchor="middle"
-                    fontSize={cardinal ? 13 : 9}
-                    fontWeight={cardinal ? 700 : 500}
-                    fill={cardinal === 'N' ? COLORS.course : COLORS.ink}
-                    fillOpacity={cardinal ? 0.85 : 0.5}
+                    fontSize={13}
+                    fontWeight={700}
+                    fill={name === 'N' ? COLORS.course : COLORS.ink}
+                    fillOpacity={0.85}
                   >
-                    {cardinal ?? String(d).padStart(3, '0')}
+                    {name}
                   </text>
                 )
               })}
