@@ -21,14 +21,20 @@ export function WindyLayer({ box, getField, airSpeed }: { box: Box; getField: ()
     let frame = 0
     let prev = performance.now()
     const count = 420
-    /** Trail length in steps: each particle keeps its last few positions, redrawn every frame. */
-    const TRAIL = 20
+    // Trail length in points, a point kept every STRIDE frames (so about 3.5× the old 20 frames).
+    const TRAIL = 24
+    const STRIDE = 3
+    // Spawn points from the R2 low-discrepancy sequence: spread evenly over the view, with no
+    // clumps or holes (plain random points bunch up).
+    let seq = Math.floor(Math.random() * 1000)
+    const G = 1.324717957244746
     const spawn = (): P => {
-      const x = box.x + Math.random() * box.w
-      const y = box.y + Math.random() * box.h
-      return { x, y, age: 0, life: 1.5 + Math.random() * 3, trail: [x, y], band: 1 }
+      seq++
+      const x = box.x + ((0.5 + seq / G) % 1) * box.w
+      const y = box.y + ((0.5 + seq / (G * G)) % 1) * box.h
+      return { x, y, age: 0, life: 2.5 + Math.random() * 2.5, trail: [x, y], band: 1 }
     }
-    let ps: P[] = Array.from({ length: count }, () => ({ ...spawn(), age: Math.random() * 3 }))
+    let ps: P[] = Array.from({ length: count }, () => ({ ...spawn(), age: Math.random() * 2.5 }))
     const fit = () => {
       const r = el.getBoundingClientRect()
       const dpr = Math.min(2, window.devicePixelRatio || 1)
@@ -64,7 +70,14 @@ export function WindyLayer({ box, getField, airSpeed }: { box: Box; getField: ()
           const age = p.age + dt
           if (age > p.life || nx < box.x || nx > box.x + box.w || ny < box.y || ny > box.y + box.h) return spawn()
           const r = sp / field.speed
-          const trail = [nx, ny, ...p.trail].slice(0, TRAIL * 2)
+          // Newest first: the head follows the particle; a new point is kept every STRIDE frames.
+          const trail = p.trail
+          if (frames % STRIDE === 0) trail.unshift(nx, ny)
+          else {
+            trail[0] = nx
+            trail[1] = ny
+          }
+          if (trail.length > TRAIL * 2) trail.length = TRAIL * 2
           return { x: nx, y: ny, age, life: p.life, trail, band: r < 0.8 ? 0 : r < 1.2 ? 1 : 2 }
         })
       }

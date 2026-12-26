@@ -228,4 +228,7 @@ round, so panels, text and borders follow without separate dark classes.
 - A boom the sheet isn't holding weathervanes: as the boat turns under it, it keeps its place in
   the wind instead of being dragged round with the hull, so a sail let right out stays luffing
   through a turn (within a degree or two) rather than filling.
+- Windy trails are about 3.5× longer (24 points, one kept every 3 frames, the head following the
+  particle), and particles spawn from the R2 low-discrepancy sequence, so they cover the view
+  evenly instead of clumping.
 
