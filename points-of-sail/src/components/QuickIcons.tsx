@@ -64,6 +64,13 @@ export const QUICK_ICONS = {
       <path d="M4 18L20 6" strokeDasharray="2.5 2" />
     </svg>
   ),
+  learn: (
+    <svg {...base}>
+      <path d="M2 9l10-5 10 5-10 5z" />
+      <path d="M6 11v5c3 2.5 9 2.5 12 0v-5" />
+      <path d="M22 9v6" />
+    </svg>
+  ),
   compass: (
     <svg {...base}>
       <circle cx="12" cy="12" r="8.5" />

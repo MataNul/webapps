@@ -21,7 +21,7 @@ function arc(a: number, b: number, r: number) {
  * one point of sail gives way to the next, rough angles off the wind (≈45°, ≈90°, ≈160°), the no-go zone as a red arc, the
  * current point of sail (on the boat's side) as a bold arc, and the names just inside.
  */
-export function PointsOfSailDiagram({ radius, current, side }: { radius: number; current: string; side: number }) {
+export function PointsOfSailDiagram({ radius, current, side, learning = false }: { radius: number; current: string; side: number; learning?: boolean }) {
   const up = useUpright()
   // The scene's turn (the wind direction): labels anchor by where they sit on screen.
   const turn = useContext(SceneTurn)
@@ -59,6 +59,8 @@ export function PointsOfSailDiagram({ radius, current, side }: { radius: number;
           [180, 'DOWNWIND'],
         ] as const
       ).map(([deg, label]) => {
+        // Learning mode: the student works out which half they're in.
+        if (learning) return null
         const t = at(deg, radius * 0.54)
         return (
           <text key={label} x={t.x} y={t.y} transform={up(t.x, t.y)} dy="0.35em" textAnchor="middle" fontSize={11} fontWeight={600} letterSpacing={2} fill={COLORS.muted} fillOpacity={0.7}>
@@ -70,6 +72,7 @@ export function PointsOfSailDiagram({ radius, current, side }: { radius: number;
       {[45, 90, 160].flatMap((deg) =>
         [1, -1].map((s) => {
           // Out from the ring, anchored away from it at the sides so it never runs onto the ring.
+          if (learning) return null
           const sx = screenSin(s * deg)
           const side = Math.abs(sx) > 0.8
           const t = at(s * deg, radius + (side ? 10 : 18))
@@ -83,7 +86,7 @@ export function PointsOfSailDiagram({ radius, current, side }: { radius: number;
       )}
       {/* Names just inside the ring (no-go once, at the top) */}
       {/* The no-sail zone's name runs along the inside of its arc, the right way up on screen. */}
-      {(() => {
+      {(!learning || current === 'In irons') && (() => {
         const flip = Math.cos((turn * Math.PI) / 180) < 0
         const r = radius - (flip ? 14 : 26)
         const a = (d: number) => at(d, r)
@@ -118,6 +121,8 @@ export function PointsOfSailDiagram({ radius, current, side }: { radius: number;
           const beside = Math.abs(sx) > 0.85
           const pos = at(mid, radius - (beside ? 12 : 24))
           const on = p.name === current && ('noGo' in p || s === side)
+          // Learning mode: only the name of the point of sail the boat is on.
+          if (learning && !on) return null
           return (
             <text
               key={`label-${p.name}-${s}`}

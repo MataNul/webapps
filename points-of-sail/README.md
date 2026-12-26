@@ -341,4 +341,8 @@ round, so panels, text and borders follow without separate dark classes.
 - **Wind dial** at the top right, like the course designer's: the arrow flows downwind, with
   "Wind E 090°" under it. Drag round it (5° steps) or use the arrow keys on it to turn the wind.
   The polar sits under it.
+- **Learning mode** (the graduation-cap quick toggle): hides the point-of-sail names, the angles,
+  UPWIND/DOWNWIND, the tack, the flow-state chip, the readout and the "stuck in irons" tip. Only
+  the point of sail the boat is on is named (the No-sail zone too, when it's in irons). The arcs,
+  ticks, compass and wind arrow stay, so the student works the rest out from the boat.
 

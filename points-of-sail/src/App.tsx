@@ -193,6 +193,8 @@ export default function App() {
   // Visualiser off: the air is still worked out (the telltales read it), just not drawn.
   const [showFlow, setShowFlow] = useState(true)
   const [showCompass, setShowCompass] = useState(true)
+  // Learning mode: the names, angles and flow state are hidden; only the point of sail the boat is on is named.
+  const [learning, setLearning] = useState(false)
   // How the Flow view draws the air: exact streamlines, smoke particles, or traced (the first try).
   const [lineStyle, setLineStyle] = useState<LineStyle>('lines')
   const lineStyleRef = useRef<LineStyle | 'none'>(lineStyle)
@@ -838,6 +840,9 @@ export default function App() {
         <button type="button" onClick={() => setShowCompass((v) => !v)} aria-pressed={showCompass} aria-label="Compass" title="Compass: N E S W round the diagram, and the boat's heading" className={quickBtn(showCompass)}>
           {quickLabel('compass', 'Compass')}
         </button>
+        <button type="button" onClick={() => setLearning((v) => !v)} aria-pressed={learning} aria-label="Learning mode" title="Learning mode: hides the names, angles, tack and flow state; only the point of sail you're on is named" className={quickBtn(learning)}>
+          {quickLabel('learn', 'Learn')}
+        </button>
       </div>
     </div>
   )
@@ -919,7 +924,7 @@ export default function App() {
             Detailed readout
           </button>
         </div>
-        {!detailed && <div className="flex flex-col gap-0.5 text-neutral-600">{details}</div>}
+        {!detailed && !learning && <div className="flex flex-col gap-0.5 text-neutral-600">{details}</div>}
         {showForces && !wide && <ForceSum force={pose.helm.force} heading={pose.heading} boatV={pose.boatV} />}
       </section>
 
@@ -1108,7 +1113,7 @@ export default function App() {
               {mode === 'flow' && showFlow && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} />}
             </g>
             {/* The diagram over the flow, so its names stay readable. */}
-            <PointsOfSailDiagram radius={RING} current={pos.name} side={wrap(heading) >= 0 ? 1 : -1} />
+            <PointsOfSailDiagram radius={RING} current={pos.name} side={wrap(heading) >= 0 ? 1 : -1} learning={learning} />
             {/* Wind from the top: inside the ring, under the no-sail zone's name, so no space is
                 lost above the diagram. */}
             <g pointerEvents="none" transform={`translate(0 ${-RING + 46})`} fill={COLORS.ink}>
@@ -1169,8 +1174,9 @@ export default function App() {
           </svg>
 
           {/* The state at a glance: the flow and the tack */}
-          <div className="pointer-events-none absolute top-2 left-2 max-w-[calc(100%-1rem)] rounded-md bg-white/85 px-3 py-2 text-xs text-neutral-700 shadow-sm wide:px-2.5 wide:py-1.5">
+          <div className="pointer-events-none absolute top-2 left-2 max-w-[calc(100%-1rem)] rounded-md bg-white/85 px-3 py-2 text-xs text-neutral-700 shadow-sm empty:hidden wide:px-2.5 wide:py-1.5">
             {/* On a phone on its side, two short lines (flow, then tack) to stay clear of the ring. */}
+            {!learning && (
             <div className="flex items-center gap-1.5 text-base wide:text-xs short:grid short:grid-cols-[auto_auto] short:gap-x-2 short:gap-y-0 short:text-sm short:leading-snug">
               <span
                 aria-hidden
@@ -1188,7 +1194,8 @@ export default function App() {
                 {tack}
               </span>
             </div>
-            {detailed && <div className="mt-1.5 flex max-w-64 flex-col gap-0.5 border-t border-neutral-200 pt-1.5 text-neutral-600">{details}</div>}
+            )}
+            {detailed && !learning && <div className="mt-1.5 flex max-w-64 flex-col gap-0.5 border-t border-neutral-200 pt-1.5 text-neutral-600">{details}</div>}
             {showHelm && helmTend !== 'balanced' && (
               <div className="text-[11px]" style={{ color: helmTend === 'weather' ? COLORS.course : LEE_COLOR }}>
                 {helmTend === 'weather' ? 'Weather helm' : 'Lee helm'}
@@ -1228,7 +1235,7 @@ export default function App() {
           )}
           </div>
           {quick}
-          {ironsHint && (
+          {ironsHint && !learning && (
             <div className="absolute bottom-2 left-1/2 z-10 flex w-[min(28rem,calc(100%-1rem))] -translate-x-1/2 portrait:top-[4.75rem] portrait:bottom-auto short:w-[min(22rem,calc(100%-1rem))] items-center gap-2 rounded-md bg-white/95 px-3 py-2 text-xs text-neutral-700 shadow">
               <span>
                 <span className="font-semibold" style={{ color: COLORS.course }}>
