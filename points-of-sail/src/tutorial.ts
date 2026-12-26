@@ -41,6 +41,7 @@ type Memory = { turned: number; windTurned: number; visited: Set<string>; shifte
 export type TutorialStep = {
   part: 1 | 2
   title: string
+  /** The prompt; **double asterisks** make a word bold. */
   text: string
   allow: Allow
   focus?: Focus
@@ -208,7 +209,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     part: 2,
     title: 'Challenge: sail blind',
-    text: 'The wind and the points of sail are hidden, and the wind has gone round somewhere new. You’re on a close reach on starboard tack. Using only the sail, the telltales and the flow box, head up to close-hauled and trim for laminar flow.',
+    text: 'The wind and points of sail are hidden, and the wind has gone round somewhere new. Using only the sail and telltales, work out where the wind is coming from and orient yourself on a **starboard tack** close-hauled course.',
     allow: BOTH,
     blind: true,
     enter: (_s, act) => {

@@ -44,7 +44,10 @@ export function TutorialCard({ step, index, ticked, visited, onNext, onBack, onS
           </span>
         )}
       </div>
-      <p className="mt-1 leading-snug">{step.text}</p>
+      <p className="mt-1 leading-snug">
+        {/* **bold** in the text */}
+        {step.text.split('**').map((part, i) => (i % 2 ? <strong key={i} className="font-semibold text-neutral-900">{part}</strong> : part))}
+      </p>
       {step.checklist && (
         <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-0.5">
           {step.checklist.map((name) => {
