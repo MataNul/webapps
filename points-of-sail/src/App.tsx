@@ -161,6 +161,8 @@ export default function App() {
   const [panelOpen, setPanelOpen] = useState(false)
   // A computer or tablet: every option stays open in the side panel.
   const wide = useMedia('(min-width: 768px) and (min-height: 501px)')
+  // A phone on its side.
+  const short = useMedia('(orientation: landscape) and (max-height: 500px)')
   // The detailed readout: on by default where there's room for it.
   const [detailed, setDetailed] = useState(() => window.matchMedia('(min-width: 768px) and (min-height: 501px)').matches)
   const [ironsHint, setIronsHint] = useState(false)
@@ -694,6 +696,169 @@ export default function App() {
     </>
   )
 
+  // Everything that folds away under More (or sits in the side panel on a big screen).
+  const panelBody = (
+    <div className="flex flex-col gap-3">
+      <section className="flex flex-col gap-1.5">
+        <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">View</h2>
+        <div className="flex flex-wrap gap-1.5">
+          <div className="flex rounded-md border border-neutral-300 p-0.5" role="group" aria-label="Show">
+            {(
+              [
+                ['flow', 'Flow'],
+                ['cfd', 'CFD'],
+              ] as const
+            )
+              .filter(([value]) => value !== 'cfd' || cfdOk)
+              .map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={mode === value}
+                  onClick={() => setMode(value)}
+                  className={`rounded px-2.5 py-1 font-medium ${mode === value ? 'bg-neutral-900 text-white' : 'text-neutral-700 hover:bg-neutral-100'}`}
+                >
+                  {label}
+                </button>
+              ))}
+          </div>
+          {mode === 'flow' && (
+            <div className="flex rounded-md border border-neutral-300 p-0.5" role="group" aria-label="Lines">
+              {(
+                [
+                  ['lines', 'Lines'],
+                  ['windy', 'Windy'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={lineStyle === value}
+                  onClick={() => setLineStyle(value)}
+                  className={`rounded px-2 py-1 ${lineStyle === value ? 'bg-neutral-200 font-semibold text-neutral-900' : 'text-neutral-600 hover:bg-neutral-100'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-1.5">
+        <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Overlays</h2>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" onClick={() => setShowHelm((v) => !v)} aria-pressed={showHelm} title="Show the sail's turning moment on the boat (weather or lee helm)" className={tog(showHelm)}>
+            Helm
+          </button>
+          <button type="button" onClick={() => setShowChord((v) => !v)} aria-pressed={showChord} title="Show the sail's chord line and the apparent wind: the angle between them is the angle of attack" className={tog(showChord)}>
+            Chord
+          </button>
+          <button type="button" onClick={() => setShowForces((v) => !v)} aria-pressed={showForces} title="Show the forces: sail, daggerboard (with leeway) and rudder" className={tog(showForces)}>
+            Forces
+          </button>
+          <button type="button" onClick={() => setShowPolar((v) => !v)} aria-pressed={showPolar} title="Polar diagram: the best speed at every angle off the wind, and the best VMG angles" className={tog(showPolar)}>
+            Polar
+          </button>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-1.5">
+        <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Boat</h2>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" onClick={() => setPushOut((v) => !v)} aria-pressed={pushOut} title="Push the boom out by hand: it stays at the sheet setting even where the wind would swing it in" className={tog(pushOut)}>
+            Push out
+          </button>
+          <button
+            type="button"
+            onClick={() => (gybeRef.current = true)}
+            disabled={!canGybe(heading, pose.boomSide)}
+            title="Gybe: swing the boom across (near a run, or by the lee). Key: G"
+            className="rounded-md border border-neutral-300 px-2 py-1 font-medium hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent"
+          >
+            Gybe
+          </button>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-1.5">
+        <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Wind</h2>
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setTrueOnly((v) => !v)}
+            aria-pressed={trueOnly}
+            title="True wind only: leave out the wind of the boat's own motion, so the sail feels the true wind alone"
+            className={tog(trueOnly)}
+          >
+            True wind only
+          </button>
+        </div>
+        <label
+          className={`flex items-center gap-2 ${trueOnly ? 'opacity-40' : ''}`}
+          title="How much of the boat's own speed the sail feels as wind: 0 is the true wind alone, 1 the real apparent wind"
+        >
+          <span className="font-medium">Apparent</span>
+          <input
+            type="range"
+            min={0}
+            max={APPARENT_MAX}
+            step={0.1}
+            value={apparentSetting}
+            disabled={trueOnly}
+            onChange={(e) => setApparent(Number(e.target.value))}
+            className="min-w-0 flex-1 accent-neutral-900"
+            aria-label="Apparent wind: how much of the boat's speed to add, from 0 (true wind) to 2"
+          />
+          <span className="w-8 tabular-nums text-neutral-600">×{apparentSetting.toFixed(1)}</span>
+        </label>
+      </section>
+
+      <section className="flex flex-col gap-1.5">
+        <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Readout</h2>
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setDetailed((v) => !v)}
+            aria-pressed={detailed}
+            title="Detailed readout: speed, trim, angle of attack and what the telltales say, in the box at the top left"
+            className={tog(detailed)}
+          >
+            Detailed readout
+          </button>
+        </div>
+        {!detailed && <div className="flex flex-col gap-0.5 text-neutral-600">{details}</div>}
+      </section>
+
+      <section className="flex flex-wrap items-center gap-1.5 border-t border-neutral-200 pt-2 text-neutral-500">
+        <button type="button" onClick={() => setDebug((v) => !v)} aria-pressed={debug} title="Debug: try out different visual styles" className={`rounded-md border px-2 py-1 ${debug ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`}>
+          Debug
+        </button>
+        {debug && (
+          <label className="flex items-center gap-1 text-neutral-600">
+            Astern
+            <select value={sternStyle} onChange={(e) => setSternStyle(e.target.value as SternwayStyle)} className="rounded border border-neutral-300 bg-white px-1 py-0.5">
+              <option value="slide">Slide</option>
+              <option value="pulse">Pulse</option>
+              <option value="static">Static</option>
+            </select>
+          </label>
+        )}
+        <span className="hidden short:contents">
+          <button type="button" onClick={() => setDark((v) => !v)} className="rounded-md border border-neutral-300 px-2 py-1 hover:bg-neutral-100">
+            {dark ? '☀ Light' : '☾ Dark'}
+          </button>
+          <a href="../apps/" className="rounded-md border border-neutral-300 px-2 py-1 hover:bg-neutral-100">
+            All apps
+          </a>
+        </span>
+        <span className="w-full text-[11px]">
+          Drag the boat to turn it<span className="hidden md:inline"> · ← → turn · ↑ ↓ or scroll: sheet · G: gybe</span>
+        </span>
+      </section>
+    </div>
+  )
+
   return (
     <div className="flex h-full flex-col bg-white text-neutral-900">
       <header className="flex items-center justify-between border-b border-neutral-200 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 short:hidden">
@@ -865,6 +1030,47 @@ export default function App() {
 
         {/* Controls: the sheet and best trim always; the rest folds away. Along the bottom in
             portrait, down the right-hand side in landscape. */}
+        {short ? (
+          // A phone on its side: the sheet as a tall slider down the right edge, for the right
+          // thumb (the left one turns the boat); More opens beside it.
+          <aside className="relative z-20 flex flex-row border-l border-neutral-200 bg-white pr-[env(safe-area-inset-right)] text-xs text-neutral-700">
+            {panelOpen && (
+              <div id="more-panel" className="w-60 overflow-y-auto border-r border-neutral-200 p-3">
+                {panelBody}
+              </div>
+            )}
+            <div className="flex w-[4.75rem] flex-col items-center gap-1 py-2">
+              <span className="text-neutral-500">out</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={pct}
+                onChange={(e) => setSheet(Number(e.target.value))}
+                className="min-h-0 w-8 flex-1 accent-neutral-900"
+                // Vertical, in at the bottom: pull down to sheet in.
+                style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
+                aria-label="Mainsheet: how far out it lets the boom go, 0 to 100% (down sheets in)"
+              />
+              <span className="text-neutral-500">in</span>
+              <span className="tabular-nums text-neutral-600">{pct}%</span>
+              <button type="button" onClick={() => setSheet(null)} aria-pressed={sheet === null} title="Best trim" className={`${tog(sheet === null)} w-16 px-1`}>
+                Best
+              </button>
+              <button
+                type="button"
+                onClick={() => setPanelOpen((v) => !v)}
+                aria-expanded={panelOpen}
+                aria-controls="more-panel"
+                title="More options"
+                className={`${tog(panelOpen)} w-16 px-1`}
+              >
+                {panelOpen ? '✕' : '☰ More'}
+              </button>
+            </div>
+          </aside>
+        ) : (
         <aside className="relative z-20 flex flex-col border-t border-neutral-200 bg-white text-xs text-neutral-700 pb-[env(safe-area-inset-bottom)] landscape:w-60 wide:w-60 wide:w-64 landscape:border-t-0 wide:border-t-0 landscape:border-l wide:border-l landscape:pb-0 wide:pb-0 landscape:pr-[env(safe-area-inset-right)] wide:pr-[env(safe-area-inset-right)]">
           <div className="flex items-center gap-2 px-3 py-2 landscape:flex-wrap wide:flex-wrap">
             <label className="flex min-w-0 flex-1 items-center gap-2 landscape:basis-full wide:basis-full">
@@ -901,168 +1107,11 @@ export default function App() {
               id="more-panel"
               className="absolute right-2 bottom-full left-2 mb-2 max-h-[60vh] overflow-y-auto rounded-md border border-neutral-200 bg-white p-3 shadow-lg landscape:static wide:static landscape:m-0 wide:m-0 landscape:max-h-none wide:max-h-none landscape:min-h-0 wide:min-h-0 landscape:flex-1 wide:flex-1 landscape:rounded-none wide:rounded-none landscape:border-0 wide:border-0 landscape:border-t wide:border-t landscape:shadow-none wide:shadow-none"
             >
-              <div className="flex flex-col gap-3">
-                <section className="flex flex-col gap-1.5">
-                  <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">View</h2>
-                  <div className="flex flex-wrap gap-1.5">
-                    <div className="flex rounded-md border border-neutral-300 p-0.5" role="group" aria-label="Show">
-                      {(
-                        [
-                          ['flow', 'Flow'],
-                          ['cfd', 'CFD'],
-                        ] as const
-                      )
-                        .filter(([value]) => value !== 'cfd' || cfdOk)
-                        .map(([value, label]) => (
-                          <button
-                            key={value}
-                            type="button"
-                            aria-pressed={mode === value}
-                            onClick={() => setMode(value)}
-                            className={`rounded px-2.5 py-1 font-medium ${mode === value ? 'bg-neutral-900 text-white' : 'text-neutral-700 hover:bg-neutral-100'}`}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                    </div>
-                    {mode === 'flow' && (
-                      <div className="flex rounded-md border border-neutral-300 p-0.5" role="group" aria-label="Lines">
-                        {(
-                          [
-                            ['lines', 'Lines'],
-                            ['windy', 'Windy'],
-                          ] as const
-                        ).map(([value, label]) => (
-                          <button
-                            key={value}
-                            type="button"
-                            aria-pressed={lineStyle === value}
-                            onClick={() => setLineStyle(value)}
-                            className={`rounded px-2 py-1 ${lineStyle === value ? 'bg-neutral-200 font-semibold text-neutral-900' : 'text-neutral-600 hover:bg-neutral-100'}`}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </section>
-
-                <section className="flex flex-col gap-1.5">
-                  <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Overlays</h2>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button type="button" onClick={() => setShowHelm((v) => !v)} aria-pressed={showHelm} title="Show the sail's turning moment on the boat (weather or lee helm)" className={tog(showHelm)}>
-                      Helm
-                    </button>
-                    <button type="button" onClick={() => setShowChord((v) => !v)} aria-pressed={showChord} title="Show the sail's chord line and the apparent wind: the angle between them is the angle of attack" className={tog(showChord)}>
-                      Chord
-                    </button>
-                    <button type="button" onClick={() => setShowForces((v) => !v)} aria-pressed={showForces} title="Show the forces: sail, daggerboard (with leeway) and rudder" className={tog(showForces)}>
-                      Forces
-                    </button>
-                    <button type="button" onClick={() => setShowPolar((v) => !v)} aria-pressed={showPolar} title="Polar diagram: the best speed at every angle off the wind, and the best VMG angles" className={tog(showPolar)}>
-                      Polar
-                    </button>
-                  </div>
-                </section>
-
-                <section className="flex flex-col gap-1.5">
-                  <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Boat</h2>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button type="button" onClick={() => setPushOut((v) => !v)} aria-pressed={pushOut} title="Push the boom out by hand: it stays at the sheet setting even where the wind would swing it in" className={tog(pushOut)}>
-                      Push out
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => (gybeRef.current = true)}
-                      disabled={!canGybe(heading, pose.boomSide)}
-                      title="Gybe: swing the boom across (near a run, or by the lee). Key: G"
-                      className="rounded-md border border-neutral-300 px-2 py-1 font-medium hover:bg-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent"
-                    >
-                      Gybe
-                    </button>
-                  </div>
-                </section>
-
-                <section className="flex flex-col gap-1.5">
-                  <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Wind</h2>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setTrueOnly((v) => !v)}
-                      aria-pressed={trueOnly}
-                      title="True wind only: leave out the wind of the boat's own motion, so the sail feels the true wind alone"
-                      className={tog(trueOnly)}
-                    >
-                      True wind only
-                    </button>
-                  </div>
-                  <label
-                    className={`flex items-center gap-2 ${trueOnly ? 'opacity-40' : ''}`}
-                    title="How much of the boat's own speed the sail feels as wind: 0 is the true wind alone, 1 the real apparent wind"
-                  >
-                    <span className="font-medium">Apparent</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={APPARENT_MAX}
-                      step={0.1}
-                      value={apparentSetting}
-                      disabled={trueOnly}
-                      onChange={(e) => setApparent(Number(e.target.value))}
-                      className="min-w-0 flex-1 accent-neutral-900"
-                      aria-label="Apparent wind: how much of the boat's speed to add, from 0 (true wind) to 2"
-                    />
-                    <span className="w-8 tabular-nums text-neutral-600">×{apparentSetting.toFixed(1)}</span>
-                  </label>
-                </section>
-
-                <section className="flex flex-col gap-1.5">
-                  <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Readout</h2>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setDetailed((v) => !v)}
-                      aria-pressed={detailed}
-                      title="Detailed readout: speed, trim, angle of attack and what the telltales say, in the box at the top left"
-                      className={tog(detailed)}
-                    >
-                      Detailed readout
-                    </button>
-                  </div>
-                  {!detailed && <div className="flex flex-col gap-0.5 text-neutral-600">{details}</div>}
-                </section>
-
-                <section className="flex flex-wrap items-center gap-1.5 border-t border-neutral-200 pt-2 text-neutral-500">
-                  <button type="button" onClick={() => setDebug((v) => !v)} aria-pressed={debug} title="Debug: try out different visual styles" className={`rounded-md border px-2 py-1 ${debug ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`}>
-                    Debug
-                  </button>
-                  {debug && (
-                    <label className="flex items-center gap-1 text-neutral-600">
-                      Astern
-                      <select value={sternStyle} onChange={(e) => setSternStyle(e.target.value as SternwayStyle)} className="rounded border border-neutral-300 bg-white px-1 py-0.5">
-                        <option value="slide">Slide</option>
-                        <option value="pulse">Pulse</option>
-                        <option value="static">Static</option>
-                      </select>
-                    </label>
-                  )}
-                  <span className="hidden short:contents">
-                    <button type="button" onClick={() => setDark((v) => !v)} className="rounded-md border border-neutral-300 px-2 py-1 hover:bg-neutral-100">
-                      {dark ? '☀ Light' : '☾ Dark'}
-                    </button>
-                    <a href="../apps/" className="rounded-md border border-neutral-300 px-2 py-1 hover:bg-neutral-100">
-                      All apps
-                    </a>
-                  </span>
-                  <span className="w-full text-[11px]">
-                    Drag the boat to turn it<span className="hidden md:inline"> · ← → turn · ↑ ↓ or scroll: sheet · G: gybe</span>
-                  </span>
-                </section>
-              </div>
+              {panelBody}
             </div>
           )}
         </aside>
+        )}
       </main>
     </div>
   )

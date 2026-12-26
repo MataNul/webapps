@@ -301,4 +301,7 @@ round, so panels, text and borders follow without separate dark classes.
 - A run sheds eddies like any stalled sail (the sail square across the wind is a flat plate
   across the flow, shedding off both edges in turn), the same as over-sheeting on a reach; it used
   to show only still dead air.
+- A phone on its side gets the **sheet as a tall vertical slider** down the right edge, for the
+  right thumb, while the left thumb turns the boat: out at the top, in at the bottom (pull down to
+  sheet in), with Best and More under it; More opens beside it.
 
