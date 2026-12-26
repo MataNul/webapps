@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* A phone on its side: too short for the header. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 500px));
+
 html,
 body,
 #root {

@@ -280,4 +280,14 @@ round, so panels, text and borders follow without separate dark classes.
   a little more drive buys a lot more speed; a "planing" badge shows in the readout. Reaching the
   boat now planes at about 8–8.6 kn, while close-hauled it stays in the water at about 4.6 kn and
   dead downwind about 6 kn.
+- **Phone-first layout**, portrait and landscape. A small chip at the top left gives just the flow
+  (Neutral (luffing) / Laminar / Detached / Backed) and the tack. Always on screen: the **Sheet**
+  slider and **Best trim**. Everything else (Flow/CFD, Lines/Windy, Helm, Chord, Forces, Polar,
+  Push out, Gybe, Apparent, the details readout, Debug) is under **☰ More**. In portrait the
+  controls run along the bottom and More opens above them; in landscape they sit in a column
+  on the right and More opens down it; a phone on its side hides the header (Dark and All apps
+  move into More).
+- The Flow view now starts in **Lines**.
+- The Flow view's air shows only round the boat: it fades out (radius 150 → 215) before the
+  ring's labels, so they stay clear.
 
