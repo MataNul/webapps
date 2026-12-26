@@ -111,13 +111,14 @@ export class LbmTunnel {
 
   /** Advance `n` lattice steps with free-stream speed `u` (lattice units) and relaxation omega. */
   /** `centre` (cells): round the sail; well away from it the air is gently eased back to the free stream. */
-  advance(n: number, u: number, omega: number, centre: [number, number] = [0, 0]) {
+  advance(n: number, u: number, omega: number, centre: [number, number] = [0, 0], far: [number, number, number] = [110, 230, 0.003]) {
     const { gl } = this
     gl.useProgram(this.step)
     gl.uniform2f(gl.getUniformLocation(this.step, 'uU'), u, 0)
     gl.uniform1f(gl.getUniformLocation(this.step, 'uOmega'), omega)
     gl.uniform1f(gl.getUniformLocation(this.step, 'uStripe'), STRIPE)
     gl.uniform2f(gl.getUniformLocation(this.step, 'uCentre'), centre[0], centre[1])
+    gl.uniform3f(gl.getUniformLocation(this.step, 'uFar'), far[0], far[1], far[2])
     gl.viewport(0, 0, this.nx, this.ny)
     gl.bindVertexArray(this.vao)
     for (let k = 0; k < n; k++) {

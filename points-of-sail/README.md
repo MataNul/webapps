@@ -306,4 +306,7 @@ round, so panels, text and borders follow without separate dark classes.
   sheet in), with Best and More under it; More opens beside it.
 - The flow chip has an icon: a grey **~** luffing, a green **✓** laminar, a red **✕** detached
   (stalled), a red **↺** backed; and on phones it is larger (base text, 24 px icon).
+- CFD is back on its **coarser grid** (2.2 px cells, 4–18 steps a frame, as in its first
+  versions), which behaved better; the later improvements stay (LES, sponge and far-field pull,
+  now set in pixels so they don't depend on the grid, and the CFD telltales).
 

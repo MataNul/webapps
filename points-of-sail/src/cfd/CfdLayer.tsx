@@ -9,7 +9,7 @@ const UP = 250
 const DOWN = 420
 const ACROSS = 500
 /** Screen units per lattice cell. */
-const CELL = 1.5
+const CELL = 2.2
 /** Cells read back round the probe point (for the telltales), and how often (frames). */
 const PROBE = 60
 const PROBE_EVERY = 2
@@ -77,8 +77,9 @@ export function CfdLayer({
         })),
       )
       // Faster apparent wind: more steps a frame.
-      // Steps scale with 1 / CELL, so the air crosses the screen at the same pace on a finer grid.
-      sim.advance(Math.max(6, Math.min(26, Math.round(17.6 * sp))), U0, OMEGA, [UP / CELL, NY / 2])
+      // Steps scale with 1 / CELL, so the air crosses the screen at the same pace on any grid.
+      // The far-field pull starts 165 px from the sail and is full by 345 px.
+      sim.advance(Math.max(4, Math.min(18, Math.round((26.4 / CELL) * sp))), U0, OMEGA, [UP / CELL, NY / 2], [165 / CELL, 345 / CELL, 0.002 * CELL])
       if (count++ % 30 === 0) ink = inkRgb().map((c) => c / 255) as [number, number, number]
       sim.draw(U0, ink)
       // Read the air round the telltales back from the GPU now and then, averaged over time.

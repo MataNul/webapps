@@ -65,6 +65,8 @@ uniform vec2 uU;
 uniform float uOmega;
 uniform float uStripe;
 uniform vec2 uCentre;
+// Far-field pull back to the free stream: from, to (cells from the centre) and strength.
+uniform vec3 uFar;
 layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 layout(location = 2) out vec4 o2;
@@ -125,8 +127,8 @@ void main() {
   float sponge = max(smoothstep(0.8, 1.0, g.x), max(smoothstep(0.12, 0.0, g.y), smoothstep(0.88, 1.0, g.y)));
   // Well away from the sail (over ~110 cells), a gentle pull back to the free stream too, so old
   // eddies die out after the sail recovers rather than drifting round for ever.
-  float far = smoothstep(110.0, 230.0, distance(vec2(p), uCentre));
-  float pull = max(sponge * 0.08, far * 0.003);
+  float far = smoothstep(uFar.x, uFar.y, distance(vec2(p), uCentre));
+  float pull = max(sponge * 0.08, far * uFar.z);
   if (pull > 0.0) for (int i = 0; i < 9; i++) f[i] = mix(f[i], feq(i, 1.0, uU), pull);
   // Smoke: carried along with the air, released in stripes at the inflow edge.
   float dye = dyeAt(vec2(p) + 0.5 - u) * 0.9995;
