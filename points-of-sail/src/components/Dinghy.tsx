@@ -54,7 +54,7 @@ export function Dinghy({
         <path d="M -1.75 0 L 1.75 0 L 1.5 22 Q 0 24.5 -1.5 22 Z" fill={COLORS.ink} />
       </g>
       <path d={HULL} fill={COLORS.hull} stroke={COLORS.ink} strokeOpacity={0.4} strokeWidth={1.5} strokeLinejoin="round" />
-      <path d={COCKPIT} fill={COLORS.cockpit} stroke={COLORS.ink} strokeOpacity={0.18} strokeWidth={1.2} />
+      <path d={COCKPIT} fill={COLORS.cockpit} />
       {/* Daggerboard case, just aft of the mast */}
       <rect x={-3} y={-26} width={6} height={30} rx={1.5} fill={COLORS.ink} />
       {/* Re-draw the rudder head over the transom edge */}
