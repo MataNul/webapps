@@ -1146,7 +1146,7 @@ export default function App() {
               style={{ cursor: dragging ? 'grabbing' : 'grab' }}
             />
             {/* Heading marker on the ring */}
-            <circle cx={marker.x} cy={marker.y} r={6} fill={COLORS.course} pointerEvents="none" />
+            <circle cx={marker.x} cy={marker.y} r={4.5} fill={COLORS.ink} pointerEvents="none" />
             <Dinghy pose={pose} onGrab={onGrab} layer="rig" />
             {showHelm && <HelmLayer {...pose.helm} heading={wrap(pose.heading)} />}
             {showForces && <ForcesLayer {...pose.helm} heading={pose.heading} boatV={pose.boatV} />}

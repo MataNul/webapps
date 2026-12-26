@@ -362,3 +362,4 @@ round, so panels, text and borders follow without separate dark classes.
   the tunnel is back on the plain bounce-back shaders that ran before; the matched angle stays.
   If CFD stops now, the reason shows under the quick toggles, including a GPU context reset.)
 
+- **Heading marker**: the dot on the ring is now small and black, so it isn't mistaken for the red crew dot.
