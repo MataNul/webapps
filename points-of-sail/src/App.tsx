@@ -149,11 +149,14 @@ export default function App() {
   // view; in CFD the simulated air read back from the GPU, averaged over a quarter second.
   const cfdProbe = useMemo<Probe>(() => ({ current: null }), [])
   const sampleAir = useCallback(
-    (p: { x: number; y: number }) => {
+    (p: { x: number; y: number }, side = 1) => {
       if (modeRef.current === 'cfd') return cfdProbe.current?.(p) ?? null
       const f = sim.current.field
       if (modeRef.current === 'wind' || !f) return null
-      const v = f.velAt(p, performance.now() / 1000)
+      // Eddies shed into the lee don't reach round the sail to the windward yarn: the sail is a
+      // wall between them, which the simple vortex model doesn't know.
+      const calm = sim.current.calm
+      const v = side < 0 && calm ? calm.vel(p) : f.velAt(p, performance.now() / 1000)
       return { x: v.x / f.speed, y: v.y / f.speed }
     },
     [cfdProbe],
@@ -207,6 +210,8 @@ export default function App() {
     drift: 0,
     hold: 0,
     force: { x: 0, y: 0 },
+    // The exact flow without the shed eddies: the windward telltale's air (the sail shields it).
+    calm: null as Field | null,
     field: null as (Field & { velAt: (p: { x: number; y: number }, t: number) => { x: number; y: number } }) | null,
     lines: [] as string[],
   })
@@ -425,11 +430,16 @@ export default function App() {
           // Oversheeted but still attached, the boundary layer thickens and the circulation falls
           // short of the Kutta value (so the windward air keeps streaming aft past the telltale).
           const circulation =
-            state !== 'stalled' ? 1 - 0.4 * Math.max(0, Math.min(1, (attack - 18) / 12)) : attack > 60 ? 0.15 : 0.6
+            state !== 'stalled'
+              ? 1 - 0.4 * Math.max(0, Math.min(1, (attack - 18) / 12))
+              : // Stalled: lift (circulation) keeps falling the further past the stall, so the air
+                // still splits near the luff and the windward telltale streams aft.
+                Math.max(0, 0.6 - 0.025 * (attack - 30))
           // Trailing-edge separation: from 22° the flow breaks away at the leech, creeping forward.
           const sepFrom = state === 'stalled' ? 0 : 1 - Math.max(0, Math.min(1, (attack - 22) / 8))
           const exact = sailField(pts, stream, circulation, s.shed)
           const lines = method === 'lines' ? contourStreamlines(exact, VIEW, 26) : []
+          s.calm = s.shed.length ? sailField(pts, stream, circulation, []) : exact
           s.field = withWake(
             exact,
             state === 'stalled' || (state === 'attached' && sepFrom < 0.95 && !downwind)

@@ -219,4 +219,10 @@ round, so panels, text and borders follow without separate dark classes.
   the luff and the windward telltale keeps streaming aft; from 22° the flow separates at the leech
   first and the churning creeps forward (`WakeShape.from`), reaching right up to the sail's lee
   side, so it's the leeward telltale that wanders first and then hangs once the sail stalls.
+- The windward telltale ignores the eddies the stalled sail sheds into its lee (in the simple
+  vortex model they reached round the sail and blew it forward; a real sail is a wall between
+  them), and slow air on the windward face no longer makes it wander: that's steady high
+  pressure, not turbulence. Past the stall the circulation keeps falling with the angle of attack.
+  Right against the lee side the separated air recirculates toward the luff, so the leeward
+  telltale lifts and flicks forward unsteadily.
 

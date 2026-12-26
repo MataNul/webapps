@@ -237,6 +237,8 @@ export function withWake(field: Field, wake: WakeShape | null): Field & { velAt:
   const ey = leech.y - luff.y
   const det = ex * dir.y - ey * dir.x
   const U = field.speed
+  /** How far downstream of the sail a point is, along `dir`. */
+  const along = (p: Point): number => (Math.abs(det) < 1e-6 ? 0 : (ex * (p.y - luff.y) - ey * (p.x - luff.x)) / det)
   /** 0 outside the shadow, 1 deep inside: where the air coming down `dir` would hit the sail. */
   const mask = (p: Point): number => {
     if (Math.abs(det) < 1e-6) return 0
@@ -263,8 +265,15 @@ export function withWake(field: Field, wake: WakeShape | null): Field & { velAt:
     const dpdx = k1 * Math.cos(k1 * p.x + w) * Math.sin(k1 * p.y - 0.7 * w) + k2 * Math.cos(k2 * p.x - w * 0.6 + 1.3) * Math.cos(k2 * p.y + w * 0.9)
     const dpdy = k1 * Math.sin(k1 * p.x + w) * Math.cos(k1 * p.y - 0.7 * w) - k2 * Math.sin(k2 * p.x - w * 0.6 + 1.3) * Math.sin(k2 * p.y + w * 0.9)
     const amp = 0.45 * U / Math.max(k1, k2)
-    const turb = { x: dpdy * amp, y: -dpdx * amp }
-    const slow = { x: dir.x * 0.2 * U + turb.x, y: dir.y * 0.2 * U + turb.y }
+    // Separated air: right against the sail's lee side it recirculates, creeping back toward the
+    // luff (so a stalled leeward telltale lifts and flicks forward, unsteadily); further back, a
+    // slow drift with bigger swirls.
+    const t = along(p)
+    const near = Math.min(1, t / 30)
+    const swirl = amp * (0.5 + 0.5 * near)
+    const turb = { x: dpdy * swirl, y: -dpdx * swirl }
+    const drift = (-0.5 + 0.7 * near) * U
+    const slow = { x: dir.x * drift + turb.x, y: dir.y * drift + turb.y }
     return { x: v.x * (1 - m) + slow.x * m, y: v.y * (1 - m) + slow.y * m }
   }
   return { ...field, velAt }

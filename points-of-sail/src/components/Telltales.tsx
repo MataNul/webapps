@@ -17,7 +17,8 @@ type Props = {
   attack: number
   luffing: boolean
   heading: number
-  sample?: (p: Point) => Point | null
+  /** The air at a world point; `side` -1 for the windward yarn, +1 for the leeward one. */
+  sample?: (p: Point, side: number) => Point | null
 }
 
 /** Trace both telltales for time `t`, easing from the angles in `smooth` (updated in place). */
@@ -57,7 +58,7 @@ function trace({ boom, boomSide, flutter, wave, draft, attack, luffing, heading,
       const f = (i + 1) / SEGMENTS
       const wave = Math.sin(t * speed - i * 0.8 + phase) + 0.5 * Math.sin(t * speed * 1.7 - i * 1.3 + phase * 2)
       let ang = base + amp * wave * f
-      const v = sample?.(toWorld(p))
+      const v = sample?.(toWorld(p), side)
       if (v) {
         const b = toBoat(v)
         const r = Math.hypot(b.x, b.y)
@@ -65,9 +66,10 @@ function trace({ boom, boomSide, flutter, wave, draft, attack, luffing, heading,
         const along = b.x * tan.x + b.y * tan.y
         const off = Math.max(0.03 * r, (b.x * nrm.x + b.y * nrm.y) * side)
         const flowAng = (Math.atan2(off, along) * 180) / Math.PI
-        // Slow, churning air: the yarn hangs and wanders.
+        // Slow, churning air: the yarn hangs and wanders. Only on the lee side: slow air on the
+        // windward face is the steady high pressure there, and that yarn still streams aft.
         const slack = Math.max(0, Math.min(1, 1 - r / 0.55))
-        ang = flowAng + (1.5 + 70 * slack) * wave * f
+        ang = flowAng + (1.5 + (side > 0 ? 70 : 6) * slack) * wave * f
       }
       // Ease toward the new angle so read-back steps don't make it twitch.
       const last = prev[i]
