@@ -1,6 +1,5 @@
 import { POINTS_OF_SAIL } from '../sailing'
 import { COLORS } from '../theme'
-import { TELLTALE } from '../telltale'
 
 /** A point at `deg` clockwise from up, `r` from the centre. */
 const at = (deg: number, r: number) => {
@@ -47,17 +46,6 @@ export function PointsOfSailDiagram({ radius, current, side }: { radius: number;
           return <line key={`tick-${b}-${s}`} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke={COLORS.ink} strokeOpacity={0.35} strokeWidth={1} />
         }),
       )}
-      {/* Which tack each half is: heading left of the wind, it blows over the starboard side. */}
-      {(
-        [
-          [-1, 'Starboard tack', TELLTALE.starboard],
-          [1, 'Port tack', TELLTALE.port],
-        ] as const
-      ).map(([s, label, color]) => (
-        <text key={label} x={s * radius * 0.6} y={-radius + 14} textAnchor="middle" fontSize={12} fontWeight={600} fill={color} fillOpacity={0.85}>
-          {label}
-        </text>
-      ))}
       {/* Upwind (the top half, sailing toward the wind) and downwind (the bottom half, away from it) */}
       {(
         [
@@ -112,7 +100,7 @@ export function PointsOfSailDiagram({ radius, current, side }: { radius: number;
               paintOrder="stroke"
               fill={'noGo' in p && p.noGo ? COLORS.course : on ? COLORS.ink : COLORS.muted}
             >
-              {'noGo' in p && p.noGo ? 'No-go zone' : p.name}
+              {'noGo' in p && p.noGo ? 'No-sail zone' : p.name}
             </text>
           )
         }),

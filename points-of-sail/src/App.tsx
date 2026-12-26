@@ -85,14 +85,24 @@ const sheetPercent = (sheet: number | null, heading: number, speed: number) =>
 
 type LineStyle = 'windy' | 'lines'
 
-/** Beyond this far off the wind a stalled sail shows still dead air rather than eddies. */
-const DOWNWIND = 135
 
 /**
  * Points of sail visualiser: a dinghy in the middle of a points of sail diagram, wind from the
  * top. Drag the boat (any part) to turn it; the sail re-trims, the rudder shows the turn, the
  * sailor sits to windward, and turning the stern through the wind gybes the boom across.
  */
+/** Whether a media query matches, kept up to date. */
+function useMedia(query: string) {
+  const [on, setOn] = useState(() => window.matchMedia(query).matches)
+  useEffect(() => {
+    const m = window.matchMedia(query)
+    const f = () => setOn(m.matches)
+    m.addEventListener('change', f)
+    return () => m.removeEventListener('change', f)
+  }, [query])
+  return on
+}
+
 /** The flow, in a word, for the compact readout. */
 const FLOW_CHIP: Record<FlowState, { name: string; color: 'ink' | 'muted' | 'course' }> = {
   luffing: { name: 'Neutral (luffing)', color: 'muted' },
@@ -149,6 +159,10 @@ export default function App() {
   const [showForces, setShowForces] = useState(false)
   const [showPolar, setShowPolar] = useState(false)
   const [panelOpen, setPanelOpen] = useState(false)
+  // A computer or tablet: every option stays open in the side panel.
+  const wide = useMedia('(min-width: 768px) and (min-height: 501px)')
+  // The detailed readout: on by default where there's room for it.
+  const [detailed, setDetailed] = useState(() => window.matchMedia('(min-width: 768px) and (min-height: 501px)').matches)
   const [ironsHint, setIronsHint] = useState(false)
   // Theme: remembered, else the system setting.
   const [dark, setDark] = useState(() => {
@@ -185,7 +199,10 @@ export default function App() {
     [cfdProbe],
   )
   // How much of the boat's own speed goes into the wind the sail feels (0: the true wind alone).
-  const [apparent, setApparent] = useState(0.4)
+  const [apparentSetting, setApparent] = useState(0.6)
+  // True wind only: the sail feels the true wind alone, whatever the Apparent slider says.
+  const [trueOnly, setTrueOnly] = useState(false)
+  const apparent = trueOnly ? 0 : apparentSetting
   const apparentRef = useRef(apparent)
   useEffect(() => {
     apparentRef.current = apparent
@@ -425,17 +442,16 @@ export default function App() {
         const pts = sailPoints(s.boom, luffing ? 0 : draft, h, SAIL_PANELS, s.boomSide)
         const bound = solveSail(pts, stream, s.shed, 2)
         const all = [...bound, ...s.shed]
-        // Eddies drift with the air and fade (quickly once downwind, where the flow stays still).
-        const fade = off > DOWNWIND ? 5 : 1
+        // Eddies drift with the air and fade.
         s.shed = s.shed
           .map((v) => {
             const u = velocity(v, stream, all.filter((w) => w !== v))
-            return { ...v, x: v.x + u.x * AIR_SPEED * dt, y: v.y + u.y * AIR_SPEED * dt, g: v.g * Math.exp(-dt / 3), age: (v.age ?? 0) + dt * fade }
+            return { ...v, x: v.x + u.x * AIR_SPEED * dt, y: v.y + u.y * AIR_SPEED * dt, g: v.g * Math.exp(-dt / 3), age: (v.age ?? 0) + dt }
           })
           .filter((v) => (v.age ?? 0) < 6 && Math.abs(v.x) < 500 && Math.abs(v.y) < 500)
-        // Downwind the sail is stalled by nature: show still dead air behind it, not eddies.
-        const downwind = state === 'stalled' && off > DOWNWIND
-        if (state === 'stalled' && !downwind) {
+        // A stalled sail sheds eddies, off the luff and the leech in turn: over-sheeted on a reach,
+        // or square across the wind on a run (a flat plate across the flow, a vortex street).
+        if (state === 'stalled') {
           s.shedClock -= dt
           if (s.shedClock <= 0) {
             // Alternately off the luff (leeward side) and the leech, like a vortex street.
@@ -455,7 +471,7 @@ export default function App() {
         // While the boat turns or the sail re-trims, every frame; with only eddies moving, on the
         // slower clock.
         const method = lineStyleRef.current
-        const key = `${h}|${s.boom.toFixed(1)}|${state}|${downwind}|${method}|${feel.toFixed(3)}`
+        const key = `${h}|${s.boom.toFixed(1)}|${state}|${method}|${feel.toFixed(3)}`
         const moving = key !== s.flowKey
         const rebuild = moving || (s.shed.length > 0 && s.flowClock <= 0)
         if (rebuild) {
@@ -480,7 +496,7 @@ export default function App() {
           s.calm = s.shed.length ? sailField(pts, stream, circulation, []) : exact
           s.field = withWake(
             exact,
-            state === 'stalled' || (state === 'attached' && sepFrom < 0.95 && !downwind)
+            state === 'stalled' || (state === 'attached' && sepFrom < 0.95)
               ? { luff: pts[0], leech: pts[SAIL_PANELS], dir: a, reach: 300, from: sepFrom }
               : null,
           )
@@ -651,6 +667,33 @@ export default function App() {
   const helmTend = helmTendency(pose.helm.moment, wrap(pose.heading))
   const pct = sheetPercent(sheet, heading, pose.feel)
 
+  // The fuller readout: in the top-left box when Detailed is on, else in the panel.
+  const details = (
+    <>
+      <div>
+        <span className="font-medium text-neutral-800">{pos.name}</span> · {off}° off the wind
+      </div>
+      <div>
+        Speed <span className="font-semibold tabular-nums text-neutral-800">{Math.abs(pose.boatV * WIND_KNOTS).toFixed(1)} kn</span>
+        {pose.boatV < -0.005 && pushOut && <span style={{ color: COLORS.course }}> astern</span>}
+        {pose.boatV > PLANE_SPEED && <span className="ml-1 rounded bg-neutral-900 px-1 py-px text-[10px] font-semibold text-white">planing</span>}
+        {' '}· max {(maxSpeed.v * WIND_KNOTS).toFixed(1)} kn · wind {WIND_KNOTS} kn
+      </div>
+      <div>
+        Boom {Math.round(Math.abs(pose.boom))}°{Math.abs(pose.boom) < sheetLimit(sheet, heading, pose.feel) - 2 ? ' (slack)' : ''} · attack{' '}
+        {Math.round(flow.state === 'backed' ? flow.attack : Math.max(0, flow.attack))}°
+        {apparent > 0 && <> · apparent wind {Math.round(apparentAngle(heading, pose.feel))}° off the bow</>}
+      </div>
+      <div>{FLOW_TEXT[flow.state].what}</div>
+      <div className="flex items-center gap-1.5">
+        <span className="inline-block h-0.5 w-3 shrink-0 rounded" style={{ background: TELLTALE.port }} />
+        <span className="inline-block h-0.5 w-3 shrink-0 rounded" style={{ background: TELLTALE.starboard }} />
+        <span>{telltaleAdvice(flow.attack, flow.state === 'luffing', pose.boomSide)}</span>
+      </div>
+      {mode === 'cfd' && <div className="text-neutral-500">Live CFD (experimental): simulated air at a small-model scale, so it stalls earlier than a real sail.</div>}
+    </>
+  )
+
   return (
     <div className="flex h-full flex-col bg-white text-neutral-900">
       <header className="flex items-center justify-between border-b border-neutral-200 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 short:hidden">
@@ -670,7 +713,7 @@ export default function App() {
           </a>
         </div>
       </header>
-      <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden landscape:flex-row">
+      <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden landscape:flex-row wide:flex-row">
         {/* The scene: fills everything the controls leave */}
         <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ background: COLORS.water }}>
           <svg
@@ -727,7 +770,6 @@ export default function App() {
               style={{ cursor: dragging ? 'grabbing' : 'grab' }}
             />
             {/* Heading marker on the ring */}
-            <line x1={0} y1={0} x2={marker.x} y2={marker.y} stroke={COLORS.course} strokeOpacity={0.35} strokeDasharray="4 5" pointerEvents="none" />
             <circle cx={marker.x} cy={marker.y} r={6} fill={COLORS.course} pointerEvents="none" />
             <Dinghy pose={pose} onGrab={onGrab} layer="rig" />
             {showHelm && <HelmLayer {...pose.helm} heading={wrap(pose.heading)} />}
@@ -771,6 +813,7 @@ export default function App() {
                 {tack}
               </span>
             </div>
+            {detailed && <div className="mt-1.5 flex max-w-64 flex-col gap-0.5 border-t border-neutral-200 pt-1.5 text-neutral-600">{details}</div>}
             {showHelm && helmTend !== 'balanced' && (
               <div className="text-[11px]" style={{ color: helmTend === 'weather' ? COLORS.course : LEE_COLOR }}>
                 {helmTend === 'weather' ? 'Weather helm' : 'Lee helm'}
@@ -822,9 +865,9 @@ export default function App() {
 
         {/* Controls: the sheet and best trim always; the rest folds away. Along the bottom in
             portrait, down the right-hand side in landscape. */}
-        <aside className="relative z-20 flex flex-col border-t border-neutral-200 bg-white text-xs text-neutral-700 pb-[env(safe-area-inset-bottom)] landscape:w-60 landscape:border-t-0 landscape:border-l landscape:pb-0 landscape:pr-[env(safe-area-inset-right)]">
-          <div className="flex items-center gap-2 px-3 py-2 landscape:flex-wrap">
-            <label className="flex min-w-0 flex-1 items-center gap-2 landscape:basis-full">
+        <aside className="relative z-20 flex flex-col border-t border-neutral-200 bg-white text-xs text-neutral-700 pb-[env(safe-area-inset-bottom)] landscape:w-60 wide:w-60 wide:w-64 landscape:border-t-0 wide:border-t-0 landscape:border-l wide:border-l landscape:pb-0 wide:pb-0 landscape:pr-[env(safe-area-inset-right)] wide:pr-[env(safe-area-inset-right)]">
+          <div className="flex items-center gap-2 px-3 py-2 landscape:flex-wrap wide:flex-wrap">
+            <label className="flex min-w-0 flex-1 items-center gap-2 landscape:basis-full wide:basis-full">
               <span className="font-medium">Sheet</span>
               <input
                 type="range"
@@ -847,16 +890,16 @@ export default function App() {
               aria-expanded={panelOpen}
               aria-controls="more-panel"
               title="More options"
-              className={`${tog(panelOpen)} whitespace-nowrap landscape:flex-1`}
+              className={`${tog(panelOpen)} whitespace-nowrap landscape:flex-1 wide:flex-1 wide:hidden`}
             >
               {panelOpen ? '✕ Close' : '☰ More'}
             </button>
           </div>
 
-          {panelOpen && (
+          {(panelOpen || wide) && (
             <div
               id="more-panel"
-              className="absolute right-2 bottom-full left-2 mb-2 max-h-[60vh] overflow-y-auto rounded-md border border-neutral-200 bg-white p-3 shadow-lg landscape:static landscape:m-0 landscape:max-h-none landscape:min-h-0 landscape:flex-1 landscape:rounded-none landscape:border-0 landscape:border-t landscape:shadow-none"
+              className="absolute right-2 bottom-full left-2 mb-2 max-h-[60vh] overflow-y-auto rounded-md border border-neutral-200 bg-white p-3 shadow-lg landscape:static wide:static landscape:m-0 wide:m-0 landscape:max-h-none wide:max-h-none landscape:min-h-0 wide:min-h-0 landscape:flex-1 wide:flex-1 landscape:rounded-none wide:rounded-none landscape:border-0 wide:border-0 landscape:border-t wide:border-t landscape:shadow-none wide:shadow-none"
             >
               <div className="flex flex-col gap-3">
                 <section className="flex flex-col gap-1.5">
@@ -903,6 +946,10 @@ export default function App() {
                       </div>
                     )}
                   </div>
+                </section>
+
+                <section className="flex flex-col gap-1.5">
+                  <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Overlays</h2>
                   <div className="flex flex-wrap gap-1.5">
                     <button type="button" onClick={() => setShowHelm((v) => !v)} aria-pressed={showHelm} title="Show the sail's turning moment on the boat (weather or lee helm)" className={tog(showHelm)}>
                       Helm
@@ -935,45 +982,55 @@ export default function App() {
                       Gybe
                     </button>
                   </div>
-                  <label className="flex items-center gap-2" title="How much of the boat's own speed the sail feels as wind: 0 is the true wind alone, 1 the real apparent wind">
+                </section>
+
+                <section className="flex flex-col gap-1.5">
+                  <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Wind</h2>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setTrueOnly((v) => !v)}
+                      aria-pressed={trueOnly}
+                      title="True wind only: leave out the wind of the boat's own motion, so the sail feels the true wind alone"
+                      className={tog(trueOnly)}
+                    >
+                      True wind only
+                    </button>
+                  </div>
+                  <label
+                    className={`flex items-center gap-2 ${trueOnly ? 'opacity-40' : ''}`}
+                    title="How much of the boat's own speed the sail feels as wind: 0 is the true wind alone, 1 the real apparent wind"
+                  >
                     <span className="font-medium">Apparent</span>
                     <input
                       type="range"
                       min={0}
                       max={APPARENT_MAX}
                       step={0.1}
-                      value={apparent}
+                      value={apparentSetting}
+                      disabled={trueOnly}
                       onChange={(e) => setApparent(Number(e.target.value))}
                       className="min-w-0 flex-1 accent-neutral-900"
                       aria-label="Apparent wind: how much of the boat's speed to add, from 0 (true wind) to 2"
                     />
-                    <span className="w-8 tabular-nums text-neutral-600">×{apparent.toFixed(1)}</span>
+                    <span className="w-8 tabular-nums text-neutral-600">×{apparentSetting.toFixed(1)}</span>
                   </label>
                 </section>
 
-                <section className="flex flex-col gap-0.5 text-neutral-600">
-                  <h2 className="mb-1 text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Details</h2>
-                  <div>
-                    <span className="font-medium text-neutral-800">{pos.name}</span> · {off}° off the wind
+                <section className="flex flex-col gap-1.5">
+                  <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Readout</h2>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setDetailed((v) => !v)}
+                      aria-pressed={detailed}
+                      title="Detailed readout: speed, trim, angle of attack and what the telltales say, in the box at the top left"
+                      className={tog(detailed)}
+                    >
+                      Detailed readout
+                    </button>
                   </div>
-                  <div>
-                    Speed <span className="font-semibold tabular-nums text-neutral-800">{Math.abs(pose.boatV * WIND_KNOTS).toFixed(1)} kn</span>
-                    {pose.boatV < -0.005 && pushOut && <span style={{ color: COLORS.course }}> astern</span>}
-                    {pose.boatV > PLANE_SPEED && <span className="ml-1 rounded bg-neutral-900 px-1 py-px text-[10px] font-semibold text-white">planing</span>}
-                    {' '}· max {(maxSpeed.v * WIND_KNOTS).toFixed(1)} kn · wind {WIND_KNOTS} kn
-                  </div>
-                  <div>
-                    Boom {Math.round(Math.abs(pose.boom))}°{Math.abs(pose.boom) < sheetLimit(sheet, heading, pose.feel) - 2 ? ' (slack)' : ''} · attack{' '}
-                    {Math.round(flow.state === 'backed' ? flow.attack : Math.max(0, flow.attack))}°
-                    {apparent > 0 && <> · apparent wind {Math.round(apparentAngle(heading, pose.feel))}° off the bow</>}
-                  </div>
-                  <div>{FLOW_TEXT[flow.state].what}</div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="inline-block h-0.5 w-3 shrink-0 rounded" style={{ background: TELLTALE.port }} />
-                    <span className="inline-block h-0.5 w-3 shrink-0 rounded" style={{ background: TELLTALE.starboard }} />
-                    <span>{telltaleAdvice(flow.attack, flow.state === 'luffing', pose.boomSide)}</span>
-                  </div>
-                  {mode === 'cfd' && <div className="text-neutral-500">Live CFD (experimental): simulated air at a small-model scale, so it stalls earlier than a real sail.</div>}
+                  {!detailed && <div className="flex flex-col gap-0.5 text-neutral-600">{details}</div>}
                 </section>
 
                 <section className="flex flex-wrap items-center gap-1.5 border-t border-neutral-200 pt-2 text-neutral-500">

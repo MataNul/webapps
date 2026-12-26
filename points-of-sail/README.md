@@ -290,4 +290,15 @@ round, so panels, text and borders follow without separate dark classes.
 - The Flow view now starts in **Lines**.
 - The Flow view's air shows only round the boat: it fades out (radius 150 → 215) before the
   ring's labels, so they stay clear.
+- Apparent wind defaults to ×0.6, and **True wind only** (Wind section) switches the apparent
+  wind off without losing the slider's setting.
+- The diagram: the dashed line from the boat to the ring is gone (the dot stays); the no-go zone is
+  now the **No-sail zone**; the tack names are only in the readout.
+- On a computer or tablet (at least 768 px wide and 501 px tall) every option stays open in the
+  right-hand panel, grouped into View, Overlays, Boat, Wind and Readout. **Detailed readout**
+  (on there by default, off on phones) adds the point of sail, speed, trim, angle of attack and
+  telltale advice to the box at the top left; off, they are in the panel.
+- A run sheds eddies like any stalled sail (the sail square across the wind is a flat plate
+  across the flow, shedding off both edges in turn), the same as over-sheeting on a reach; it used
+  to show only still dead air.
 

@@ -2,6 +2,8 @@
 
 /* A phone on its side: too short for the header. */
 @custom-variant short (@media (orientation: landscape) and (max-height: 500px));
+/* A computer or tablet: room for every option in a side panel, always open. */
+@custom-variant wide (@media (min-width: 768px) and (min-height: 501px));
 
 html,
 body,
