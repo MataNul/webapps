@@ -15,6 +15,14 @@ export const windSide = (heading: number) => (wrap(heading) >= 0 ? 1 : -1)
 /** How far past dead downwind the boat may sail "by the lee" before the boom gybes across. */
 export const BY_THE_LEE = 20
 
+/**
+ * How much the sail luffs from heading too close to the wind (0 drawing, 1 fully luffing), by
+ * angle off the true wind: nothing through close-hauled, a flutter from 36°, half luffing at 33°
+ * (the sail counts as luffing from there) and fully luffing by 30°. Kept tight so that sailing
+ * close-hauled still feels like a hard-sheeted, drawing sail.
+ */
+export const noGoLuff = (off: number) => Math.max(0, Math.min(1, (36 - off) / 6))
+
 /** The points of sail by angle off the wind (degrees), as in the course designer. */
 export const POINTS_OF_SAIL = [
   { name: 'In irons', from: 0, to: 35, noGo: true },

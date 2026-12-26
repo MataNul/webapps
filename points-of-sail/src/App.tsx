@@ -41,6 +41,7 @@ import {
   offWind,
   pointOfSail,
   tackName,
+  noGoLuff,
   windSide,
   wrap,
   type FlowState,
@@ -418,7 +419,7 @@ export default function App() {
         (Math.sign(across || 1) * Math.acos(Math.max(-1, Math.min(1, (a.x * chord.x + a.y * chord.y) / cl))) * 180) / Math.PI
       // Luffing comes on gradually: heading up past close-hauled into the no-go zone, or easing
       // the sheet until the wind meets the sail edge-on. 0 drawing, 1 fully luffing.
-      const nogo = Math.max(0, Math.min(1, (40 - off) / 8))
+      const nogo = noGoLuff(off)
       const edgeOn = attack > -6 ? Math.max(0, Math.min(1, (8 - attack) / 6)) : 0
       const base = flowState(attack)
       // A backed sail fills (from the wrong side) whatever the heading: that is how pushing the

@@ -1,6 +1,6 @@
 import { forceBalance } from './forces'
 import { sailShape } from './sail'
-import { apparentWind, sailCoefficients, speedFromDrive } from './sailing'
+import { apparentWind, noGoLuff, sailCoefficients, speedFromDrive } from './sailing'
 
 /** The furthest the boom goes out (degrees), as in the simulation. */
 const MAX_BOOM = 95
@@ -17,7 +17,7 @@ export function potentialSpeed(heading: number, apparent: number): { v: number; 
   const stbdW = { x: Math.cos(h), y: Math.sin(h) }
   // Off the true wind (0..180): heading into the no-go zone the sail luffs (as in the simulation).
   const off = Math.abs(((((heading + 180) % 360) + 360) % 360) - 180)
-  const nogo = Math.max(0, Math.min(1, (40 - off) / 8))
+  const nogo = noGoLuff(off)
   let v = 0.3
   let best = 0
   for (let it = 0; it < 30; it++) {

@@ -396,3 +396,7 @@ round, so panels, text and borders follow without separate dark classes.
   - Debugging: `?debug` (or the Debug button) adds tools to the card: a step picker, restart
     step, live readings (point of sail, angle off, tack, wind, attack, flow state, sheet) and, on
     the blind challenge, a "peek" box that shows what's hidden.
+- **Tighter close-hauled luff**: heading up into the no-go zone, the sail now starts to luff at
+  36° off the wind (was 40°), counts as luffing from 33° (was 36°) and luffs fully by 30° (was
+  32°), so close-hauled (35–40°) is a hard-sheeted, drawing sail. One shared ramp (`noGoLuff`)
+  for the simulation and the potential speed / polar.
