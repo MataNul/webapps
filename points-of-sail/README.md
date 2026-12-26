@@ -309,4 +309,14 @@ round, so panels, text and borders follow without separate dark classes.
 - CFD is back on its **coarser grid** (2.2 px cells, 4–18 steps a frame, as in its first
   versions), which behaved better; the later improvements stay (LES, sponge and far-field pull,
   now set in pixels so they don't depend on the grid, and the CFD telltales).
+- The visualiser switch (Flow/CFD, Lines/Windy) is always on screen: above the sheet in portrait,
+  at the top of the options in landscape and on a computer.
+- **Full screen** button (header; top right of the scene on a phone on its side) where the browser
+  allows it (not iPhone Safari), and a web manifest so that, added to the home screen, the app
+  opens full screen.
+- The **WIND** arrow now sits inside the ring, under the No-sail zone's name, and the view is
+  trimmed to the ring and its labels: the diagram is about 12% bigger.
+- A phone on its side keeps the options **always open** in a column beside the vertical sheet
+  slider (no More button), and the flow chip goes to two lines to stay clear of the ring.
+  Portrait keeps the fewest controls on screen, with the rest under More.
 

@@ -41,7 +41,8 @@ import {
 } from './sailing'
 import { COLORS } from './theme'
 
-const VIEW = { x: -300, y: -362, w: 600, h: 664 }
+// Just the ring and its labels: the wind arrow sits inside the ring.
+const VIEW = { x: -300, y: -290, w: 600, h: 592 }
 const RING = 256
 /** The Flow view's air shows fully out to `from` round the boat, fading to nothing at `to`. */
 const FLOW_CLEAR = { from: 150, to: 215 }
@@ -101,6 +102,38 @@ function useMedia(query: string) {
     return () => m.removeEventListener('change', f)
   }, [query])
   return on
+}
+
+/**
+ * Full screen (the Fullscreen API): whether the page can go full screen here (not on an iPhone,
+ * whose Safari only lets videos), whether it is, and a toggle.
+ */
+function useFullscreen() {
+  type Doc = Document & { webkitFullscreenElement?: Element; webkitExitFullscreen?: () => void; webkitFullscreenEnabled?: boolean }
+  type El = HTMLElement & { webkitRequestFullscreen?: () => void }
+  const doc = document as Doc
+  const can = Boolean(document.fullscreenEnabled || doc.webkitFullscreenEnabled)
+  const current = () => Boolean(document.fullscreenElement || doc.webkitFullscreenElement)
+  const [on, setOn] = useState(current)
+  useEffect(() => {
+    const f = () => setOn(current())
+    document.addEventListener('fullscreenchange', f)
+    document.addEventListener('webkitfullscreenchange', f)
+    return () => {
+      document.removeEventListener('fullscreenchange', f)
+      document.removeEventListener('webkitfullscreenchange', f)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const toggle = () => {
+    const el = document.documentElement as El
+    if (current()) {
+      if (document.exitFullscreen) document.exitFullscreen().catch(() => {})
+      else doc.webkitExitFullscreen?.()
+    } else if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {})
+    else el.webkitRequestFullscreen?.()
+  }
+  return { can, on, toggle }
 }
 
 /** The flow, in a word, for the compact readout. */
@@ -165,6 +198,7 @@ export default function App() {
   const wide = useMedia('(min-width: 768px) and (min-height: 501px)')
   // A phone on its side.
   const short = useMedia('(orientation: landscape) and (max-height: 500px)')
+  const full = useFullscreen()
   // The detailed readout: on by default where there's room for it.
   const [detailed, setDetailed] = useState(() => window.matchMedia('(min-width: 768px) and (min-height: 501px)').matches)
   const [ironsHint, setIronsHint] = useState(false)
@@ -698,54 +732,61 @@ export default function App() {
     </>
   )
 
+  // The visualiser: always on screen, on every device.
+  const viewSwitch = (
+    <div className="flex flex-wrap gap-1.5">
+      <div className="flex rounded-md border border-neutral-300 p-0.5" role="group" aria-label="Show">
+        {(
+          [
+            ['flow', 'Flow'],
+            ['cfd', 'CFD'],
+          ] as const
+        )
+          .filter(([value]) => value !== 'cfd' || cfdOk)
+          .map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={mode === value}
+              onClick={() => setMode(value)}
+              className={`rounded px-2.5 py-1 font-medium ${mode === value ? 'bg-neutral-900 text-white' : 'text-neutral-700 hover:bg-neutral-100'}`}
+            >
+              {label}
+            </button>
+          ))}
+      </div>
+      {mode === 'flow' && (
+        <div className="flex rounded-md border border-neutral-300 p-0.5" role="group" aria-label="Lines">
+          {(
+            [
+              ['lines', 'Lines'],
+              ['windy', 'Windy'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={lineStyle === value}
+              onClick={() => setLineStyle(value)}
+              className={`rounded px-2 py-1 ${lineStyle === value ? 'bg-neutral-200 font-semibold text-neutral-900' : 'text-neutral-600 hover:bg-neutral-100'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+
   // Everything that folds away under More (or sits in the side panel on a big screen).
   const panelBody = (
     <div className="flex flex-col gap-3">
-      <section className="flex flex-col gap-1.5">
-        <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">View</h2>
-        <div className="flex flex-wrap gap-1.5">
-          <div className="flex rounded-md border border-neutral-300 p-0.5" role="group" aria-label="Show">
-            {(
-              [
-                ['flow', 'Flow'],
-                ['cfd', 'CFD'],
-              ] as const
-            )
-              .filter(([value]) => value !== 'cfd' || cfdOk)
-              .map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={mode === value}
-                  onClick={() => setMode(value)}
-                  className={`rounded px-2.5 py-1 font-medium ${mode === value ? 'bg-neutral-900 text-white' : 'text-neutral-700 hover:bg-neutral-100'}`}
-                >
-                  {label}
-                </button>
-              ))}
-          </div>
-          {mode === 'flow' && (
-            <div className="flex rounded-md border border-neutral-300 p-0.5" role="group" aria-label="Lines">
-              {(
-                [
-                  ['lines', 'Lines'],
-                  ['windy', 'Windy'],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={lineStyle === value}
-                  onClick={() => setLineStyle(value)}
-                  className={`rounded px-2 py-1 ${lineStyle === value ? 'bg-neutral-200 font-semibold text-neutral-900' : 'text-neutral-600 hover:bg-neutral-100'}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
+      {(wide || short) && (
+        <section className="flex flex-col gap-1.5">
+          <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">View</h2>
+          {viewSwitch}
+        </section>
+      )}
 
       <section className="flex flex-col gap-1.5">
         <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Overlays</h2>
@@ -866,6 +907,17 @@ export default function App() {
       <header className="flex items-center justify-between border-b border-neutral-200 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 short:hidden">
         <h1 className="text-sm font-semibold tracking-tight">Points of Sail</h1>
         <div className="flex items-center gap-1">
+          {full.can && (
+            <button
+              type="button"
+              onClick={full.toggle}
+              aria-pressed={full.on}
+              title={full.on ? 'Leave full screen' : 'Full screen'}
+              className="rounded-md px-2 py-1 text-xs text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+            >
+              {full.on ? '✕ Exit full screen' : '⛶ Full screen'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setDark((v) => !v)}
@@ -914,13 +966,14 @@ export default function App() {
             </g>
             {/* The diagram over the flow, so its names stay readable. */}
             <PointsOfSailDiagram radius={RING} current={pos.name} side={wrap(heading) >= 0 ? 1 : -1} />
-            {/* Wind from the top */}
-            <g pointerEvents="none" transform={`translate(0 ${-RING - 52})`} fill={COLORS.ink}>
-              <text textAnchor="middle" fontSize={12} fontWeight={600} letterSpacing={1.5} y={-14}>
+            {/* Wind from the top: inside the ring, under the no-sail zone's name, so no space is
+                lost above the diagram. */}
+            <g pointerEvents="none" transform={`translate(0 ${-RING + 46})`} fill={COLORS.ink}>
+              <text textAnchor="middle" fontSize={11} fontWeight={600} letterSpacing={1.5}>
                 WIND
               </text>
-              <path d="M 0 -6 V 16" stroke={COLORS.ink} strokeWidth={1.6} />
-              <path d="M -6 10 L 0 18 L 6 10" fill="none" stroke={COLORS.ink} strokeWidth={1.6} strokeLinejoin="round" />
+              <path d="M 0 5 V 27" stroke={COLORS.ink} strokeWidth={1.5} />
+              <path d="M -5 21 L 0 28 L 5 21" fill="none" stroke={COLORS.ink} strokeWidth={1.5} strokeLinejoin="round" />
             </g>
             {/* Grab handle: the heading line and everything ahead of the bow turn the boat too */}
             <path
@@ -971,10 +1024,11 @@ export default function App() {
 
           {/* The state at a glance: the flow and the tack */}
           <div className="pointer-events-none absolute top-2 left-2 max-w-[calc(100%-1rem)] rounded-md bg-white/85 px-3 py-2 text-xs text-neutral-700 shadow-sm wide:px-2.5 wide:py-1.5">
-            <div className="flex items-center gap-1.5 text-base wide:text-xs">
+            {/* On a phone on its side, two short lines (flow, then tack) to stay clear of the ring. */}
+            <div className="flex items-center gap-1.5 text-base wide:text-xs short:grid short:grid-cols-[auto_auto] short:gap-x-2 short:gap-y-0 short:text-sm short:leading-snug">
               <span
                 aria-hidden
-                className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-base leading-none font-bold text-white wide:size-4 wide:text-[11px]"
+                className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-base leading-none font-bold text-white wide:size-4 wide:text-[11px] short:row-span-2"
                 style={{ background: FLOW_ICON_COLOR[flow.state] }}
               >
                 {/* The tilde sits small in the font: draw it larger, raised a little. */}
@@ -983,8 +1037,8 @@ export default function App() {
               <span className="font-semibold" style={{ color: flowLabel.color === 'ink' ? COLORS.ink : flowLabel.color === 'muted' ? COLORS.muted : COLORS.course }}>
                 {flowLabel.name}
               </span>
-              <span className="text-neutral-500">·</span>
-              <span className="font-medium" style={{ color: tack === 'Port tack' ? TELLTALE.port : tack === 'Starboard tack' ? TELLTALE.starboard : undefined }}>
+              <span className="text-neutral-500 short:hidden">·</span>
+              <span className="font-medium short:col-start-2" style={{ color: tack === 'Port tack' ? TELLTALE.port : tack === 'Starboard tack' ? TELLTALE.starboard : undefined }}>
                 {tack}
               </span>
             </div>
@@ -1001,8 +1055,24 @@ export default function App() {
             )}
           </div>
 
+          {short && (
+            <div className="absolute top-2 right-2 z-10 flex items-center gap-1.5 rounded-md bg-white/85 p-1 text-xs shadow-sm empty:hidden">
+              {full.can && (
+                <button
+                  type="button"
+                  onClick={full.toggle}
+                  aria-pressed={full.on}
+                  title={full.on ? 'Leave full screen' : 'Full screen'}
+                  aria-label={full.on ? 'Leave full screen' : 'Full screen'}
+                  className="rounded-md border border-neutral-300 px-2 py-1 text-sm leading-none hover:bg-neutral-100"
+                >
+                  {full.on ? '✕' : '⛶'}
+                </button>
+              )}
+            </div>
+          )}
           {showPolar && (
-            <div className="absolute top-2 right-2 z-10 origin-top-right scale-75 sm:scale-100">
+            <div className={`absolute right-2 z-10 origin-top-right scale-75 sm:scale-100 ${short && full.can ? 'top-12' : 'top-2'}`}>
               <PolarDiagram apparent={apparent} heading={heading} speed={Math.max(0, pose.boatV) * WIND_KNOTS} />
             </div>
           )}
@@ -1044,11 +1114,10 @@ export default function App() {
           // A phone on its side: the sheet as a tall slider down the right edge, for the right
           // thumb (the left one turns the boat); More opens beside it.
           <aside className="relative z-20 flex flex-row border-l border-neutral-200 bg-white pr-[env(safe-area-inset-right)] text-xs text-neutral-700">
-            {panelOpen && (
-              <div id="more-panel" className="w-60 overflow-y-auto border-r border-neutral-200 p-3">
-                {panelBody}
-              </div>
-            )}
+            {/* On its side there's room for the options: always open beside the sheet. */}
+            <div id="more-panel" className="w-56 overflow-y-auto border-r border-neutral-200 p-3">
+              {panelBody}
+            </div>
             <div className="flex w-[4.75rem] flex-col items-center gap-1 py-2">
               <span className="text-neutral-500">out</span>
               <input
@@ -1068,20 +1137,11 @@ export default function App() {
               <button type="button" onClick={() => setSheet(null)} aria-pressed={sheet === null} title="Best trim" className={`${tog(sheet === null)} w-16 px-1`}>
                 Best
               </button>
-              <button
-                type="button"
-                onClick={() => setPanelOpen((v) => !v)}
-                aria-expanded={panelOpen}
-                aria-controls="more-panel"
-                title="More options"
-                className={`${tog(panelOpen)} w-16 px-1`}
-              >
-                {panelOpen ? '✕' : '☰ More'}
-              </button>
             </div>
           </aside>
         ) : (
         <aside className="relative z-20 flex flex-col border-t border-neutral-200 bg-white text-xs text-neutral-700 pb-[env(safe-area-inset-bottom)] landscape:w-60 wide:w-60 wide:w-64 landscape:border-t-0 wide:border-t-0 landscape:border-l wide:border-l landscape:pb-0 wide:pb-0 landscape:pr-[env(safe-area-inset-right)] wide:pr-[env(safe-area-inset-right)]">
+          {!wide && <div className="flex justify-center px-3 pt-2">{viewSwitch}</div>}
           <div className="flex items-center gap-2 px-3 py-2 landscape:flex-wrap wide:flex-wrap">
             <label className="flex min-w-0 flex-1 items-center gap-2 landscape:basis-full wide:basis-full">
               <span className="font-medium">Sheet</span>
