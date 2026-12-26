@@ -11,8 +11,10 @@ export type BoatVec = { x: number; y: number }
  *   the sail's push across the track. It leans forward by the leeway angle.
  * - `drag`: the hull and board's drag, straight back along the track, growing with speed²
  *   (the inverse of `speedFromDrive`).
- * - `net`: what's left, along the track: thrust. Positive while the boat speeds up, about zero
- *   at a steady speed (drive and drag balance), negative while it slows.
+ * - `thrust`: the sail's force along the track, what drives the boat forward (always there
+ *   while the sail draws), against the drag.
+ * - `net`: thrust minus drag, along the track. Positive while the boat speeds up, about zero at
+ *   a steady speed (thrust and drag balance), negative while it slows.
  */
 export function forceBalance(force: BoatVec, heading: number, boatV: number) {
   const h = (heading * Math.PI) / 180
@@ -32,8 +34,8 @@ export function forceBalance(force: BoatVec, heading: number, boatV: number) {
   const dragMag = (v / 0.526) ** 2
   const drag = { x: -track.x * dragMag, y: -track.y * dragMag }
   const net = { x: sail.x + lift.x + drag.x, y: sail.y + lift.y + drag.y }
-  const thrust = net.x * track.x + net.y * track.y
-  return { sail, drive: sail.y, side: sail.x, leeway, track, lift, drag, net, thrust }
+  const thrust = sail.x * track.x + sail.y * track.y
+  return { sail, drive: sail.y, side: sail.x, leeway, track, lift, drag, dragMag, net, thrust, netThrust: thrust - dragMag }
 }
 
 /** Boat frame to world (y down) for a heading. */

@@ -16,7 +16,8 @@ const NET = '#2b8a3e'
  * rudder's force. The boat here doesn't really slide through the water, so its leeway is
  * worked out from the side force and the speed (a theoretical leeway): the water meets the
  * board at that small angle, and the board's lift, square to the water, leans forward with it.
- * What's left over, along the track, is the net thrust: the boat speeds up while it's positive.
+ * Thrust, the sail's force along the track, is drawn ahead of the bow, against the drag behind
+ * the stern: equal at a steady speed, thrust bigger while the boat speeds up.
  */
 export function ForcesLayer({
   ce,
@@ -46,7 +47,11 @@ export function ForcesLayer({
   const lift = W(fb.lift)
   const drag = W(fb.drag)
   const water = { x: lift.x + drag.x, y: lift.y + drag.y }
-  const net = W({ x: fb.track.x * fb.thrust, y: fb.track.y * fb.thrust })
+  // Thrust ahead of the bow along the track; the drag opposing it behind the stern.
+  const thrustV = W({ x: fb.track.x * fb.thrust, y: fb.track.y * fb.thrust })
+  const dragV = W({ x: -fb.track.x * fb.dragMag, y: -fb.track.y * fb.dragMag })
+  const thrustFrom = { x: clr.x + fwd.x * 92, y: clr.y + fwd.y * 92 }
+  const dragFrom = { x: clr.x - fwd.x * 115, y: clr.y - fwd.y * 115 }
   const drive = fb.drive
   const side = fb.side
   // Rudder: a sideways force at the blade making the moment `hold` about the CLR.
@@ -113,10 +118,10 @@ export function ForcesLayer({
           <line x1={bow.x} y1={bow.y} x2={tEnd.x} y2={tEnd.y} stroke={WATER} strokeWidth={1.4} />
           <path d={`M ${a0.x} ${a0.y} A ${R} ${R} 0 0 ${crossFT > 0 ? 1 : 0} ${a1.x} ${a1.y}`} fill="none" stroke={WATER} strokeWidth={1.4} />
           <text
-            x={tEnd.x + stbd.x * lee * 10}
-            y={tEnd.y + stbd.y * lee * 10}
+            x={hEnd.x - stbd.x * lee * 10}
+            y={hEnd.y - stbd.y * lee * 10}
             dy="0.35em"
-            textAnchor={stbd.x * lee >= 0 ? 'start' : 'end'}
+            textAnchor={stbd.x * lee >= 0 ? 'end' : 'start'}
             fontSize={10.5}
             fontWeight={600}
             fill={WATER}
@@ -142,9 +147,11 @@ export function ForcesLayer({
       {label(clr, lift, 'board lift', WATER, 'll')}
       {label(clr, water, 'water', WATER, 'lw')}
       {label(clr, drag, 'drag', WATER, 'lg')}
-      {/* Net force, along the track: thrust (speeding up) or drag winning (slowing) */}
-      {arrow({ x: clr.x - stbd.x * lee * 40, y: clr.y - stbd.y * lee * 40 }, { x: net.x * 3, y: net.y * 3 }, NET, 3, 'net')}
-      {label({ x: clr.x - stbd.x * lee * 40, y: clr.y - stbd.y * lee * 40 }, { x: net.x * 3, y: net.y * 3 }, fb.thrust >= 0 ? 'net thrust (×3)' : 'net drag (×3)', NET, 'ln')}
+      {/* Thrust: the sail's force along the track, from the bow; against it the drag, from the stern */}
+      {arrow(thrustFrom, thrustV, NET, 3, 'thrust')}
+      {label(thrustFrom, thrustV, 'thrust', NET, 'lt')}
+      {arrow(dragFrom, dragV, NET, 1.6, 'tdrag', '5 3')}
+      {label(dragFrom, dragV, 'drag', NET, 'ltd')}
       {/* Rudder */}
       {arrow(rudder, rudderF, COLORS.ink, 2, 'rudder')}
       {label(rudder, rudderF, 'rudder', COLORS.ink, 'lr')}

@@ -63,11 +63,15 @@ export function ForceSum({ force, heading, boatV }: { force: { x: number; y: num
           <div className="font-medium" style={{ color: NET }}>
             net {fmt(fb.drive + liftFwd + fb.drag.y)}
           </div>
+          <div className="mt-0.5" style={{ color: NET }}>
+            thrust {fb.thrust.toFixed(2)} · drag {fb.dragMag.toFixed(2)}
+          </div>
         </div>
       </div>
       <div className="mt-0.5 md:max-w-52">
         Tip to tail, bow up: the sail's force, the board's lift, the drag. The board cancels the
-        sideways push; what's left forward is thrust.
+        sideways push. Thrust (the sail's force along the track) drives the boat; drag grows with
+        speed until it matches.
       </div>
     </div>
   )

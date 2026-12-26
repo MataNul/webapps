@@ -248,4 +248,7 @@ round, so panels, text and borders follow without separate dark classes.
   across the track; what's left is along the track: the net thrust, which speeds the boat up until
   the drag has grown to match. Along the boat, sail drive + the lift's forward lean − drag = net.
   The speed model uses the same balance: it drives the boat with the sail's force along its track.
+- With Forces on, **thrust** (the sail's force along the boat's track) is always drawn ahead of
+  the bow in green, against the **drag** behind the stern: equal at a steady speed, thrust bigger
+  while the boat speeds up. The readout gives both numbers under the force sum.
 
