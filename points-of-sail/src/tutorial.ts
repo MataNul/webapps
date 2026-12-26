@@ -219,12 +219,12 @@ export const TUTORIAL: TutorialStep[] = [
     allow: BOTH,
     blind: true,
     enter: (_s, act) => {
-      // Anywhere on screen: a random wind direction, and a random close reach on starboard tack
-      // (wind over the starboard side: heading to the west of it), with the sheet set wrong.
+      // Anywhere on screen: a random wind direction, and a random close reach on port tack (wind
+      // over the port side), so getting to starboard means a tack; the sheet set wrong.
       act.setWind(Math.round(Math.random() * 360))
       act.pushOut(false)
-      act.setHeading(-(55 + Math.round(Math.random() * 25)))
-      act.setSheet(100)
+      act.setHeading(55 + Math.round(Math.random() * 25))
+      act.setSheet(Math.random() < 0.5 ? 10 + Math.round(Math.random() * 15) : 55 + Math.round(Math.random() * 25))
     },
     done: (s) => closeHauled(s) && drawing(s) && s.tack === 'Starboard tack',
     hold: 1,
