@@ -42,12 +42,14 @@ import {
 } from './sailing'
 import { COLORS } from './theme'
 
-// Just the ring and its labels: the wind arrow sits inside the ring.
-const VIEW = { x: -300, y: -290, w: 600, h: 592 }
+// The ring, its labels and the compass round it: the wind arrow sits inside the ring.
+const VIEW = { x: -312, y: -312, w: 624, h: 624 }
 const RING = 256
 /** The wind handle: the band round the outside of the ring (radii), and where its labels run. */
 const WIND_BAND = { from: RING + 22, to: RING + 160 }
-const WIND_LABEL_R = RING + 52
+const WIND_LABEL_R = RING + 70
+/** The compass round the ring: its ticks and its labels (radii). */
+const COMPASS = { tick: RING + 30, label: RING + 46 }
 /** The Flow view's air shows fully out to `from` round the boat, fading to nothing at `to`. */
 const FLOW_CLEAR = { from: 150, to: 215 }
 
@@ -140,6 +142,9 @@ function useFullscreen() {
   return { can, on, toggle }
 }
 
+/** A compass bearing, 000 to 359. */
+const compass = (d: number) => String(Math.round(((d % 360) + 360) % 360) % 360).padStart(3, '0')
+
 /** The flow, in a word, for the compact readout. */
 const FLOW_CHIP: Record<FlowState, { name: string; color: 'ink' | 'muted' | 'course'; icon: string }> = {
   luffing: { name: 'Neutral (luffing)', color: 'muted', icon: '~' },
@@ -183,12 +188,14 @@ export default function App() {
   const windRef = useRef(0)
   const [dragging, setDragging] = useState(false)
   const [mode, setMode] = useState<'flow' | 'cfd'>('flow')
+  // Visualiser off: the air is still worked out (the telltales read it), just not drawn.
+  const [showFlow, setShowFlow] = useState(true)
   // How the Flow view draws the air: exact streamlines, smoke particles, or traced (the first try).
   const [lineStyle, setLineStyle] = useState<LineStyle>('lines')
-  const lineStyleRef = useRef(lineStyle)
+  const lineStyleRef = useRef<LineStyle | 'none'>(lineStyle)
   useEffect(() => {
-    lineStyleRef.current = lineStyle
-  }, [lineStyle])
+    lineStyleRef.current = showFlow ? lineStyle : 'none'
+  }, [lineStyle, showFlow])
   const [cfdOk, setCfdOk] = useState(() => cfdSupported())
   const cfdFailed = useCallback(() => {
     setCfdOk(false)
@@ -752,6 +759,10 @@ export default function App() {
         <span className="font-medium text-neutral-800">{pos.name}</span> · {off}° off the wind
       </div>
       <div>
+        Heading <span className="tabular-nums">{compass(pose.heading + wind)}°</span> · wind from{' '}
+        <span className="tabular-nums">{compass(wind)}°</span>
+      </div>
+      <div>
         Speed <span className="font-semibold tabular-nums text-neutral-800">{Math.abs(pose.boatV * WIND_KNOTS).toFixed(1)} kn</span>
         {pose.boatV < -0.005 && pushOut && <span style={{ color: COLORS.course }}> astern</span>}
         {pose.boatV > PLANE_SPEED && <span className="ml-1 rounded bg-neutral-900 px-1 py-px text-[10px] font-semibold text-white">planing</span>}
@@ -772,74 +783,59 @@ export default function App() {
     </>
   )
 
-  // The visualiser: always on screen, on every device.
-  const viewSwitch = (
-    <div className="flex flex-wrap gap-1.5">
-      <div className="flex rounded-md border border-neutral-300 p-0.5" role="group" aria-label="Show">
+  // The quick toggles down the left of the scene: the visualiser (or none) and the overlays.
+  const visual = !showFlow ? 'off' : mode === 'cfd' ? 'cfd' : lineStyle
+  const setVisual = (v: 'lines' | 'windy' | 'cfd' | 'off') => {
+    setShowFlow(v !== 'off')
+    if (v === 'cfd') setMode('cfd')
+    else {
+      setMode('flow')
+      if (v !== 'off') setLineStyle(v)
+    }
+  }
+  const quickBtn = (on: boolean) =>
+    `rounded-md border px-2 py-1 text-left font-medium whitespace-nowrap ${on ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 bg-white hover:bg-neutral-100'}`
+  const quick = (
+    <div className="absolute bottom-2 left-2 z-10 flex flex-col gap-1.5 rounded-md bg-white/85 p-1.5 text-xs shadow-sm">
+      <div className="flex gap-1 landscape:flex-col" role="group" aria-label="Visualiser">
+        <span className="self-center text-[10px] font-semibold tracking-wider text-neutral-500 uppercase landscape:self-start">Air</span>
         {(
           [
-            ['flow', 'Flow'],
-            ['cfd', 'CFD'],
+            ['lines', 'Lines', 'Streamlines: the paths the air takes round the sail'],
+            ['windy', 'Windy', 'Particles drifting with the air'],
+            ['cfd', 'CFD', 'Live fluid simulation (experimental)'],
+            ['off', 'Off', 'No visualiser'],
           ] as const
         )
-          .filter(([value]) => value !== 'cfd' || cfdOk)
-          .map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={mode === value}
-              onClick={() => setMode(value)}
-              className={`rounded px-2.5 py-1 font-medium ${mode === value ? 'bg-neutral-900 text-white' : 'text-neutral-700 hover:bg-neutral-100'}`}
-            >
+          .filter(([v]) => v !== 'cfd' || cfdOk)
+          .map(([v, label, title]) => (
+            <button key={v} type="button" aria-pressed={visual === v} title={title} onClick={() => setVisual(v)} className={quickBtn(visual === v)}>
               {label}
             </button>
           ))}
       </div>
-      {mode === 'flow' && (
-        <div className="flex rounded-md border border-neutral-300 p-0.5" role="group" aria-label="Lines">
-          {(
-            [
-              ['lines', 'Lines'],
-              ['windy', 'Windy'],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={lineStyle === value}
-              onClick={() => setLineStyle(value)}
-              className={`rounded px-2 py-1 ${lineStyle === value ? 'bg-neutral-200 font-semibold text-neutral-900' : 'text-neutral-600 hover:bg-neutral-100'}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="flex gap-1 landscape:flex-col" role="group" aria-label="Overlays">
+        <span className="self-center text-[10px] font-semibold tracking-wider text-neutral-500 uppercase landscape:self-start">Show</span>
+        <button type="button" onClick={() => setShowForces((v) => !v)} aria-pressed={showForces} title="Physics: the sail's and the daggerboard's forces, leeway, thrust and drag" className={quickBtn(showForces)}>
+          Physics
+        </button>
+        <button type="button" onClick={() => setShowHelm((v) => !v)} aria-pressed={showHelm} title="Helm: the sail's turning moment on the boat (weather or lee helm)" className={quickBtn(showHelm)}>
+          Helm
+        </button>
+        <button type="button" onClick={() => setShowChord((v) => !v)} aria-pressed={showChord} title="Chord: the sail's chord line and the apparent wind; the angle between them is the angle of attack" className={quickBtn(showChord)}>
+          Chord
+        </button>
+      </div>
     </div>
   )
 
   // Everything that folds away under More (or sits in the side panel on a big screen).
   const panelBody = (
     <div className="flex flex-col gap-3">
-      {(wide || short) && (
-        <section className="flex flex-col gap-1.5">
-          <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">View</h2>
-          {viewSwitch}
-        </section>
-      )}
 
       <section className="flex flex-col gap-1.5">
         <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Overlays</h2>
         <div className="flex flex-wrap gap-1.5">
-          <button type="button" onClick={() => setShowHelm((v) => !v)} aria-pressed={showHelm} title="Show the sail's turning moment on the boat (weather or lee helm)" className={tog(showHelm)}>
-            Helm
-          </button>
-          <button type="button" onClick={() => setShowChord((v) => !v)} aria-pressed={showChord} title="Show the sail's chord line and the apparent wind: the angle between them is the angle of attack" className={tog(showChord)}>
-            Chord
-          </button>
-          <button type="button" onClick={() => setShowForces((v) => !v)} aria-pressed={showForces} title="Show the forces: sail, daggerboard (with leeway) and rudder" className={tog(showForces)}>
-            Forces
-          </button>
           <button type="button" onClick={() => setShowPolar((v) => !v)} aria-pressed={showPolar} title="Polar diagram: the best speed at every angle off the wind, and the best VMG angles" className={tog(showPolar)}>
             Polar
           </button>
@@ -911,6 +907,7 @@ export default function App() {
           </button>
         </div>
         {!detailed && <div className="flex flex-col gap-0.5 text-neutral-600">{details}</div>}
+        {showForces && !wide && <ForceSum force={pose.helm.force} heading={pose.heading} boatV={pose.boatV} />}
       </section>
 
       <section className="flex flex-wrap items-center gap-1.5 border-t border-neutral-200 pt-2 text-neutral-500">
@@ -1021,11 +1018,66 @@ export default function App() {
                 </text>
               ))}
             </g>
+            {/* The compass: fixed on screen, north up. Ticks every 10°, numbers every 30°, the
+                cardinal points in bold, and the boat's heading marked. */}
+            <g pointerEvents="none">
+              {Array.from({ length: 36 }, (_, i) => i * 10).map((d) => {
+                const t = (d * Math.PI) / 180
+                const long = d % 30 === 0
+                const r0 = COMPASS.tick
+                const r1 = COMPASS.tick + (long ? 7 : 4)
+                return (
+                  <line
+                    key={`ct-${d}`}
+                    x1={Math.sin(t) * r0}
+                    y1={-Math.cos(t) * r0}
+                    x2={Math.sin(t) * r1}
+                    y2={-Math.cos(t) * r1}
+                    stroke={COLORS.ink}
+                    strokeOpacity={long ? 0.4 : 0.22}
+                    strokeWidth={1}
+                  />
+                )
+              })}
+              {Array.from({ length: 12 }, (_, i) => i * 30).map((d) => {
+                const t = (d * Math.PI) / 180
+                const cardinal = ({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' } as Record<number, string>)[d]
+                return (
+                  <text
+                    key={`cl-${d}`}
+                    x={Math.sin(t) * COMPASS.label}
+                    y={-Math.cos(t) * COMPASS.label}
+                    dy="0.35em"
+                    textAnchor="middle"
+                    fontSize={cardinal ? 13 : 9}
+                    fontWeight={cardinal ? 700 : 500}
+                    fill={cardinal === 'N' ? COLORS.course : COLORS.ink}
+                    fillOpacity={cardinal ? 0.85 : 0.5}
+                  >
+                    {cardinal ?? String(d).padStart(3, '0')}
+                  </text>
+                )
+              })}
+              {/* The boat's heading on the compass */}
+              {(() => {
+                const t = ((pose.heading + wind) * Math.PI) / 180
+                const r = COMPASS.tick - 2
+                const p = { x: Math.sin(t) * r, y: -Math.cos(t) * r }
+                const u = { x: Math.sin(t), y: -Math.cos(t) }
+                const n = { x: -u.y, y: u.x }
+                return (
+                  <path
+                    d={`M ${p.x} ${p.y} L ${p.x + u.x * 9 + n.x * 5} ${p.y + u.y * 9 + n.y * 5} L ${p.x + u.x * 9 - n.x * 5} ${p.y + u.y * 9 - n.y * 5} Z`}
+                    fill={COLORS.ink}
+                  />
+                )
+              })()}
+            </g>
             {/* The whole scene turned to the wind. */}
             <g transform={`rotate(${wind})`}>
             <Dinghy pose={pose} onGrab={onGrab} layer="hull" />
             {/* The simulated air over the hull, under the rig, so the boom and sail stay clear. */}
-            {mode === 'cfd' && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} probe={cfdProbe} probeAt={telltaleAt} />}
+            {mode === 'cfd' && showFlow && <CfdLayer sail={cfdSail} stream={stream} onFail={cfdFailed} probe={cfdProbe} probeAt={telltaleAt} />}
             {/* The air only round the boat: it fades out before the ring's labels, to keep them clear. */}
             <defs>
               <radialGradient id="flow-fade" gradientUnits="userSpaceOnUse" cx={0} cy={0} r={FLOW_CLEAR.to}>
@@ -1037,8 +1089,8 @@ export default function App() {
               </mask>
             </defs>
             <g mask="url(#flow-mask)">
-              {mode === 'flow' && lineStyle === 'windy' && <WindyLayer box={VIEW} getField={getField} airSpeed={AIR_SPEED * 0.7} />}
-              {mode === 'flow' && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} />}
+              {mode === 'flow' && showFlow && lineStyle === 'windy' && <WindyLayer box={VIEW} getField={getField} airSpeed={AIR_SPEED * 0.7} />}
+              {mode === 'flow' && showFlow && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} />}
             </g>
             {/* The diagram over the flow, so its names stay readable. */}
             <PointsOfSailDiagram radius={RING} current={pos.name} side={wrap(heading) >= 0 ? 1 : -1} />
@@ -1127,7 +1179,8 @@ export default function App() {
                 {helmTend === 'weather' ? 'Weather helm' : 'Lee helm'}
               </div>
             )}
-            {showForces && (
+            {/* The force sum: here on a big screen; on a phone it would hide the diagram, so it's in the options. */}
+            {showForces && wide && (
               <div className="max-w-56">
                 <ForceSum force={pose.helm.force} heading={pose.heading} boatV={pose.boatV} />
               </div>
@@ -1150,13 +1203,14 @@ export default function App() {
               )}
             </div>
           )}
+          {quick}
           {showPolar && (
             <div className={`absolute right-2 z-10 origin-top-right scale-75 sm:scale-100 ${short && full.can ? 'top-12' : 'top-2'}`}>
               <PolarDiagram apparent={apparent} heading={heading} speed={Math.max(0, pose.boatV) * WIND_KNOTS} />
             </div>
           )}
           {ironsHint && (
-            <div className="absolute bottom-2 left-1/2 z-10 flex w-[min(28rem,calc(100%-1rem))] -translate-x-1/2 items-center gap-2 rounded-md bg-white/95 px-3 py-2 text-xs text-neutral-700 shadow">
+            <div className="absolute bottom-2 left-1/2 z-10 flex w-[min(28rem,calc(100%-1rem))] -translate-x-1/2 portrait:top-[4.75rem] portrait:bottom-auto short:w-[min(22rem,calc(100%-1rem))] items-center gap-2 rounded-md bg-white/95 px-3 py-2 text-xs text-neutral-700 shadow">
               <span>
                 <span className="font-semibold" style={{ color: COLORS.course }}>
                   Stuck in irons?
@@ -1220,7 +1274,6 @@ export default function App() {
           </aside>
         ) : (
         <aside className="relative z-20 flex flex-col border-t border-neutral-200 bg-white text-xs text-neutral-700 pb-[env(safe-area-inset-bottom)] landscape:w-60 wide:w-60 wide:w-64 landscape:border-t-0 wide:border-t-0 landscape:border-l wide:border-l landscape:pb-0 wide:pb-0 landscape:pr-[env(safe-area-inset-right)] wide:pr-[env(safe-area-inset-right)]">
-          {!wide && <div className="flex justify-center px-3 pt-2">{viewSwitch}</div>}
           <div className="flex items-center gap-2 px-3 py-2 landscape:flex-wrap wide:flex-wrap">
             <label className="flex min-w-0 flex-1 items-center gap-2 landscape:basis-full wide:basis-full">
               <span className="font-medium">Sheet</span>

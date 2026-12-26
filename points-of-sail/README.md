@@ -328,4 +328,11 @@ round, so panels, text and borders follow without separate dark classes.
   as it would in a wind shift. The physics still works in the wind's frame: the scene is drawn
   turned by the wind direction (`upright.ts` keeps the text the right way up, and the labels
   anchor by where they sit on screen). The No-sail zone's name now runs along its arc.
+- **Compass**: a compass ring round the diagram, fixed north-up: N E S W, numbers every 30°, ticks
+  every 10°, and a black marker at the boat's heading. The detailed readout gives the heading and
+  the direction the wind comes from (compass bearings, 000–359).
+- **Quick toggles** at the bottom left of the scene: **Air** (Lines, Windy, CFD, or Off) and
+  **Show** (Physics, Helm, Chord). Off only stops drawing the air: the telltales still read it.
+  Polar and the rest stay in the options panel. On a phone the force sum moves into the panel, so
+  it doesn't cover the diagram.
 
