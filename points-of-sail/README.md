@@ -253,4 +253,7 @@ round, so panels, text and borders follow without separate dark classes.
   while the boat speeds up. The readout gives both numbers under the force sum.
 - The board and hull's total force (board lift + drag) is labelled **resistance force**, to keep it
   apart from the **water flow** (the dashed lines at the leeway angle).
+- Backing the main is slowed down so it can be watched: sternway builds over about 4 s, and a
+  backed main turns the boat at 30% of the rate it used to. From in irons the bow takes about
+  9 s to swing out to 55° off the wind, reaching about 1 kn astern.
 

@@ -48,6 +48,9 @@ const GYBE_TIME = 0.09
 const RUDDER_TIME = 0.15
 /** Seconds for the boat to get most of the way to the speed its sail can hold. */
 const SPEED_TIME = 1.2
+/** Time to gather sternway with the main backed (s), and how fast a backed main turns the boat. */
+const ASTERN_TIME = 4
+const BACKED_YAW = 0.3
 /** Seconds to lose most of that speed when the sail stops driving (the boat's momentum). */
 const COAST_TIME = 2.5
 /** A gybe can be called within this many degrees of a dead run (or any time by the lee). */
@@ -343,7 +346,9 @@ export default function App() {
         // Only a backed sail (pushed out) drives the boat astern; otherwise it just stops.
         const want = pushRef.current ? speedFromDrive(drive) : Math.max(0, speedFromDrive(drive))
         const was = s.boatV
-        s.boatV += (want - s.boatV) * (1 - Math.exp(-dt / (Math.abs(want) < Math.abs(s.boatV) ? COAST_TIME : SPEED_TIME)))
+        // Going astern builds slowly (a backed sail is a poor engine, and it's a manoeuvre to watch).
+        const gather = want < 0 ? ASTERN_TIME : SPEED_TIME
+        s.boatV += (want - s.boatV) * (1 - Math.exp(-dt / (Math.abs(want) < Math.abs(s.boatV) ? COAST_TIME : gather)))
         // Forward acceleration (share of the wind speed a second), smoothed: drives the bow chevrons.
         const acc = dt > 0 && s.boatV > 0 ? (s.boatV - was) / dt : 0
         s.accel += (acc - s.accel) * (1 - Math.exp(-dt / 0.2))
@@ -390,7 +395,7 @@ export default function App() {
       if (grab.current) s.yaw = 0
       // Sailing (not backing the main), the hull and daggerboard damp the sail's turning: a boat
       // sheeting in from rest only luffs up a little, without needing a hard rudder.
-      else s.yaw += ((moment + hold) * (pushRef.current ? YAW_GAIN : YAW_GAIN * 0.3) - s.yaw * YAW_DAMP) * dt
+      else s.yaw += ((moment + hold) * (pushRef.current ? YAW_GAIN * BACKED_YAW : YAW_GAIN * 0.3) - s.yaw * YAW_DAMP) * dt
       s.drift = 0
       if (Math.abs(s.yaw) > 0.05 && !grab.current) {
         s.drift = s.yaw * dt
