@@ -9,6 +9,8 @@ import { WindField } from './components/WindField'
 import { WindyLayer } from './components/WindyLayer'
 import { Sternway, type SternwayStyle } from './components/Sternway'
 import { ChordLayer } from './components/ChordLayer'
+import { ForceSum } from './components/ForceSum'
+import { forceBalance } from './forces'
 import { ForcesLayer } from './components/ForcesLayer'
 import { HelmLayer } from './components/HelmLayer'
 import { helmTendency, LEE_COLOR } from './helm'
@@ -328,7 +330,10 @@ export default function App() {
         const toLee = (perp.x * lee.x + perp.y * lee.y >= 0 ? 1 : -1) * (backed ? -1 : 1)
         const fx = (co.lift * perp.x * toLee + co.drag * a.x) * q
         const fy = (co.lift * perp.y * toLee + co.drag * a.y) * q
-        const drive = fx * Math.sin(rad) - fy * Math.cos(rad)
+        // Drive along the boat's actual track (with its leeway), which is what the water drag
+        // opposes: the sail's forward part plus a little of its side force (see forces.ts).
+        const balance = forceBalance({ x: fx, y: fy }, h, s.boatV)
+        const drive = balance.sail.x * balance.track.x + balance.sail.y * balance.track.y
         // Yaw: the sail force at its centre of effort, about the daggerboard (eased, as the
         // forces jump when the flow state changes).
         const ease = 1 - Math.exp(-dt / 0.2)
@@ -748,6 +753,7 @@ export default function App() {
               <span className="inline-block h-0.5 w-3 shrink-0 rounded" style={{ background: TELLTALE.starboard }} title="Starboard telltale" />
               <span>{telltaleAdvice(flow.attack, flow.state === 'luffing', pose.boomSide)}</span>
             </div>
+            {showForces && <ForceSum force={pose.helm.force} heading={pose.heading} boatV={pose.boatV} />}
             {showHelm && (
               <div className="mt-1 text-[11px] md:max-w-52">
                 {(() => {

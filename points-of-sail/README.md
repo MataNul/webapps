@@ -242,4 +242,10 @@ round, so panels, text and borders follow without separate dark classes.
   and the speed (`leeway ≈ 2 × side / v²` degrees, at most 12°): the heading and the actual track
   are drawn ahead of the bow with the angle between them, and the water is shown meeting the
   board at that angle, which is what lets the board make lift.
+- How thrust comes about (`forces.ts`, the readout's force sum with Forces on): the sail's force,
+  the board's lift (square to the water, so it leans forward by the leeway) and the drag (back
+  along the track, growing with speed²) are added tip to tail. The board cancels the sail's push
+  across the track; what's left is along the track: the net thrust, which speeds the boat up until
+  the drag has grown to match. Along the boat, sail drive + the lift's forward lean − drag = net.
+  The speed model uses the same balance: it drives the boat with the sail's force along its track.
 

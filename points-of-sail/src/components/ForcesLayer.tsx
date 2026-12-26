@@ -1,3 +1,4 @@
+import { forceBalance, toWorld } from '../forces'
 import { COLORS } from '../theme'
 
 type Point = { x: number; y: number }
@@ -6,6 +7,7 @@ type Point = { x: number; y: number }
 const SCALE = 55
 const SAIL = '#c2410c'
 const WATER = '#1d6fb8'
+const NET = '#2b8a3e'
 
 /**
  * The forces on the boat, in world units: the sail's total force at its centre of effort (CE),
@@ -14,7 +16,7 @@ const WATER = '#1d6fb8'
  * rudder's force. The boat here doesn't really slide through the water, so its leeway is
  * worked out from the side force and the speed (a theoretical leeway): the water meets the
  * board at that small angle, and the board's lift, square to the water, leans forward with it.
- * In balance the water's force on the board cancels the sail's.
+ * What's left over, along the track, is the net thrust: the boat speeds up while it's positive.
  */
 export function ForcesLayer({
   ce,
@@ -35,24 +37,18 @@ export function ForcesLayer({
   const h = (heading * Math.PI) / 180
   const fwd = { x: Math.sin(h), y: -Math.cos(h) }
   const stbd = { x: Math.cos(h), y: Math.sin(h) }
-  const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y
-  const drive = dot(force, fwd)
-  const side = dot(force, stbd)
-  // Theoretical leeway: the side force has to be resisted by the board, which needs an angle of
-  // attack to the water to make lift; slower boats need more of it.
-  const v = Math.max(0.15, Math.abs(boatV))
-  const leeway = boatV > 0.02 ? Math.min(12, (2 * Math.abs(side)) / (v * v)) : 0
-  const lee = side >= 0 ? 1 : -1
-  const lw = (leeway * Math.PI) / 180
-  // The boat's actual track (forward and a little to leeward), and the water flowing past it.
-  const track = { x: fwd.x * Math.cos(lw) + stbd.x * lee * Math.sin(lw), y: fwd.y * Math.cos(lw) + stbd.y * lee * Math.sin(lw) }
+  const fb = forceBalance(force, heading, boatV)
+  const { leeway } = fb
+  const lee = fb.side >= 0 ? 1 : -1
+  const W = (v: { x: number; y: number }) => toWorld(v, heading)
+  const track = W(fb.track)
   const flow = { x: -track.x, y: -track.y }
-  // In balance, the water pushes back with the sail's force reversed; split it along the flow
-  // (drag) and square to it (lift).
-  const water = { x: -force.x, y: -force.y }
-  const dragMag = dot(water, flow)
-  const drag = { x: flow.x * dragMag, y: flow.y * dragMag }
-  const lift = { x: water.x - drag.x, y: water.y - drag.y }
+  const lift = W(fb.lift)
+  const drag = W(fb.drag)
+  const water = { x: lift.x + drag.x, y: lift.y + drag.y }
+  const net = W({ x: fb.track.x * fb.thrust, y: fb.track.y * fb.thrust })
+  const drive = fb.drive
+  const side = fb.side
   // Rudder: a sideways force at the blade making the moment `hold` about the CLR.
   const rudder = { x: -fwd.x * 110, y: -fwd.y * 110 }
   const arm = { x: rudder.x - clr.x, y: rudder.y - clr.y }
@@ -144,7 +140,11 @@ export function ForcesLayer({
       {arrow(clr, lift, WATER, 1.2, 'lift', '4 3')}
       {arrow(clr, water, WATER, 2.6, 'board')}
       {label(clr, lift, 'board lift', WATER, 'll')}
+      {label(clr, water, 'water', WATER, 'lw')}
       {label(clr, drag, 'drag', WATER, 'lg')}
+      {/* Net force, along the track: thrust (speeding up) or drag winning (slowing) */}
+      {arrow({ x: clr.x - stbd.x * lee * 40, y: clr.y - stbd.y * lee * 40 }, { x: net.x * 3, y: net.y * 3 }, NET, 3, 'net')}
+      {label({ x: clr.x - stbd.x * lee * 40, y: clr.y - stbd.y * lee * 40 }, { x: net.x * 3, y: net.y * 3 }, fb.thrust >= 0 ? 'net thrust (×3)' : 'net drag (×3)', NET, 'ln')}
       {/* Rudder */}
       {arrow(rudder, rudderF, COLORS.ink, 2, 'rudder')}
       {label(rudder, rudderF, 'rudder', COLORS.ink, 'lr')}
