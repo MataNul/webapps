@@ -65,8 +65,14 @@ const BOTH: Allow = { steer: true, sheet: true, wind: false }
 const ALL: Allow = { steer: true, sheet: true, wind: true }
 
 /** Close-hauled is a narrow band; the tutorial takes a little either side as close enough. */
-const closeHauled = (s: TutorialSnapshot) => s.pos === 'Close-hauled' || (offWind(s.heading) >= 32 && offWind(s.heading) <= 43)
+const closeHauled = (s: TutorialSnapshot) => s.pos === 'Close-hauled' || (offWind(s.heading) >= 33 && offWind(s.heading) <= 44)
+/** Laminar, fully attached flow. */
 const clean = (s: TutorialSnapshot) => s.flow === 'attached' && !s.partial
+/**
+ * The sail drawing: attached, including just starting to break away at the leech. Close-hauled
+ * the sheet is hard in and the flow often reads "partially detached": that's still good trim.
+ */
+const drawing = (s: TutorialSnapshot) => s.flow === 'attached'
 /** Which side the wind is on (+1 or -1), defaulting to +1 head to wind. */
 const sideOf = (h: number) => (wrap(h) >= 0 ? 1 : -1)
 
@@ -168,7 +174,7 @@ export const TUTORIAL: TutorialStep[] = [
     text: 'Every point of sail needs its own trim: in close to the wind, out going downwind. Steer and trim together: sail close-hauled with laminar flow.',
     allow: BOTH,
     focus: 'sheet',
-    done: (s) => closeHauled(s) && clean(s),
+    done: (s) => closeHauled(s) && drawing(s),
     hold: 1.5,
   },
   {
@@ -182,7 +188,7 @@ export const TUTORIAL: TutorialStep[] = [
       setTimeout(() => act.shiftWind(m.start * 20), 900)
       setTimeout(() => (m.shifted = true), 2600)
     },
-    done: (s, m) => m.shifted && clean(s) && s.pos !== 'In irons',
+    done: (s, m) => m.shifted && drawing(s) && s.pos !== 'In irons',
     hold: 1.5,
   },
   {
@@ -195,7 +201,7 @@ export const TUTORIAL: TutorialStep[] = [
       setTimeout(() => act.shiftWind(-m.start * 30), 600)
       setTimeout(() => (m.shifted = true), 2300)
     },
-    done: (s, m) => m.shifted && closeHauled(s) && clean(s),
+    done: (s, m) => m.shifted && closeHauled(s) && drawing(s),
     hold: 1.5,
   },
   {
@@ -218,10 +224,10 @@ export const TUTORIAL: TutorialStep[] = [
       act.setWind(Math.round(Math.random() * 360))
       act.pushOut(false)
       act.setHeading(-(55 + Math.round(Math.random() * 25)))
-      act.setSheet(Math.random() < 0.5 ? 10 + Math.round(Math.random() * 15) : 55 + Math.round(Math.random() * 25))
+      act.setSheet(100)
     },
-    done: (s) => closeHauled(s) && clean(s) && s.tack === 'Starboard tack',
-    hold: 1.5,
+    done: (s) => closeHauled(s) && drawing(s) && s.tack === 'Starboard tack',
+    hold: 1,
   },
   {
     part: 2,
@@ -256,6 +262,11 @@ export function useTutorial(snap: TutorialSnapshot, act: TutorialActions) {
   const mem = useRef<Memory>({ turned: 0, windTurned: 0, visited: new Set(), shifted: false, start: 1 })
   const last = useRef({ heading: snap.heading, wind: snap.wind })
   const since = useRef<number | null>(null)
+  // When the condition last held: a moment's flicker (the flow state changing back and forth)
+  // doesn't restart the hold.
+  const lastOk = useRef(0)
+  // How far through the hold (0..1), for the card's "hold it" bar.
+  const [progress, setProgress] = useState(0)
   const actRef = useRef(act)
   const snapRef = useRef(snap)
   useEffect(() => {
@@ -268,6 +279,7 @@ export function useTutorial(snap: TutorialSnapshot, act: TutorialActions) {
     since.current = null
     setTicked(false)
     setVisited([])
+    setProgress(0)
     setIndex(i)
     if (i !== null) TUTORIAL[i].enter?.(snapRef.current, actRef.current, mem.current)
   }, [])
@@ -313,11 +325,18 @@ export function useTutorial(snap: TutorialSnapshot, act: TutorialActions) {
       setVisited([...m.visited])
     }
     if (!step?.done || ticked) return
+    const now = performance.now()
+    const hold = (step.hold ?? 0) * 1000
     if (step.done(s, m)) {
-      const now = performance.now()
+      lastOk.current = now
       if (since.current === null) since.current = now
-      if (now - since.current >= (step.hold ?? 0) * 1000) setTicked(true)
-    } else since.current = null
+      const k = hold > 0 ? Math.min(1, (now - since.current) / hold) : 1
+      setProgress(k)
+      if (k >= 1) setTicked(true)
+    } else if (since.current !== null && now - lastOk.current > 400) {
+      since.current = null
+      setProgress(0)
+    }
   }, [heading, wind, pos, flow, partial, sheet, tack, step, ticked, pulse])
 
   // After the tick, the next step.
@@ -332,6 +351,7 @@ export function useTutorial(snap: TutorialSnapshot, act: TutorialActions) {
     index,
     step,
     ticked,
+    progress,
     visited,
     allow: step?.allow ?? ALL,
     start: () => go(0),

@@ -400,3 +400,9 @@ round, so panels, text and borders follow without separate dark classes.
   36° off the wind (was 40°), counts as luffing from 33° (was 36°) and luffs fully by 30° (was
   32°), so close-hauled (35–40°) is a hard-sheeted, drawing sail. One shared ramp (`noGoLuff`)
   for the simulation and the potential speed / polar.
+- **Challenge win check, more forgiving**: close-hauled steps accept a drawing sail (laminar or
+  partially detached: hard in close-hauled is good trim), 33–44° off the wind; a flicker of
+  under 0.4 s doesn't restart the hold, and a "Hold it…" bar on the card shows the goal has
+  registered. The challenge needs 1 s (was 1.5 s) and starts with the sheet right out (100%).
+- **Sheet fully in = boom at 8°**, not on the centreline (a dinghy's mainsheet is block to block
+  there): fully in close-hauled now draws instead of stalling. The slider spreads over 8–95°.

@@ -87,14 +87,19 @@ const AIR_SPEED = 130
 const SAIL_PANELS = 16
 /** The boom can be eased a little past square (90°). */
 const MAX_BOOM = 95
+/**
+ * Sheeted right in (block to block), the boom still sits a little off the centreline, over the
+ * quarter, as on a real dinghy: hard in close-hauled is good trim, not a stall.
+ */
+const MIN_BOOM = 8
 /** Streamlines refresh at this rate, on their own clock, not every animation frame. */
 const FLOW_REFRESH = 1 / 8
 /** How far out (degrees) the mainsheet lets the boom go: from a 0..100% setting, or the best trim. */
 const sheetLimit = (sheet: number | null, heading: number, speed: number) =>
-  sheet === null ? boomEase(heading, speed) : (sheet / 100) * MAX_BOOM
+  sheet === null ? boomEase(heading, speed) : MIN_BOOM + (sheet / 100) * (MAX_BOOM - MIN_BOOM)
 /** The mainsheet as 0..100% (the best trim's setting when automatic). */
 const sheetPercent = (sheet: number | null, heading: number, speed: number) =>
-  Math.round((sheetLimit(sheet, heading, speed) / MAX_BOOM) * 100)
+  Math.max(0, Math.min(100, Math.round(((sheetLimit(sheet, heading, speed) - MIN_BOOM) / (MAX_BOOM - MIN_BOOM)) * 100)))
 
 type LineStyle = 'windy' | 'lines'
 
@@ -813,6 +818,7 @@ export default function App() {
       step={tut.step}
       index={tut.index}
       ticked={tut.ticked}
+      progress={tut.progress}
       visited={tut.visited}
       onNext={tut.next}
       onBack={tut.back}

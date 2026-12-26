@@ -5,6 +5,8 @@ type Props = {
   step: TutorialStep
   index: number
   ticked: boolean
+  /** How far through holding the goal (0..1). */
+  progress?: number
   visited: string[]
   onNext: () => void
   onBack: () => void
@@ -17,7 +19,7 @@ type Props = {
 }
 
 /** The tutorial's card: where it's up to, what to do, and a tick when it's done. */
-export function TutorialCard({ step, index, ticked, visited, onNext, onBack, onSkip, onFinish, onPushOut, className = '', debug }: Props) {
+export function TutorialCard({ step, index, ticked, progress = 0, visited, onNext, onBack, onSkip, onFinish, onPushOut, className = '', debug }: Props) {
   const total = TUTORIAL.length
   const act = step.button?.action
   return (
@@ -48,6 +50,15 @@ export function TutorialCard({ step, index, ticked, visited, onNext, onBack, onS
         {/* **bold** in the text */}
         {step.text.split('**').map((part, i) => (i % 2 ? <strong key={i} className="font-semibold text-neutral-900">{part}</strong> : part))}
       </p>
+      {/* Holding the goal: a bar fills, so it's clear it has registered. */}
+      {!ticked && progress > 0 && (step.hold ?? 0) > 0 && (
+        <div className="mt-2 flex items-center gap-2 text-xs font-medium text-green-800">
+          Hold it…
+          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-neutral-200">
+            <span className="block h-full rounded-full bg-green-700" style={{ width: `${Math.round(progress * 100)}%` }} />
+          </span>
+        </div>
+      )}
       {step.checklist && (
         <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-0.5">
           {step.checklist.map((name) => {
