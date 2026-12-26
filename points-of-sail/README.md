@@ -319,4 +319,7 @@ round, so panels, text and borders follow without separate dark classes.
 - A phone on its side keeps the options **always open** in a column beside the vertical sheet
   slider (no More button), and the flow chip goes to two lines to stay clear of the ring.
   Portrait keeps the fewest controls on screen, with the rest under More.
+- The flow chip has a fifth state, **Partially detached** (orange **!**): still attached but past
+  24° of attack, so the flow is starting to break away at the leech (the trailing-edge separation
+  the Flow view draws from 22°), on its way to the full stall at 30°.
 

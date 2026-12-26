@@ -143,6 +143,13 @@ const FLOW_CHIP: Record<FlowState, { name: string; color: 'ink' | 'muted' | 'cou
   stalled: { name: 'Detached flow', color: 'course', icon: '✕' },
   backed: { name: 'Backed', color: 'course', icon: '↺' },
 }
+/**
+ * Past this angle of attack attached flow starts to break away at the leech (the trailing-edge
+ * separation the Flow view draws from 22°, spreading forward until the full stall at 30°).
+ */
+const PARTIAL_FROM = 24
+const PARTIAL_CHIP = { name: 'Partially detached', color: 'course' as const, icon: '!' }
+const PARTIAL_COLOR = '#e8590c'
 /** The icon's own colour: grey for luffing, green for laminar, red for stalled or backed. */
 const FLOW_ICON_COLOR: Record<FlowState, string> = { luffing: '#8a8a8a', attached: '#2b8a3e', stalled: '#c92a2a', backed: '#c92a2a' }
 
@@ -701,7 +708,10 @@ export default function App() {
 
   const tog = (on: boolean) =>
     `rounded-md border px-2 py-1 font-medium ${on ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`
-  const flowLabel = FLOW_CHIP[flow.state]
+  // Attached but over-sheeted: the flow breaking away at the leech, on its way to a stall.
+  const partial = flow.state === 'attached' && flow.attack > PARTIAL_FROM
+  const flowLabel = partial ? PARTIAL_CHIP : FLOW_CHIP[flow.state]
+  const iconColor = partial ? PARTIAL_COLOR : FLOW_ICON_COLOR[flow.state]
   const helmTend = helmTendency(pose.helm.moment, wrap(pose.heading))
   const pct = sheetPercent(sheet, heading, pose.feel)
 
@@ -722,7 +732,7 @@ export default function App() {
         {Math.round(flow.state === 'backed' ? flow.attack : Math.max(0, flow.attack))}°
         {apparent > 0 && <> · apparent wind {Math.round(apparentAngle(heading, pose.feel))}° off the bow</>}
       </div>
-      <div>{FLOW_TEXT[flow.state].what}</div>
+      <div>{partial ? 'Flow starting to break away at the leech: ease the sheet a little.' : FLOW_TEXT[flow.state].what}</div>
       <div className="flex items-center gap-1.5">
         <span className="inline-block h-0.5 w-3 shrink-0 rounded" style={{ background: TELLTALE.port }} />
         <span className="inline-block h-0.5 w-3 shrink-0 rounded" style={{ background: TELLTALE.starboard }} />
@@ -1029,12 +1039,12 @@ export default function App() {
               <span
                 aria-hidden
                 className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-base leading-none font-bold text-white wide:size-4 wide:text-[11px] short:row-span-2"
-                style={{ background: FLOW_ICON_COLOR[flow.state] }}
+                style={{ background: iconColor }}
               >
                 {/* The tilde sits small in the font: draw it larger, raised a little. */}
                 {flow.state === 'luffing' ? <span className="-mt-1 text-xl wide:-mt-0.5 wide:text-sm">~</span> : flowLabel.icon}
               </span>
-              <span className="font-semibold" style={{ color: flowLabel.color === 'ink' ? COLORS.ink : flowLabel.color === 'muted' ? COLORS.muted : COLORS.course }}>
+              <span className="font-semibold" style={{ color: partial ? PARTIAL_COLOR : flowLabel.color === 'ink' ? COLORS.ink : flowLabel.color === 'muted' ? COLORS.muted : COLORS.course }}>
                 {flowLabel.name}
               </span>
               <span className="text-neutral-500 short:hidden">·</span>
