@@ -18,8 +18,9 @@ the top (north) shown by animated streaks.
   little by the lee (up to 8°), then slams across quickly with a "Gybe!" flash. The tack
   follows the boom: boom to starboard is port tack.
 
-- **Flow / Wind** (bottom): *Wind* shows the true wind as streaks from the north. *Flow* is a
-  wind tunnel round the sail: smoke streamlines in the wind the sail feels.
+- **Flow / CFD** (bottom): *Flow* is a wind tunnel round the sail: the exact flow in the wind
+  the sail feels, as Windy particles or Lines. *CFD* is the live lattice Boltzmann simulation.
+  (The plain *Wind* view, true-wind streaks, was removed.)
 - **Apparent** slider (×0–×2, default ×0): how much of the boat's own speed (from a rough dinghy
   speed curve) is added to the wind. ×0 is the true wind from the north alone; ×1 is the real
   apparent wind, which swings forward as the boat speeds up (59° off the bow on a beam reach);
@@ -127,7 +128,7 @@ Both yarns are always the same length. So:
   piling up on the sail spills round the luff.
 - **Under-sheeted or pinching**: the windward one lifts.
 
-In the Wind view (no flow) they fall back to rules from the angle of attack. The readout says
+Where no flow is known (CFD not started yet) they fall back to rules from the angle of attack. The readout says
 what they are telling you.
 
 ## Backed sail and helm

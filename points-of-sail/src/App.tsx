@@ -5,7 +5,6 @@ import { cfdSupported } from './cfd/lbm'
 import { FlowField, type Wake } from './components/FlowField'
 import type { Probe } from './probe'
 import { PointsOfSailDiagram } from './components/PointsOfSailDiagram'
-import { WindField } from './components/WindField'
 import { WindyLayer } from './components/WindyLayer'
 import { Sternway, type SternwayStyle } from './components/Sternway'
 import { ChordLayer } from './components/ChordLayer'
@@ -112,7 +111,7 @@ export default function App() {
   const svgRef = useRef<SVGSVGElement>(null)
   const grab = useRef<{ offset: number; id: number } | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [mode, setMode] = useState<'flow' | 'cfd' | 'wind'>('flow')
+  const [mode, setMode] = useState<'flow' | 'cfd'>('flow')
   // How the Flow view draws the air: exact streamlines, smoke particles, or traced (the first try).
   const [lineStyle, setLineStyle] = useState<LineStyle>('windy')
   const lineStyleRef = useRef(lineStyle)
@@ -164,7 +163,7 @@ export default function App() {
     (p: { x: number; y: number }, side = 1) => {
       if (modeRef.current === 'cfd') return cfdProbe.current?.(p) ?? null
       const f = sim.current.field
-      if (modeRef.current === 'wind' || !f) return null
+      if (!f) return null
       // Eddies shed into the lee don't reach round the sail to the windward yarn: the sail is a
       // wall between them, which the simple vortex model doesn't know.
       const calm = sim.current.calm
@@ -666,7 +665,6 @@ export default function App() {
           role="img"
           aria-label={`Dinghy heading ${off}° off the wind: ${pos.name}, ${tack}`}
         >
-          {mode === 'wind' && <WindField left={VIEW.x - 400} top={VIEW.y - 200} width={VIEW.w + 800} height={VIEW.h + 400} />}
 
           <Dinghy pose={pose} onGrab={onGrab} layer="hull" />
           {/* The simulated air over the hull, under the rig, so the boom and sail stay clear. */}
@@ -836,7 +834,6 @@ export default function App() {
                 [
                   ['flow', 'Flow'],
                   ['cfd', 'CFD'],
-                  ['wind', 'Wind'],
                 ] as const
               )
                 .filter(([value]) => value !== 'cfd' || cfdOk)
