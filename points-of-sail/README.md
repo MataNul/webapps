@@ -225,4 +225,7 @@ round, so panels, text and borders follow without separate dark classes.
   pressure, not turbulence. Past the stall the circulation keeps falling with the angle of attack.
   Right against the lee side the separated air recirculates toward the luff, so the leeward
   telltale lifts and flicks forward unsteadily.
+- A boom the sheet isn't holding weathervanes: as the boat turns under it, it keeps its place in
+  the wind instead of being dragged round with the hull, so a sail let right out stays luffing
+  through a turn (within a degree or two) rather than filling.
 

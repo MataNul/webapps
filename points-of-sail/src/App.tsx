@@ -260,6 +260,13 @@ export default function App() {
       const limit = sheetLimit(sheetRef.current, h, feel)
       const free = Math.min(apparentAngle(h, feel), MAX_BOOM)
       const target = s.boomSide * (side === s.boomSide && !pushRef.current ? Math.min(limit, free) : limit)
+      // A boom the sheet isn't holding just weathervanes: it stays put in the wind as the hull
+      // turns under it (rather than being dragged round and filling the sail), then settles.
+      const freeSwing = side === s.boomSide && !pushRef.current && s.gybing <= 0 && free <= limit + 1
+      if (freeSwing) {
+        const kept = s.boom + turn
+        s.boom = s.boomSide * Math.max(0, Math.min(limit, kept * s.boomSide))
+      }
       const k = 1 - Math.exp(-dt / (s.gybing > 0 ? GYBE_TIME : TRIM_TIME))
       s.boom += (target - s.boom) * k
       s.gybing = Math.max(0, s.gybing - dt)
