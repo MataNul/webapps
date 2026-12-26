@@ -267,4 +267,6 @@ round, so panels, text and borders follow without separate dark classes.
 - The hull is a single-handed dinghy plan: a fine, nearly straight-sided bow, the widest point a
   little aft of halfway, and a wide transom with chamfered corners; the cockpit a long well aft
   of the mast.
+- The diagram labels its halves **UPWIND** (top, sailing toward the wind) and **DOWNWIND**
+  (bottom, away from it).
 

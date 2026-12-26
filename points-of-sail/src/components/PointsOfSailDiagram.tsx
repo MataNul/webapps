@@ -58,6 +58,20 @@ export function PointsOfSailDiagram({ radius, current, side }: { radius: number;
           {label}
         </text>
       ))}
+      {/* Upwind (the top half, sailing toward the wind) and downwind (the bottom half, away from it) */}
+      {(
+        [
+          [0, 'UPWIND'],
+          [180, 'DOWNWIND'],
+        ] as const
+      ).map(([deg, label]) => {
+        const t = at(deg, radius * 0.62)
+        return (
+          <text key={label} x={t.x} y={t.y} dy="0.35em" textAnchor="middle" fontSize={11} fontWeight={600} letterSpacing={2} fill={COLORS.muted} fillOpacity={0.7}>
+            {label}
+          </text>
+        )
+      })}
       {/* Rough angles off the wind, outside the ring */}
       {[45, 90, 160].flatMap((deg) =>
         [1, -1].map((s) => {
