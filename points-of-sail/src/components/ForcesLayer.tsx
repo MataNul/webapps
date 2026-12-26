@@ -109,7 +109,27 @@ export function ForcesLayer({
           const base = { x: clr.x + stbd.x * o + track.x * 70, y: clr.y + stbd.y * o + track.y * 70 }
           const end = { x: base.x + flow.x * 140, y: base.y + flow.y * 140 }
           return (
-            <line key={`w${o}`} x1={base.x} y1={base.y} x2={end.x} y2={end.y} stroke={WATER} strokeOpacity={0.35} strokeWidth={1} strokeDasharray="6 4" />
+            <g key={`w${o}`}>
+              <line x1={base.x} y1={base.y} x2={end.x} y2={end.y} stroke={WATER} strokeOpacity={0.35} strokeWidth={1} strokeDasharray="6 4" />
+              {o === 26 * -lee && (
+                // Labelled at its far (aft) end, on the windward side, clear of the force arrows.
+                <text
+                  x={end.x - stbd.x * lee * 8}
+                  y={end.y - stbd.y * lee * 8}
+                  dy="0.35em"
+                  textAnchor={stbd.x * lee >= 0 ? 'end' : 'start'}
+                  fontSize={10}
+                  fontStyle="italic"
+                  fill={WATER}
+                  fillOpacity={0.8}
+                  stroke={COLORS.water}
+                  strokeWidth={3}
+                  paintOrder="stroke"
+                >
+                  water flow
+                </text>
+              )}
+            </g>
           )
         })}
       {leeway > 0.3 && (
@@ -145,7 +165,7 @@ export function ForcesLayer({
       {arrow(clr, lift, WATER, 1.2, 'lift', '4 3')}
       {arrow(clr, water, WATER, 2.6, 'board')}
       {label(clr, lift, 'board lift', WATER, 'll')}
-      {label(clr, water, 'water', WATER, 'lw')}
+      {label(clr, water, 'water force', WATER, 'lw')}
       {label(clr, drag, 'drag', WATER, 'lg')}
       {/* Thrust: the sail's force along the track, from the bow; against it the drag, from the stern */}
       {arrow(thrustFrom, thrustV, NET, 3, 'thrust')}
