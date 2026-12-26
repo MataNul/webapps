@@ -15,7 +15,7 @@ import { SceneTurn } from './upright'
 import { QUICK_ICONS, type QuickIcon } from './components/QuickIcons'
 import { WindDial } from './components/WindDial'
 import { TutorialCard } from './components/TutorialCard'
-import { useTutorial, type Allow } from './tutorial'
+import { TUTORIAL, useTutorial, type Allow } from './tutorial'
 import { potentialSpeed } from './potential'
 import { forceBalance } from './forces'
 import { ForcesLayer } from './components/ForcesLayer'
@@ -247,7 +247,10 @@ export default function App() {
     localStorage.setItem('pos-theme', dark ? 'dark' : 'light')
   }, [dark])
   // Debug: switch between experimental visual styles.
-  const [debug, setDebug] = useState(false)
+  // (?debug in the URL turns it on from the start: it also adds tutorial tools to the card.)
+  const [debug, setDebug] = useState(() => new URLSearchParams(location.search).has('debug'))
+  // Debugging the tutorial's blind challenge: show what's hidden.
+  const [peek, setPeek] = useState(false)
   const [sternStyle, setSternStyle] = useState<SternwayStyle>('slide')
   const gybeRef = useRef(false)
   const pushRef = useRef(pushOut)
@@ -802,6 +805,8 @@ export default function App() {
     allowRef.current = tut.allow
   }, [tut.allow])
   const focus = tut.ticked ? null : (tut.step?.focus ?? null)
+  // Sailing blind (the tutorial's challenge): no wind, diagram or air until it's done.
+  const blind = !!tut.step?.blind && !tut.ticked && !peek
   const tutorialCard = tut.step && tut.index !== null && (
     <TutorialCard
       step={tut.step}
@@ -817,6 +822,37 @@ export default function App() {
         setSheet((v) => Math.max(v ?? 0, 60))
       }}
       className={short ? 'border-0 p-0 shadow-none' : ''}
+      debug={
+        debug && (
+          <div className="mt-2 flex flex-col gap-1 border-t border-dashed border-neutral-300 pt-2 text-[11px] text-neutral-500">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold tracking-wider uppercase">Debug</span>
+              <label className="flex items-center gap-1">
+                step
+                <select value={tut.index ?? 0} onChange={(e) => tut.goTo(Number(e.target.value))} className="rounded border border-neutral-300 px-1">
+                  {TUTORIAL.map((s, i) => (
+                    <option key={i} value={i}>
+                      {i + 1}. {s.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" onClick={() => tut.goTo(tut.index ?? 0)} className="rounded border border-neutral-300 px-1.5">
+                restart step
+              </button>
+              {tut.step?.blind && (
+                <label className="flex items-center gap-1">
+                  <input type="checkbox" checked={peek} onChange={(e) => setPeek(e.target.checked)} /> peek
+                </label>
+              )}
+            </div>
+            <div className="tabular-nums">
+              {pos.name} · {off}° off ({wrap(heading).toFixed(0)}°) · {tack} · wind {compass(wind)}° · attack {flow.attack.toFixed(0)}° · {flow.state}
+              {partial ? ' (partial)' : ''} · sheet {sheet === null ? 'best' : `${sheet}%`}
+            </div>
+          </div>
+        )
+      }
     />
   )
   const flowLabel = partial ? PARTIAL_CHIP : FLOW_CHIP[flow.state]
@@ -1099,7 +1135,7 @@ export default function App() {
               onPointerDown={onWindGrab}
               style={{ cursor: dragging ? 'grabbing' : 'grab' }}
             />
-            <g pointerEvents="none" fontSize={11} fill={COLORS.muted} fillOpacity={0.8} letterSpacing={0.5}>
+            <g pointerEvents="none" fontSize={11} fill={COLORS.muted} fillOpacity={0.8} letterSpacing={0.5} display={blind ? 'none' : undefined}>
               <defs>
                 {/* Clockwise for the top and right, anticlockwise for the bottom and left, so all read upright-ish. */}
                 <path id="wind-cw" d={`M 0 ${WIND_LABEL_R} A ${WIND_LABEL_R} ${WIND_LABEL_R} 0 1 1 0 ${-WIND_LABEL_R} A ${WIND_LABEL_R} ${WIND_LABEL_R} 0 1 1 0 ${WIND_LABEL_R}`} />
@@ -1170,7 +1206,7 @@ export default function App() {
             <g transform={`rotate(${wind})`}>
             <Dinghy pose={pose} onGrab={onGrab} layer="hull" />
             {/* The simulated air over the hull, under the rig, so the boom and sail stay clear. */}
-            {mode === 'cfd' && showFlow && <CfdLayer sail={cfdSail} stream={cfdStream} onFail={cfdFailed} probe={cfdProbe} probeAt={telltaleAt} />}
+            {mode === 'cfd' && showFlow && !blind && <CfdLayer sail={cfdSail} stream={cfdStream} onFail={cfdFailed} probe={cfdProbe} probeAt={telltaleAt} />}
             {/* The air only round the boat: it fades out before the ring's labels, to keep them clear. */}
             <defs>
               <radialGradient id="flow-fade" gradientUnits="userSpaceOnUse" cx={0} cy={0} r={FLOW_CLEAR.to}>
@@ -1182,14 +1218,14 @@ export default function App() {
               </mask>
             </defs>
             <g mask="url(#flow-mask)">
-              {mode === 'flow' && showFlow && lineStyle === 'windy' && <WindyLayer box={VIEW} getField={getField} airSpeed={AIR_SPEED * 0.7} />}
-              {mode === 'flow' && showFlow && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} />}
+              {mode === 'flow' && showFlow && !blind && lineStyle === 'windy' && <WindyLayer box={VIEW} getField={getField} airSpeed={AIR_SPEED * 0.7} />}
+              {mode === 'flow' && showFlow && !blind && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} />}
             </g>
             {/* The diagram over the flow, so its names stay readable. */}
-            <PointsOfSailDiagram radius={RING} current={pos.name} side={wrap(heading) >= 0 ? 1 : -1} learning={learning || tut.active} />
+            {!blind && <PointsOfSailDiagram radius={RING} current={pos.name} side={wrap(heading) >= 0 ? 1 : -1} reveal={tut.step?.checklist ? tut.visited : undefined} learning={learning || tut.active} />}
             {/* Wind from the top: inside the ring, under the no-sail zone's name, so no space is
                 lost above the diagram. */}
-            <g pointerEvents="none" transform={`translate(0 ${-RING + 46})`} fill={COLORS.ink}>
+            <g pointerEvents="none" transform={`translate(0 ${-RING + 46})`} fill={COLORS.ink} display={blind ? 'none' : undefined}>
               {/* Upright on screen, centred on its spot so it clears the arrow whichever way it points. */}
               <text textAnchor="middle" dy="-0.1em" fontSize={11} fontWeight={600} letterSpacing={1.5} transform={wind ? `rotate(${-wind})` : undefined}>
                 WIND
@@ -1224,7 +1260,7 @@ export default function App() {
               />
             )}
             {/* Heading marker on the ring */}
-            <circle cx={marker.x} cy={marker.y} r={4.5} fill={COLORS.ink} pointerEvents="none" />
+            {!blind && <circle cx={marker.x} cy={marker.y} r={4.5} fill={COLORS.ink} pointerEvents="none" />}
             <Dinghy pose={pose} onGrab={onGrab} layer="rig" />
             {showHelm && <HelmLayer {...pose.helm} heading={wrap(pose.heading)} />}
             {showForces && <ForcesLayer {...pose.helm} heading={pose.heading} boatV={pose.boatV} />}
@@ -1280,7 +1316,7 @@ export default function App() {
               </span>
             </div>
             )}
-            {detailed && !learning && <div className="mt-1.5 flex max-w-64 flex-col gap-0.5 border-t border-neutral-200 pt-1.5 text-neutral-600">{details}</div>}
+            {detailed && !learning && !blind && <div className="mt-1.5 flex max-w-64 flex-col gap-0.5 border-t border-neutral-200 pt-1.5 text-neutral-600">{details}</div>}
             {showHelm && helmTend !== 'balanced' && (
               <div className="text-[11px]" style={{ color: helmTend === 'weather' ? COLORS.course : LEE_COLOR }}>
                 {helmTend === 'weather' ? 'Weather helm' : 'Lee helm'}
@@ -1312,7 +1348,7 @@ export default function App() {
               )}
             </div>
           )}
-          <WindDial wind={wind} onWind={(d) => allowRef.current.wind && turnWind(d)} highlight={focus === 'wind'} />
+          {!blind && <WindDial wind={wind} onWind={(d) => allowRef.current.wind && turnWind(d)} highlight={focus === 'wind'} />}
           {showPolar && (
             <div className="pointer-events-auto origin-top-right scale-75 sm:scale-100">
               <PolarDiagram apparent={apparent} heading={heading} speed={Math.max(0, pose.boatV) * WIND_KNOTS} />

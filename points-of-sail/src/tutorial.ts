@@ -51,8 +51,10 @@ export type TutorialStep = {
   hold?: number
   /** A button on the card: 'next' moves on, 'pushout' pushes the boom out, 'finish' ends. */
   button?: { label: string; action: 'next' | 'pushout' | 'finish' }
-  /** A checklist of points of sail to visit, ticked off as they're reached. */
+  /** A checklist of points of sail to visit, ticked off as they're reached (their names stay on the ring once found). */
   checklist?: string[]
+  /** Sailing blind: the wind, the diagram and the air are hidden until the step is done. */
+  blind?: boolean
 }
 
 const NONE: Allow = { steer: false, sheet: false, wind: false }
@@ -62,7 +64,7 @@ const BOTH: Allow = { steer: true, sheet: true, wind: false }
 const ALL: Allow = { steer: true, sheet: true, wind: true }
 
 /** Close-hauled is a narrow band; the tutorial takes a little either side as close enough. */
-const closeHauled = (s: TutorialSnapshot) => s.pos === 'Close-hauled' || (offWind(s.heading) >= 33 && offWind(s.heading) <= 46)
+const closeHauled = (s: TutorialSnapshot) => s.pos === 'Close-hauled' || (offWind(s.heading) >= 32 && offWind(s.heading) <= 43)
 const clean = (s: TutorialSnapshot) => s.flow === 'attached' && !s.partial
 /** Which side the wind is on (+1 or -1), defaulting to +1 head to wind. */
 const sideOf = (h: number) => (wrap(h) >= 0 ? 1 : -1)
@@ -73,7 +75,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     part: 1,
     title: 'Welcome aboard',
-    text: 'The wind blows from the top of the ring: follow the WIND arrow. The dinghy sits in the middle, its sail trimming itself for now. Let’s learn to sail it.',
+    text: 'The wind blows from the top of the ring, shown by the WIND arrow. Our dinghy sits in the middle, and the sail is trimming itself for now. Let’s learn how to sail!',
     allow: NONE,
     enter: (_s, act) => {
       act.setWind(0)
@@ -145,7 +147,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     part: 1,
     title: 'Too far',
-    text: 'Keep pulling it in. First the air starts to break away at the back of the sail (Partially detached !), then the sail stalls (Detached ✕): the leeward telltale droops and wanders, and the boat slows.',
+    text: 'See what happens when we bring the sail in too much! Airflow will not reach the leeward side anymore. The leeward telltale drops and the boat slows.',
     allow: SHEET,
     focus: 'sheet',
     done: (s) => s.flow === 'stalled',
@@ -205,13 +207,17 @@ export const TUTORIAL: TutorialStep[] = [
   },
   {
     part: 2,
-    title: 'Challenge',
-    text: 'The wind has gone round somewhere new. Find it, then sail close-hauled on starboard tack (wind over the right-hand side, boom out to the left) with laminar flow.',
-    allow: ALL,
-    enter: (s, act) => {
-      // Somewhere new: at least 90° from where it is.
-      act.setWind(wrap(s.wind + 90 + Math.round(Math.random() * 180)))
-      act.setSheet(null)
+    title: 'Challenge: sail blind',
+    text: 'The wind and the points of sail are hidden, and the wind has gone round somewhere new. You’re on a close reach on starboard tack. Using only the sail, the telltales and the flow box, head up to close-hauled and trim for laminar flow.',
+    allow: BOTH,
+    blind: true,
+    enter: (_s, act) => {
+      // Anywhere on screen: a random wind direction, and a random close reach on starboard tack
+      // (wind over the starboard side: heading to the west of it), with the sheet set wrong.
+      act.setWind(Math.round(Math.random() * 360))
+      act.pushOut(false)
+      act.setHeading(-(55 + Math.round(Math.random() * 25)))
+      act.setSheet(Math.random() < 0.5 ? 10 + Math.round(Math.random() * 15) : 55 + Math.round(Math.random() * 25))
     },
     done: (s) => closeHauled(s) && clean(s) && s.tack === 'Starboard tack',
     hold: 1.5,
@@ -328,6 +334,8 @@ export function useTutorial(snap: TutorialSnapshot, act: TutorialActions) {
     visited,
     allow: step?.allow ?? ALL,
     start: () => go(0),
+    /** Jump to a step (0-based), running its setup: for trying steps out. */
+    goTo: (i: number) => go(Math.max(0, Math.min(TUTORIAL.length - 1, i))),
     next: () => index !== null && go(index + 1 < TUTORIAL.length ? index + 1 : null),
     back: () => index !== null && index > 0 && go(index - 1),
     skip: finish,

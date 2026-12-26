@@ -21,7 +21,20 @@ function arc(a: number, b: number, r: number) {
  * one point of sail gives way to the next, rough angles off the wind (≈45°, ≈90°, ≈160°), the no-go zone as a red arc, the
  * current point of sail (on the boat's side) as a bold arc, and the names just inside.
  */
-export function PointsOfSailDiagram({ radius, current, side, learning = false }: { radius: number; current: string; side: number; learning?: boolean }) {
+export function PointsOfSailDiagram({
+  radius,
+  current,
+  side,
+  learning = false,
+  reveal = [],
+}: {
+  radius: number
+  current: string
+  side: number
+  learning?: boolean
+  /** In learning mode, names to show anyway (both sides): the ones already found. */
+  reveal?: readonly string[]
+}) {
   const up = useUpright()
   // The scene's turn (the wind direction): labels anchor by where they sit on screen.
   const turn = useContext(SceneTurn)
@@ -122,7 +135,7 @@ export function PointsOfSailDiagram({ radius, current, side, learning = false }:
           const pos = at(mid, radius - (beside ? 12 : 24))
           const on = p.name === current && ('noGo' in p || s === side)
           // Learning mode: only the name of the point of sail the boat is on.
-          if (learning && !on) return null
+          if (learning && !on && !reveal.includes(p.name)) return null
           return (
             <text
               key={`label-${p.name}-${s}`}

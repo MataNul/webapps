@@ -386,3 +386,13 @@ round, so panels, text and borders follow without separate dark classes.
     to close-hauled) → turn the wind yourself 45° → challenge: the wind goes somewhere new; sail
     close-hauled on starboard tack with laminar flow → done (try Learning mode).
   - `?tut=N` in the URL starts at step N, for trying out a step.
+  - Step 3 keeps the names of the points of sail already visited on the ring (both sides); the
+    next step hides them again.
+  - The challenge is now **sailing blind**: the wind arrow, wind dial and band, the diagram, the
+    heading dot and the air are hidden; the wind goes to a random direction (so the boat sits at
+    a random angle on screen), the boat is put on a random close reach (55–80° off) on starboard
+    tack with the sheet set wrong. Using the sail, telltales and flow box, head up to
+    close-hauled (32–43° off) and trim for laminar flow; everything comes back with the tick.
+  - Debugging: `?debug` (or the Debug button) adds tools to the card: a step picker, restart
+    step, live readings (point of sail, angle off, tack, wind, attack, flow state, sheet) and, on
+    the blind challenge, a "peek" box that shows what's hidden.

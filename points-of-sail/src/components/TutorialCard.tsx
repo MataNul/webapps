@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { TUTORIAL, type TutorialStep } from '../tutorial'
 
 type Props = {
@@ -11,10 +12,12 @@ type Props = {
   onFinish: () => void
   onPushOut: () => void
   className?: string
+  /** Debugging tools, shown under the card. */
+  debug?: ReactNode
 }
 
 /** The tutorial's card: where it's up to, what to do, and a tick when it's done. */
-export function TutorialCard({ step, index, ticked, visited, onNext, onBack, onSkip, onFinish, onPushOut, className = '' }: Props) {
+export function TutorialCard({ step, index, ticked, visited, onNext, onBack, onSkip, onFinish, onPushOut, className = '', debug }: Props) {
   const total = TUTORIAL.length
   const act = step.button?.action
   return (
@@ -71,6 +74,7 @@ export function TutorialCard({ step, index, ticked, visited, onNext, onBack, onS
           </button>
         )}
       </div>
+      {debug}
     </div>
   )
 }
