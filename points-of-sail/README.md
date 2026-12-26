@@ -251,4 +251,6 @@ round, so panels, text and borders follow without separate dark classes.
 - With Forces on, **thrust** (the sail's force along the boat's track) is always drawn ahead of
   the bow in green, against the **drag** behind the stern: equal at a steady speed, thrust bigger
   while the boat speeds up. The readout gives both numbers under the force sum.
+- The board and hull's total force (board lift + drag) is labelled **resistance force**, to keep it
+  apart from the **water flow** (the dashed lines at the leeway angle).
 

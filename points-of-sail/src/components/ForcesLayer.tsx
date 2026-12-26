@@ -165,7 +165,7 @@ export function ForcesLayer({
       {arrow(clr, lift, WATER, 1.2, 'lift', '4 3')}
       {arrow(clr, water, WATER, 2.6, 'board')}
       {label(clr, lift, 'board lift', WATER, 'll')}
-      {label(clr, water, 'water force', WATER, 'lw')}
+      {label(clr, water, 'resistance force', WATER, 'lw')}
       {label(clr, drag, 'drag', WATER, 'lg')}
       {/* Thrust: the sail's force along the track, from the bow; against it the drag, from the stern */}
       {arrow(thrustFrom, thrustV, NET, 3, 'thrust')}
