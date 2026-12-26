@@ -275,4 +275,9 @@ round, so panels, text and borders follow without separate dark classes.
   broad reach (about 7.2 kn) and a little slower dead downwind (5.8 kn), like a real dinghy's
   polar; the best upwind VMG is now well below the downwind one. (Planing isn't modelled, so the
   peak sits nearer a beam reach than a real planing dinghy's.)
+- **Planing**: above 0.45 of the wind speed (about 5.4 kn in 12 kn of wind) the hull lifts onto
+  its bow wave and its drag only grows gently (`hullDrag` / `speedFromDrive` in `sailing.ts`), so
+  a little more drive buys a lot more speed; a "planing" badge shows in the readout. Reaching the
+  boat now planes at about 8–8.6 kn, while close-hauled it stays in the water at about 4.6 kn and
+  dead downwind about 6 kn.
 

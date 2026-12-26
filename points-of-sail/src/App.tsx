@@ -30,6 +30,7 @@ import {
   flowState,
   APPARENT_MAX,
   apparentAngle,
+  PLANE_SPEED,
   apparentWind,
   offWind,
   pointOfSail,
@@ -746,6 +747,9 @@ export default function App() {
               </span>
             ) : (
               <>in {WIND_KNOTS} kn of wind</>
+            )}
+            {pose.boatV > PLANE_SPEED && (
+              <span className="ml-1 rounded bg-neutral-900 px-1 py-px text-[10px] font-semibold text-white">planing</span>
             )}
           </div>
           <div className="text-xs text-neutral-600">

@@ -47,13 +47,32 @@ export function sailCoefficients(attack: number): { lift: number; drag: number }
   return { lift: Math.max(0, 1.1 * Math.sin(2 * a)), drag: 0.1 + 1.2 * Math.sin(a) ** 2 }
 }
 
+/** Planing: above this speed (share of the wind speed) the hull lifts onto the water. */
+export const PLANE_SPEED = 0.45
+/** How fast the drag grows with speed once planing (far gentler than the speed² below it). */
+export const PLANE_SLOPE = 2
+const PLANE_DRAG = (PLANE_SPEED / 0.526) ** 2
+
 /**
- * Boat speed (share of the wind speed) the forward drive can hold against the water: speed
- * grows with the square root of the drive, scaled so a well-trimmed beam reach makes about 0.6.
+ * The hull's drag at a speed (share of the wind speed). In the water (displacement) it grows with
+ * speed², steeply; once the boat is fast enough to plane, the hull rides up on its bow wave and
+ * the drag only grows gently, so a little more drive buys a lot more speed.
  */
-export const speedFromDrive = (drive: number) =>
-  // A backed sail drives the boat astern, slowly.
-  drive >= 0 ? Math.min(1, 0.526 * Math.sqrt(drive)) : Math.max(-0.1, -0.526 * Math.sqrt(-drive))
+export const hullDrag = (v: number) => {
+  const s = Math.abs(v)
+  return s <= PLANE_SPEED ? (s / 0.526) ** 2 : PLANE_DRAG + PLANE_SLOPE * (s - PLANE_SPEED)
+}
+
+/**
+ * Boat speed (share of the wind speed) the forward drive can hold against the hull's drag (the
+ * inverse of hullDrag): the square root of the drive in the water, then much faster once planing.
+ */
+export const speedFromDrive = (drive: number) => {
+  // A backed sail drives the boat astern, slowly (no planing backwards).
+  if (drive < 0) return Math.max(-0.1, -0.526 * Math.sqrt(-drive))
+  const v = drive <= PLANE_DRAG ? 0.526 * Math.sqrt(drive) : PLANE_SPEED + (drive - PLANE_DRAG) / PLANE_SLOPE
+  return Math.min(1, v)
+}
 
 /** Wind speed (knots) the readout assumes, to show the boat speed in knots. */
 export const WIND_KNOTS = 12
