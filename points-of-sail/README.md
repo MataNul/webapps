@@ -335,4 +335,10 @@ round, so panels, text and borders follow without separate dark classes.
   **Show** (Physics, Helm, Chord). Off only stops drawing the air: the telltales still read it.
   Polar and the rest stay in the options panel. On a phone the force sum moves into the panel, so
   it doesn't cover the diagram.
+- **Quick toggle icons**: each toggle has an icon (Lines, Windy, CFD, Off; Physics, Helm, Chord,
+  Compass), with its name beside it in landscape and on big screens. On a phone in landscape
+  they're icons only, in two columns. **Compass** turns the compass ring on and off.
+- **Wind dial** at the top right, like the course designer's: the arrow flows downwind, with
+  "Wind E 090°" under it. Drag round it (5° steps) or use the arrow keys on it to turn the wind.
+  The polar sits under it.
 

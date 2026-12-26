@@ -11,6 +11,8 @@ import { ChordLayer } from './components/ChordLayer'
 import { ForceSum } from './components/ForceSum'
 import { PolarDiagram } from './components/PolarDiagram'
 import { SceneTurn } from './upright'
+import { QUICK_ICONS, type QuickIcon } from './components/QuickIcons'
+import { WindDial } from './components/WindDial'
 import { potentialSpeed } from './potential'
 import { forceBalance } from './forces'
 import { ForcesLayer } from './components/ForcesLayer'
@@ -190,6 +192,7 @@ export default function App() {
   const [mode, setMode] = useState<'flow' | 'cfd'>('flow')
   // Visualiser off: the air is still worked out (the telltales read it), just not drawn.
   const [showFlow, setShowFlow] = useState(true)
+  const [showCompass, setShowCompass] = useState(true)
   // How the Flow view draws the air: exact streamlines, smoke particles, or traced (the first try).
   const [lineStyle, setLineStyle] = useState<LineStyle>('lines')
   const lineStyleRef = useRef<LineStyle | 'none'>(lineStyle)
@@ -794,11 +797,18 @@ export default function App() {
     }
   }
   const quickBtn = (on: boolean) =>
-    `rounded-md border px-2 py-1 text-left font-medium whitespace-nowrap ${on ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 bg-white hover:bg-neutral-100'}`
+    `flex items-center gap-1.5 rounded-md border p-1.5 text-left font-medium whitespace-nowrap landscape:pr-2.5 ${on ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100'}`
+  // An icon, with its name beside it where there is room (landscape and big screens; a tooltip on a phone).
+  const quickLabel = (icon: QuickIcon, label: string) => (
+    <>
+      {QUICK_ICONS[icon]}
+      <span className="hidden landscape:inline wide:inline short:hidden">{label}</span>
+    </>
+  )
   const quick = (
-    <div className="absolute bottom-2 left-2 z-10 flex flex-col gap-1.5 rounded-md bg-white/85 p-1.5 text-xs shadow-sm">
+    <div className="absolute bottom-2 left-2 z-10 flex flex-col gap-1.5 rounded-md bg-white/85 p-1.5 text-xs shadow-sm short:flex-row short:items-end">
       <div className="flex gap-1 landscape:flex-col" role="group" aria-label="Visualiser">
-        <span className="self-center text-[10px] font-semibold tracking-wider text-neutral-500 uppercase landscape:self-start">Air</span>
+        <span className="self-center text-[10px] font-semibold tracking-wider text-neutral-500 uppercase landscape:self-start short:hidden">Air</span>
         {(
           [
             ['lines', 'Lines', 'Streamlines: the paths the air takes round the sail'],
@@ -809,21 +819,24 @@ export default function App() {
         )
           .filter(([v]) => v !== 'cfd' || cfdOk)
           .map(([v, label, title]) => (
-            <button key={v} type="button" aria-pressed={visual === v} title={title} onClick={() => setVisual(v)} className={quickBtn(visual === v)}>
-              {label}
+            <button key={v} type="button" aria-pressed={visual === v} aria-label={label} title={`${label}: ${title}`} onClick={() => setVisual(v)} className={quickBtn(visual === v)}>
+              {quickLabel(v, label)}
             </button>
           ))}
       </div>
       <div className="flex gap-1 landscape:flex-col" role="group" aria-label="Overlays">
-        <span className="self-center text-[10px] font-semibold tracking-wider text-neutral-500 uppercase landscape:self-start">Show</span>
-        <button type="button" onClick={() => setShowForces((v) => !v)} aria-pressed={showForces} title="Physics: the sail's and the daggerboard's forces, leeway, thrust and drag" className={quickBtn(showForces)}>
-          Physics
+        <span className="self-center text-[10px] font-semibold tracking-wider text-neutral-500 uppercase landscape:self-start short:hidden">Show</span>
+        <button type="button" onClick={() => setShowForces((v) => !v)} aria-pressed={showForces} title="Physics: the sail's and the daggerboard's forces, leeway, thrust and drag" aria-label="Physics" className={quickBtn(showForces)}>
+          {quickLabel('physics', 'Physics')}
         </button>
-        <button type="button" onClick={() => setShowHelm((v) => !v)} aria-pressed={showHelm} title="Helm: the sail's turning moment on the boat (weather or lee helm)" className={quickBtn(showHelm)}>
-          Helm
+        <button type="button" onClick={() => setShowHelm((v) => !v)} aria-pressed={showHelm} title="Helm: the sail's turning moment on the boat (weather or lee helm)" aria-label="Helm" className={quickBtn(showHelm)}>
+          {quickLabel('helm', 'Helm')}
         </button>
-        <button type="button" onClick={() => setShowChord((v) => !v)} aria-pressed={showChord} title="Chord: the sail's chord line and the apparent wind; the angle between them is the angle of attack" className={quickBtn(showChord)}>
-          Chord
+        <button type="button" onClick={() => setShowChord((v) => !v)} aria-pressed={showChord} title="Chord: the sail's chord line and the apparent wind; the angle between them is the angle of attack" aria-label="Chord" className={quickBtn(showChord)}>
+          {quickLabel('chord', 'Chord')}
+        </button>
+        <button type="button" onClick={() => setShowCompass((v) => !v)} aria-pressed={showCompass} aria-label="Compass" title="Compass: N E S W round the diagram, and the boat's heading" className={quickBtn(showCompass)}>
+          {quickLabel('compass', 'Compass')}
         </button>
       </div>
     </div>
@@ -1020,6 +1033,7 @@ export default function App() {
             </g>
             {/* The compass: fixed on screen, north up. Ticks every 10°, numbers every 30°, the
                 cardinal points in bold, and the boat's heading marked. */}
+            {showCompass && (
             <g pointerEvents="none">
               {Array.from({ length: 36 }, (_, i) => i * 10).map((d) => {
                 const t = (d * Math.PI) / 180
@@ -1073,6 +1087,7 @@ export default function App() {
                 )
               })()}
             </g>
+            )}
             {/* The whole scene turned to the wind. */}
             <g transform={`rotate(${wind})`}>
             <Dinghy pose={pose} onGrab={onGrab} layer="hull" />
@@ -1187,8 +1202,10 @@ export default function App() {
             )}
           </div>
 
-          {short && (
-            <div className="absolute top-2 right-2 z-10 flex items-center gap-1.5 rounded-md bg-white/85 p-1 text-xs shadow-sm empty:hidden">
+          {/* Top right: full screen (on a short screen), the wind dial, then the polar. */}
+          <div className="pointer-events-none absolute top-2 right-2 z-10 flex flex-col items-end gap-2">
+          {short && full.can && (
+            <div className="pointer-events-auto flex items-center gap-1.5 rounded-md bg-white/85 p-1 text-xs shadow-sm">
               {full.can && (
                 <button
                   type="button"
@@ -1203,12 +1220,14 @@ export default function App() {
               )}
             </div>
           )}
-          {quick}
+          <WindDial wind={wind} onWind={turnWind} />
           {showPolar && (
-            <div className={`absolute right-2 z-10 origin-top-right scale-75 sm:scale-100 ${short && full.can ? 'top-12' : 'top-2'}`}>
+            <div className="pointer-events-auto origin-top-right scale-75 sm:scale-100">
               <PolarDiagram apparent={apparent} heading={heading} speed={Math.max(0, pose.boatV) * WIND_KNOTS} />
             </div>
           )}
+          </div>
+          {quick}
           {ironsHint && (
             <div className="absolute bottom-2 left-1/2 z-10 flex w-[min(28rem,calc(100%-1rem))] -translate-x-1/2 portrait:top-[4.75rem] portrait:bottom-auto short:w-[min(22rem,calc(100%-1rem))] items-center gap-2 rounded-md bg-white/95 px-3 py-2 text-xs text-neutral-700 shadow">
               <span>
