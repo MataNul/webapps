@@ -13,6 +13,17 @@ export function telltaleState(attack: number, luffing: boolean) {
   }
 }
 
+/**
+ * How hard the windward yarn is pushed off the sail (0..1) when under-sheeted: from a slight
+ * ease (about 14° of attack) up to fully lifting at 4°, and fully when luffing. The simple flow
+ * models keep the windward face streaming right down to a luff, so the yarn gets this nudge on
+ * top of the air it reads, the way a real one starts to lift and twitch as the sheet eases.
+ */
+export function windwardLift(attack: number, luffing: boolean) {
+  if (luffing) return 1
+  return Math.max(0, Math.min(1, (14 - attack) / 10))
+}
+
 /** Advice for the readout from the telltales. */
 export function telltaleAdvice(attack: number, luffing: boolean, boomSide: number): string {
   const { lift, stall } = telltaleState(attack, luffing)

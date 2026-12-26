@@ -363,3 +363,7 @@ round, so panels, text and borders follow without separate dark classes.
   If CFD stops now, the reason shows under the quick toggles, including a GPU context reset.)
 
 - **Heading marker**: the dot on the ring is now small and black, so it isn't mistaken for the red crew dot.
+- **Windward telltale when under-sheeted**: on top of the air it reads, the windward yarn gets a nudge
+  off the sail as the sheet eases (`windwardLift`: from about 14° of attack, fully lifting by 4°):
+  it lifts toward the luff and twitches, more the further you ease. The flow models keep that
+  face streaming right down to a luff, so without it the yarn barely moved.

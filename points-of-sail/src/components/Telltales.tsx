@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { sailCurve, sailShape, type Point } from '../sail'
-import { TELLTALE, telltaleState } from '../telltale'
+import { TELLTALE, telltaleState, windwardLift } from '../telltale'
 import { COLORS } from '../theme'
 
 /** How far along the sail (luff to leech) the pair of telltales is stuck on. */
@@ -36,6 +36,8 @@ function trace({ boom, boomSide, flutter, wave, draft, attack, luffing, heading,
   let nrm = { x: -tan.y, y: tan.x }
   if (nrm.x * leeward.x + nrm.y * leeward.y < 0) nrm = { x: -nrm.x, y: -nrm.y }
   const { lift, stall } = telltaleState(attack, luffing)
+  // The windward yarn's nudge off the sail when under-sheeted (see windwardLift).
+  const push = Math.sqrt(windwardLift(attack, luffing))
   const rad = (heading * Math.PI) / 180
   const cos = Math.cos(rad)
   const sin = Math.sin(rad)
@@ -71,6 +73,12 @@ function trace({ boom, boomSide, flutter, wave, draft, attack, luffing, heading,
         const slack = Math.max(0, Math.min(1, 1 - r / 0.55))
         ang = flowAng + (1.5 + (side > 0 ? 70 : 6) * slack) * wave * f
       }
+      // Under-sheeted: the windward yarn lifts off the sail toward the luff and twitches, more the
+      // further the sheet is eased.
+      if (side < 0 && push > 0) {
+        const target = push * 120 + (10 + 50 * push) * wave * f
+        ang += (target - ang) * push
+      }
       // Ease toward the new angle so read-back steps don't make it twitch.
       const last = prev[i]
       if (last !== undefined) {
@@ -92,7 +100,7 @@ function trace({ boom, boomSide, flutter, wave, draft, attack, luffing, heading,
   // when over-sheeted.
   // Each yarn keeps its own face of the sail (and its colour): index 0 port, 1 starboard.
   const leeIsStarboard = boomSide >= 0
-  const windward = tail(leeIsStarboard ? 0 : 1, -1, lift * 75, 1 + lift * 45, 9 + lift * 10, LENGTH, 0)
+  const windward = tail(leeIsStarboard ? 0 : 1, -1, lift * 75, 1 + lift * 45, 9 + Math.max(lift, push) * 10, LENGTH, 0)
   const lee = tail(leeIsStarboard ? 1 : 0, 1, stall * 120, 1 + stall * 40, 7 - stall * 3, LENGTH, 1.7)
 
   // Which face of the sail is leeward: the starboard face when the boom is out to starboard.
