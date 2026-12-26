@@ -256,4 +256,14 @@ round, so panels, text and borders follow without separate dark classes.
 - Backing the main is slowed down so it can be watched: sternway builds over about 4 s, and a
   backed main turns the boat at 30% of the rate it used to. From in irons the bow takes about
   9 s to swing out to 55° off the wind, reaching about 1 kn astern.
+- The readout gives the **max speed** for the heading: the speed the boat would settle at with
+  perfect trim (`potential.ts`: the same sail coefficients, apparent wind and speed model,
+  searched over the angle of attack and iterated until speed and apparent wind agree).
+- **Polar** shows the polar diagram: that best speed at every angle off the true wind, both tacks,
+  wind from the top, rings every 2 kn. Dashed green tangents mark the best VMG (speed made good
+  straight up or down wind, speed × cos angle) upwind and downwind, and the red dot is the boat
+  now, with its own VMG. It follows the Apparent slider.
+- The hull is a single-handed dinghy plan: a fine, nearly straight-sided bow, the widest point a
+  little aft of halfway, and a wide transom with chamfered corners; the cockpit a long well aft
+  of the mast.
 

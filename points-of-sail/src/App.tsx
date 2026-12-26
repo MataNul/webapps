@@ -10,6 +10,8 @@ import { WindyLayer } from './components/WindyLayer'
 import { Sternway, type SternwayStyle } from './components/Sternway'
 import { ChordLayer } from './components/ChordLayer'
 import { ForceSum } from './components/ForceSum'
+import { PolarDiagram } from './components/PolarDiagram'
+import { potentialSpeed } from './potential'
 import { forceBalance } from './forces'
 import { ForcesLayer } from './components/ForcesLayer'
 import { HelmLayer } from './components/HelmLayer'
@@ -135,6 +137,7 @@ export default function App() {
   const [showHelm, setShowHelm] = useState(false)
   const [showChord, setShowChord] = useState(false)
   const [showForces, setShowForces] = useState(false)
+  const [showPolar, setShowPolar] = useState(false)
   const [ironsHint, setIronsHint] = useState(false)
   // Theme: remembered, else the system setting.
   const [dark, setDark] = useState(() => {
@@ -611,6 +614,8 @@ export default function App() {
   }, [])
 
   const stream = useMemo(() => apparentWind(heading, pose.feel), [heading, pose.feel])
+  // The best speed this heading allows with perfect trim (rounded heading, so it's cheap).
+  const maxSpeed = useMemo(() => potentialSpeed(Math.round(heading), apparent), [heading, apparent])
   // The CFD sail: steady (flat while luffing), from the drawn boom angle.
   // (A little shallower in the tunnel: at its Reynolds number the full drawn camber would peel
   // off at the leech even at the right trim.)
@@ -744,6 +749,10 @@ export default function App() {
               <>in {WIND_KNOTS} kn of wind</>
             )}
           </div>
+          <div className="text-xs text-neutral-600">
+            Max ≈ <span className="font-semibold tabular-nums text-neutral-800">{(maxSpeed.v * WIND_KNOTS).toFixed(1)} kn</span>{' '}
+            <span title={`The best speed this heading allows, trimmed to ${maxSpeed.attack}° of attack`}>(best trim)</span>
+          </div>
           <div className="mt-1.5 border-t border-neutral-200 pt-1.5 text-xs">
             <span className="font-semibold" style={{ color: flow.state === 'attached' ? COLORS.ink : COLORS.course }}>
               {FLOW_TEXT[flow.state].name}
@@ -784,6 +793,11 @@ export default function App() {
           </div>
         </div>
 
+        {showPolar && (
+          <div className="absolute top-3 right-3 z-10 hidden md:block">
+            <PolarDiagram apparent={apparent} heading={heading} speed={Math.max(0, pose.boatV) * WIND_KNOTS} />
+          </div>
+        )}
         {ironsHint && (
           <div className="absolute top-3 left-1/2 z-10 flex max-w-[90%] -translate-x-1/2 items-center gap-2 rounded-md bg-white/95 px-3 py-2 text-xs text-neutral-700 shadow md:top-auto md:bottom-28">
             <span>
@@ -925,6 +939,15 @@ export default function App() {
               className={`rounded-md border px-2 py-1 font-medium ${showForces ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`}
             >
               Forces
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPolar((v) => !v)}
+              aria-pressed={showPolar}
+              title="Polar diagram: the best speed at every angle off the wind, and the best VMG angles"
+              className={`rounded-md border px-2 py-1 font-medium ${showPolar ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300 hover:bg-neutral-100'}`}
+            >
+              Polar
             </button>
             <button
               type="button"

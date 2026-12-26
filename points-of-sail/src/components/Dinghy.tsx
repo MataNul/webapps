@@ -4,10 +4,13 @@ import { COLORS } from '../theme'
 /** Boat units: bow at y = -100, transom at y = +100 (bow up), starboard to the right (+x). */
 export const HULL_LENGTH = 200
 
+// Plan view of a single-handed dinghy: a fine, nearly straight-sided bow, the widest point a
+// little aft of halfway, sides running almost straight aft to a wide transom with small
+// chamfered corners.
 const HULL =
-  'M 0 -100 C 24 -80 38 -40 38 10 C 38 50 34 80 32 100 L -32 100 C -34 80 -38 50 -38 10 C -38 -40 -24 -80 0 -100 Z'
-const COCKPIT =
-  'M 0 -30 C 14 -30 28 -18 30 10 C 31 46 29 74 27 92 L -27 92 C -29 74 -31 46 -30 10 C -28 -18 -14 -30 0 -30 Z'
+  'M 0 -100 C 10 -86 27 -52 34 -14 C 38 10 38 36 35 66 C 34 80 32 90 31 95 L 28 100 L -28 100 L -31 95 C -32 90 -34 80 -35 66 C -38 36 -38 10 -34 -14 C -27 -52 -10 -86 0 -100 Z'
+// The cockpit: a long rounded well aft of the mast.
+const COCKPIT = 'M -12 -6 L 12 -6 Q 17 -6 17 0 L 17 66 Q 17 72 11 72 L -11 72 Q -17 72 -17 66 L -17 0 Q -17 -6 -12 -6 Z'
 
 export type DinghyPose = {
   /** Degrees clockwise from north. */
