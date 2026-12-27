@@ -582,9 +582,10 @@ export default function App() {
               ? { luff: pts[0], leech: pts[SAIL_PANELS], dir: a, reach: 300, from: sepFrom }
               : null,
           )
-          // Wind shadow: the dead, turbulent air behind any stalled sail (over-sheeted or downwind).
+          // Wind shadow: the dead, turbulent air behind any stalled sail (over-sheeted or downwind),
+          // or a backed one (pushed out, the wind on its wrong side: the flow can't follow it).
           let wake: Wake | null = null
-          if (state === 'stalled') {
+          if (state === 'stalled' || state === 'backed') {
             const luff = pts[0]
             const leech = pts[SAIL_PANELS]
             const reach = 260
@@ -598,7 +599,8 @@ export default function App() {
             const l2 = far(luff, -spread)
             const e2 = far(leech, spread)
             const mid = { x: (luff.x + leech.x) / 2, y: (luff.y + leech.y) / 2 }
-            const ctrl = sailPoints(s.boom, 14, h, 2, s.boomSide)[1]
+            // (A backed sail bellies the other way.)
+            const ctrl = sailPoints(s.boom, state === 'backed' ? -14 : 14, h, 2, s.boomSide)[1]
             wake = {
               d: `M ${luff.x} ${luff.y} Q ${ctrl.x} ${ctrl.y} ${leech.x} ${leech.y} L ${e2.x} ${e2.y} L ${l2.x} ${l2.y} Z`,
               from: mid,
@@ -871,7 +873,7 @@ export default function App() {
   // out at the top and in at the bottom: pull it down to sheet in.
   const sheetControl = (
     <div
-      className={`absolute right-2 bottom-2 z-10 flex w-[4.5rem] flex-col items-center gap-1 rounded-lg border border-neutral-200 bg-white/90 px-1.5 py-2 text-xs text-neutral-600 shadow-md ${tut.allow.sheet ? '' : 'opacity-60'}`}
+      className={`absolute right-2 bottom-2 z-10 flex w-[5rem] flex-col items-center gap-1 rounded-lg border border-neutral-200 bg-white/90 px-1.5 py-2 text-xs text-neutral-600 shadow-md ${tut.allow.sheet ? '' : 'opacity-60'}`}
     >
       <span className="font-semibold tracking-wider text-neutral-800 uppercase">Sheet</span>
       <span className="text-[11px] text-neutral-500">out</span>
@@ -898,6 +900,22 @@ export default function App() {
         className={`${tog(sheet === null)} w-full px-1 disabled:opacity-40 ${focus === 'best' ? 'tut-focus' : ''}`}
       >
         Best
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          // Push the boom out by hand: it stays at the sheet setting even where the wind would
+          // swing it in, so the sail backs (well out, so it does).
+          const on = !pushOut
+          setPushOut(on)
+          if (on) setSheet((v) => Math.max(v ?? 0, 60))
+        }}
+        disabled={!tut.allow.sheet}
+        aria-pressed={pushOut}
+        title="Push the boom out by hand to back the sail (out of irons, or to slow down)"
+        className={`${tog(pushOut)} w-full px-1 whitespace-nowrap disabled:opacity-40`}
+      >
+        Push out
       </button>
     </div>
   )
@@ -1009,9 +1027,6 @@ export default function App() {
       <section className="flex flex-col gap-1.5">
         <h2 className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Boat</h2>
         <div className="flex flex-wrap gap-1.5">
-          <button type="button" onClick={() => setPushOut((v) => !v)} aria-pressed={pushOut} title="Push the boom out by hand: it stays at the sheet setting even where the wind would swing it in" className={tog(pushOut)}>
-            Push out
-          </button>
           <button
             type="button"
             onClick={() => (gybeRef.current = true)}

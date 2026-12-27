@@ -413,3 +413,7 @@ round, so panels, text and borders follow without separate dark classes.
   with its percentage and Best trim, instead of a setting in the side panel / bottom bar. On a
   phone the bottom bar now just opens the options; on its side the slider column is gone. In
   portrait the tutorial card leaves room for it.
+- **Backed sail wind shadow**: pushed out with the wind on its wrong side, the sail now shows the
+  red wind shadow of dead, turbulent air behind it (as a stalled sail does).
+- **Push out on the sheet control**: the Push out toggle moved from the options' Boat section to
+  the in-view sheet control, under Best (turning it on eases the sheet to at least 60%).
