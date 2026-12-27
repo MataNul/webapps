@@ -429,3 +429,7 @@ round, so panels, text and borders follow without separate dark classes.
   not steering; grabbing the boat cancels it; off during the tutorial.
 - Tutorial step 12 (lift) starts from a course that fits it: 45° off on the same tack, best trim,
   so the lift frees the boat and there's room to head up.
+- **Lighter sheet control**: the in-view sheet card is now see-through (no border or shadow, a
+  faint backing), narrower and shorter, with its own slider: a thin line, the hauled-in length a
+  little darker, and a small thumb (tap or drag anywhere on it). Best and Push out are compact
+  pills. In portrait it now sits mostly below the ring.

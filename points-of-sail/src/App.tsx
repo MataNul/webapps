@@ -917,33 +917,62 @@ export default function App() {
 
   // The mainsheet: a control in the view (bottom right), not a setting in the panel. Vertical,
   // out at the top and in at the bottom: pull it down to sheet in.
+  // The sheet slider's track, for turning a pointer position into a setting.
+  const sheetTrack = useRef<HTMLDivElement>(null)
+  const sheetFrom = (e: React.PointerEvent) => {
+    const r = sheetTrack.current!.getBoundingClientRect()
+    // Out at the top, in at the bottom.
+    setSheet(Math.round(Math.max(0, Math.min(1, (r.bottom - e.clientY) / r.height)) * 100))
+  }
+  const sheetLocked = !tut.allow.sheet
+  // The mainsheet: a light control in the view (bottom right), not a setting in the panel, kept
+  // see-through so the diagram shows behind it. Vertical, out at the top and in at the bottom:
+  // pull it down to sheet in.
+  const sheetBtn = (on: boolean) =>
+    `w-full rounded-md border px-1 py-0.5 text-[11px] font-medium whitespace-nowrap disabled:opacity-40 ${on ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-300/80 bg-white/60 hover:bg-white'}`
   const sheetControl = (
     <div
-      className={`absolute right-2 bottom-2 z-10 flex w-[5rem] flex-col items-center gap-1 rounded-lg border border-neutral-200 bg-white/90 px-1.5 py-2 text-xs text-neutral-600 shadow-md ${tut.allow.sheet ? '' : 'opacity-60'}`}
+      className={`absolute right-2 bottom-2 z-10 flex w-16 flex-col items-center gap-1 rounded-lg bg-white/35 px-1 py-1.5 text-[11px] text-neutral-600 ${sheetLocked ? 'opacity-60' : ''}`}
     >
-      <span className="font-semibold tracking-wider text-neutral-800 uppercase">Sheet</span>
-      <span className="text-[11px] text-neutral-500">out</span>
-      <input
-        type="range"
-        min={0}
-        max={100}
-        step={1}
-        value={pct}
-        onChange={(e) => setSheet(Number(e.target.value))}
-        disabled={!tut.allow.sheet}
-        className={`h-36 w-8 cursor-ns-resize accent-neutral-900 disabled:cursor-not-allowed short:h-24 wide:h-44 ${focus === 'sheet' ? 'tut-focus' : ''}`}
-        style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
+      <span className="text-[10px] font-semibold tracking-wider text-neutral-800 uppercase">Sheet</span>
+      <span className="text-[10px] leading-none text-neutral-500">out</span>
+      <div
+        ref={sheetTrack}
+        role="slider"
+        tabIndex={0}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-disabled={sheetLocked}
+        aria-orientation="vertical"
         aria-label="Mainsheet: how far out it lets the boom go, 0 to 100% (down sheets in)"
-      />
-      <span className="text-[11px] text-neutral-500">in</span>
+        onPointerDown={(e) => {
+          if (sheetLocked) return
+          e.currentTarget.setPointerCapture(e.pointerId)
+          sheetFrom(e)
+        }}
+        onPointerMove={(e) => {
+          if (!sheetLocked && e.currentTarget.hasPointerCapture(e.pointerId)) sheetFrom(e)
+        }}
+        className={`relative h-28 w-8 touch-none short:h-20 wide:h-40 ${sheetLocked ? 'cursor-not-allowed' : 'cursor-ns-resize'} ${focus === 'sheet' ? 'tut-focus' : ''}`}
+      >
+        {/* A thin line, the sheet's length in (below the thumb) a little darker. */}
+        <span className="absolute inset-y-0 left-1/2 w-[3px] -translate-x-1/2 rounded-full bg-neutral-400/45" />
+        <span className="absolute bottom-0 left-1/2 w-[3px] -translate-x-1/2 rounded-full bg-neutral-800/70" style={{ top: `${100 - pct}%` }} />
+        <span
+          className="absolute left-1/2 h-4 w-4 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-white bg-neutral-900 shadow"
+          style={{ bottom: `${pct}%` }}
+        />
+      </div>
+      <span className="text-[10px] leading-none text-neutral-500">in</span>
       <span className="font-medium tabular-nums text-neutral-800">{pct}%</span>
       <button
         type="button"
         onClick={() => setSheet(null)}
-        disabled={!tut.allow.sheet || !!tut.step?.noBest}
+        disabled={sheetLocked || !!tut.step?.noBest}
         aria-pressed={sheet === null}
         title="Best trim: the sheet follows the wind for you"
-        className={`${tog(sheet === null)} w-full px-1 disabled:opacity-40 ${focus === 'best' ? 'tut-focus' : ''}`}
+        className={`${sheetBtn(sheet === null)} ${focus === 'best' ? 'tut-focus' : ''}`}
       >
         Best
       </button>
@@ -956,10 +985,10 @@ export default function App() {
           setPushOut(on)
           if (on) setSheet((v) => Math.max(v ?? 0, 60))
         }}
-        disabled={!tut.allow.sheet}
+        disabled={sheetLocked}
         aria-pressed={pushOut}
         title="Push the boom out by hand to back the sail (out of irons, or to slow down)"
-        className={`${tog(pushOut)} w-full px-1 whitespace-nowrap disabled:opacity-40`}
+        className={sheetBtn(pushOut)}
       >
         Push out
       </button>
@@ -1470,7 +1499,7 @@ export default function App() {
           {!tut.active && quick}
           {sheetControl}
           {tutorialCard && !short && (
-            <div className="absolute bottom-2 left-1/2 z-20 w-[min(26rem,calc(100%-1rem))] -translate-x-1/2 portrait:left-2 portrait:w-[min(26rem,calc(100%-6.5rem))] portrait:translate-x-0">{tutorialCard}</div>
+            <div className="absolute bottom-2 left-1/2 z-20 w-[min(26rem,calc(100%-1rem))] -translate-x-1/2 portrait:left-2 portrait:w-[min(26rem,calc(100%-5.5rem))] portrait:translate-x-0">{tutorialCard}</div>
           )}
           {ironsHint && !learning && !tut.active && (
             <div className="absolute bottom-2 left-1/2 z-10 flex w-[min(28rem,calc(100%-1rem))] -translate-x-1/2 portrait:top-[4.75rem] portrait:bottom-auto short:w-[min(22rem,calc(100%-1rem))] items-center gap-2 rounded-md bg-white/95 px-3 py-2 text-xs text-neutral-700 shadow">
