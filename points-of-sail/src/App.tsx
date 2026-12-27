@@ -92,6 +92,9 @@ const MAX_BOOM = 95
  * quarter, as on a real dinghy: hard in close-hauled is good trim, not a stall.
  */
 const MIN_BOOM = 8
+/** Auto-tack: into the no-sail zone (degrees off the wind), and the close-hauled course it tacks onto. */
+const NO_GO = 35
+const TACK_TO = 38
 /** Streamlines refresh at this rate, on their own clock, not every animation frame. */
 const FLOW_REFRESH = 1 / 8
 /** How far out (degrees) the mainsheet lets the boom go: from a 0..100% setting, or the best trim. */
@@ -284,6 +287,16 @@ export default function App() {
   const [apparentSetting, setApparent] = useState(0.6)
   // True wind only: the sail feels the true wind alone, whatever the Apparent slider says.
   const [trueOnly, setTrueOnly] = useState(false)
+  // Auto-tack: when turning the wind pushes the boat into the no-sail zone, it tacks by itself
+  // onto close-hauled on the other tack. Off by default.
+  const [autoTack, setAutoTack] = useState(false)
+  const autoTackRef = useRef(autoTack)
+  useEffect(() => {
+    autoTackRef.current = autoTack
+  }, [autoTack])
+  // A tack under way (auto-tack): which side the wind was on when it started.
+  const tackRef = useRef<{ side: number } | null>(null)
+  const tutActiveRef = useRef(false)
   const apparent = trueOnly ? 0 : apparentSetting
   const apparentRef = useRef(apparent)
   useEffect(() => {
@@ -506,12 +519,12 @@ export default function App() {
         s.hold = Math.max(-30, Math.min(30, (hold / (RUDDER_POWER * 0.36)) * 15))
       }
       s.holdM = hold
-      if (grab.current) s.yaw = 0
+      if (grab.current || tackRef.current) s.yaw = 0
       // Sailing (not backing the main), the hull and daggerboard damp the sail's turning: a boat
       // sheeting in from rest only luffs up a little, without needing a hard rudder.
       else s.yaw += ((moment + hold) * (pushRef.current ? YAW_GAIN * BACKED_YAW : YAW_GAIN * 0.3) - s.yaw * YAW_DAMP) * dt
       s.drift = 0
-      if (Math.abs(s.yaw) > 0.05 && !grab.current) {
+      if (Math.abs(s.yaw) > 0.05 && !grab.current && !tackRef.current) {
         s.drift = s.yaw * dt
         const n = wrap(h + s.drift)
         headingRef.current = n
@@ -674,7 +687,39 @@ export default function App() {
     const delta = wrap(n - windRef.current)
     windRef.current = n
     setWind(n)
-    turnTo(headingRef.current - delta)
+    const was = wrap(headingRef.current)
+    turnTo(was - delta)
+    // Headed into the no-sail zone by the wind (not the tutorial's lessons): tack.
+    const now = wrap(headingRef.current)
+    if (autoTackRef.current && !tutActiveRef.current && !tackRef.current && !grab.current && Math.abs(was) >= NO_GO && Math.abs(now) < NO_GO && Math.sign(now || was) === Math.sign(was)) {
+      startTack(Math.sign(was))
+    }
+  }
+
+  /** Tack (turn the bow through the wind) from the side `side` to close-hauled on the other. */
+  const startTack = (side: number) => {
+    tackRef.current = { side }
+    setFlash({ text: 'Tack!', key: performance.now() })
+    let last = performance.now()
+    const tick = (t: number) => {
+      const dt = Math.min(0.05, (t - last) / 1000)
+      last = t
+      if (!tackRef.current || grab.current) {
+        tackRef.current = null
+        return
+      }
+      // Heading measured toward the new tack: from about -35 (old side) up to TACK_TO.
+      const along = -side * wrap(headingRef.current)
+      if (along >= TACK_TO) {
+        tackRef.current = null
+        return
+      }
+      // Quick through the wind, easing onto the new course.
+      const rate = Math.max(20, Math.min(70, (TACK_TO - along) * 3))
+      turnTo(headingRef.current - side * Math.min(rate * dt, TACK_TO - along))
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
   }
 
   /** Bearing (degrees clockwise from up, on screen) of a pointer from the centre of the diagram. */
@@ -811,7 +856,8 @@ export default function App() {
   )
   useEffect(() => {
     allowRef.current = tut.allow
-  }, [tut.allow])
+    tutActiveRef.current = tut.active
+  }, [tut.allow, tut.active])
   const focus = tut.ticked ? null : (tut.step?.focus ?? null)
   // Sailing blind (the tutorial's challenge): no wind, diagram or air until it's done.
   const blind = !!tut.step?.blind && !tut.ticked && !peek
@@ -1050,6 +1096,15 @@ export default function App() {
             className={tog(trueOnly)}
           >
             True wind only
+          </button>
+          <button
+            type="button"
+            onClick={() => setAutoTack((v) => !v)}
+            aria-pressed={autoTack}
+            title="Auto-tack: when turning the wind heads the boat into the no-sail zone, it tacks onto close-hauled on the other tack"
+            className={tog(autoTack)}
+          >
+            Auto-tack
           </button>
         </div>
         <label

@@ -206,6 +206,11 @@ export const TUTORIAL: TutorialStep[] = [
     allow: BOTH,
     enter: (s, act, m) => {
       m.start = sideOf(s.heading)
+      // Start from a course that fits the step: just below close-hauled on the same tack, trimmed;
+      // the lift then frees the boat onto a reach and there's room to head up.
+      act.pushOut(false)
+      act.setHeading(m.start * 45)
+      act.setSheet(null)
       setTimeout(() => act.shiftWind(-m.start * 30), 600)
       setTimeout(() => (m.shifted = true), 2300)
     },

@@ -423,3 +423,9 @@ round, so panels, text and borders follow without separate dark classes.
   Best trim locked (`noBest`): it has to be trimmed by hand.
 - Finishing or skipping the tutorial turns the wind back to from the north, so the diagram sits
   upright again.
+- **Auto-tack** (optional, options → Wind, off by default): when turning the wind heads the boat
+  into the no-sail zone (under 35° off), it tacks by itself: a "Tack!" flash, the bow swings
+  through the wind and settles close-hauled (38° off) on the other tack. Only for wind changes,
+  not steering; grabbing the boat cancels it; off during the tutorial.
+- Tutorial step 12 (lift) starts from a course that fits it: 45° off on the same tack, best trim,
+  so the lift frees the boat and there's room to head up.
