@@ -417,3 +417,7 @@ round, so panels, text and borders follow without separate dark classes.
   red wind shadow of dead, turbulent air behind it (as a stalled sail does).
 - **Push out on the sheet control**: the Push out toggle moved from the options' Boat section to
   the in-view sheet control, under Best (turning it on eases the sheet to at least 60%).
+- Tutorial pacing: every "hold it" is twice as long (2–3 s; 1.6 s for out of irons) and after the
+  ✓ the next step opens 2.1 s later (was 1.1 s).
+- Tutorial step 10 (Steer and trim) starts with the sheet let right out, so the sail luffs, and
+  Best trim locked (`noBest`): it has to be trimmed by hand.

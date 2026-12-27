@@ -894,7 +894,7 @@ export default function App() {
       <button
         type="button"
         onClick={() => setSheet(null)}
-        disabled={!tut.allow.sheet}
+        disabled={!tut.allow.sheet || !!tut.step?.noBest}
         aria-pressed={sheet === null}
         title="Best trim: the sheet follows the wind for you"
         className={`${tog(sheet === null)} w-full px-1 disabled:opacity-40 ${focus === 'best' ? 'tut-focus' : ''}`}

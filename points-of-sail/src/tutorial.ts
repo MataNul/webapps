@@ -54,6 +54,8 @@ export type TutorialStep = {
   button?: { label: string; action: 'next' | 'pushout' | 'finish' }
   /** A checklist of points of sail to visit, ticked off as they're reached (their names stay on the ring once found). */
   checklist?: string[]
+  /** Best trim locked: the sheet has to be set by hand. */
+  noBest?: boolean
   /** Sailing blind: the wind, the diagram and the air are hidden until the step is done. */
   blind?: boolean
 }
@@ -116,7 +118,7 @@ export const TUTORIAL: TutorialStep[] = [
     allow: STEER,
     focus: 'boat',
     done: (s) => s.pos === 'In irons' && offWind(s.heading) < 25,
-    hold: 1.2,
+    hold: 2.4,
   },
   {
     part: 1,
@@ -126,7 +128,7 @@ export const TUTORIAL: TutorialStep[] = [
     focus: 'boat',
     button: { label: 'Push out', action: 'pushout' },
     done: (s) => offWind(s.heading) > 55,
-    hold: 0.8,
+    hold: 1.6,
   },
   {
     part: 1,
@@ -140,7 +142,7 @@ export const TUTORIAL: TutorialStep[] = [
       act.setSheet(45)
     },
     done: (s) => s.flow === 'luffing',
-    hold: 1,
+    hold: 2,
   },
   {
     part: 1,
@@ -149,7 +151,7 @@ export const TUTORIAL: TutorialStep[] = [
     allow: SHEET,
     focus: 'sheet',
     done: clean,
-    hold: 1.5,
+    hold: 3,
   },
   {
     part: 1,
@@ -158,7 +160,7 @@ export const TUTORIAL: TutorialStep[] = [
     allow: SHEET,
     focus: 'sheet',
     done: (s) => s.flow === 'stalled',
-    hold: 1,
+    hold: 2,
   },
   {
     part: 1,
@@ -173,9 +175,15 @@ export const TUTORIAL: TutorialStep[] = [
     title: 'Steer and trim',
     text: 'Every point of sail needs its own trim: in close to the wind, out going downwind. Steer and trim together: sail close-hauled with laminar flow.',
     allow: BOTH,
+    noBest: true,
     focus: 'sheet',
+    // The sheet let right out (the sail luffs), Best trim off: trim it by hand.
+    enter: (_s, act) => {
+      act.pushOut(false)
+      act.setSheet(100)
+    },
     done: (s) => closeHauled(s) && drawing(s),
-    hold: 1.5,
+    hold: 3,
   },
   {
     part: 2,
@@ -189,7 +197,7 @@ export const TUTORIAL: TutorialStep[] = [
       setTimeout(() => (m.shifted = true), 2600)
     },
     done: (s, m) => m.shifted && drawing(s) && s.pos !== 'In irons',
-    hold: 1.5,
+    hold: 3,
   },
   {
     part: 2,
@@ -202,7 +210,7 @@ export const TUTORIAL: TutorialStep[] = [
       setTimeout(() => (m.shifted = true), 2300)
     },
     done: (s, m) => m.shifted && closeHauled(s) && drawing(s),
-    hold: 1.5,
+    hold: 3,
   },
   {
     part: 2,
@@ -227,7 +235,7 @@ export const TUTORIAL: TutorialStep[] = [
       act.setSheet(Math.random() < 0.5 ? 10 + Math.round(Math.random() * 15) : 55 + Math.round(Math.random() * 25))
     },
     done: (s) => closeHauled(s) && drawing(s) && s.tack === 'Starboard tack',
-    hold: 1,
+    hold: 2,
   },
   {
     part: 2,
@@ -342,7 +350,7 @@ export function useTutorial(snap: TutorialSnapshot, act: TutorialActions) {
   // After the tick, the next step.
   useEffect(() => {
     if (!ticked || index === null) return
-    const t = setTimeout(() => go(index + 1 < TUTORIAL.length ? index + 1 : null), 1100)
+    const t = setTimeout(() => go(index + 1 < TUTORIAL.length ? index + 1 : null), 2100)
     return () => clearTimeout(t)
   }, [ticked, index, go])
 
