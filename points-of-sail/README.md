@@ -408,3 +408,8 @@ round, so panels, text and borders follow without separate dark classes.
   there): fully in close-hauled now draws instead of stalling. The slider spreads over 8–95°.
 - The challenge now starts on a random close reach on **port** tack (sheet set wrong, randomly
   too tight or too loose), so reaching close-hauled on starboard means tacking through the wind.
+- **Sheet as an in-view control**: the mainsheet is a vertical slider floating in the bottom
+  right of the view on every layout (out at the top, in at the bottom: pull down to sheet in),
+  with its percentage and Best trim, instead of a setting in the side panel / bottom bar. On a
+  phone the bottom bar now just opens the options; on its side the slider column is gone. In
+  portrait the tutorial card leaves room for it.

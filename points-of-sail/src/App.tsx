@@ -867,6 +867,41 @@ export default function App() {
   const helmTend = helmTendency(pose.helm.moment, wrap(pose.heading))
   const pct = sheetPercent(sheet, heading, pose.feel)
 
+  // The mainsheet: a control in the view (bottom right), not a setting in the panel. Vertical,
+  // out at the top and in at the bottom: pull it down to sheet in.
+  const sheetControl = (
+    <div
+      className={`absolute right-2 bottom-2 z-10 flex w-[4.5rem] flex-col items-center gap-1 rounded-lg border border-neutral-200 bg-white/90 px-1.5 py-2 text-xs text-neutral-600 shadow-md ${tut.allow.sheet ? '' : 'opacity-60'}`}
+    >
+      <span className="font-semibold tracking-wider text-neutral-800 uppercase">Sheet</span>
+      <span className="text-[11px] text-neutral-500">out</span>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={1}
+        value={pct}
+        onChange={(e) => setSheet(Number(e.target.value))}
+        disabled={!tut.allow.sheet}
+        className={`h-36 w-8 cursor-ns-resize accent-neutral-900 disabled:cursor-not-allowed short:h-24 wide:h-44 ${focus === 'sheet' ? 'tut-focus' : ''}`}
+        style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
+        aria-label="Mainsheet: how far out it lets the boom go, 0 to 100% (down sheets in)"
+      />
+      <span className="text-[11px] text-neutral-500">in</span>
+      <span className="font-medium tabular-nums text-neutral-800">{pct}%</span>
+      <button
+        type="button"
+        onClick={() => setSheet(null)}
+        disabled={!tut.allow.sheet}
+        aria-pressed={sheet === null}
+        title="Best trim: the sheet follows the wind for you"
+        className={`${tog(sheet === null)} w-full px-1 disabled:opacity-40 ${focus === 'best' ? 'tut-focus' : ''}`}
+      >
+        Best
+      </button>
+    </div>
+  )
+
   // The fuller readout: in the top-left box when Detailed is on, else in the panel.
   const details = (
     <>
@@ -1363,8 +1398,9 @@ export default function App() {
           )}
           </div>
           {!tut.active && quick}
+          {sheetControl}
           {tutorialCard && !short && (
-            <div className="absolute bottom-2 left-1/2 z-20 w-[min(26rem,calc(100%-1rem))] -translate-x-1/2">{tutorialCard}</div>
+            <div className="absolute bottom-2 left-1/2 z-20 w-[min(26rem,calc(100%-1rem))] -translate-x-1/2 portrait:left-2 portrait:w-[min(26rem,calc(100%-6.5rem))] portrait:translate-x-0">{tutorialCard}</div>
           )}
           {ironsHint && !learning && !tut.active && (
             <div className="absolute bottom-2 left-1/2 z-10 flex w-[min(28rem,calc(100%-1rem))] -translate-x-1/2 portrait:top-[4.75rem] portrait:bottom-auto short:w-[min(22rem,calc(100%-1rem))] items-center gap-2 rounded-md bg-white/95 px-3 py-2 text-xs text-neutral-700 shadow">
@@ -1404,64 +1440,28 @@ export default function App() {
           // A phone on its side: the sheet as a tall slider down the right edge, for the right
           // thumb (the left one turns the boat); More opens beside it.
           <aside className="relative z-20 flex flex-row border-l border-neutral-200 bg-white pr-[env(safe-area-inset-right)] text-xs text-neutral-700">
-            {/* On its side there's room for the options: always open beside the sheet. */}
-            <div id="more-panel" className="w-56 overflow-y-auto border-r border-neutral-200 p-3">
+            {/* On its side there's room for the options: always open beside the view. */}
+            <div id="more-panel" className="w-56 overflow-y-auto p-3">
               {tutorialCard || panelBody}
-            </div>
-            <div className="flex w-[4.75rem] flex-col items-center gap-1 py-2">
-              <span className="text-neutral-500">out</span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                value={pct}
-                onChange={(e) => setSheet(Number(e.target.value))}
-                disabled={!tut.allow.sheet}
-                className={`min-h-0 w-8 flex-1 accent-neutral-900 disabled:opacity-40 ${focus === 'sheet' ? 'tut-focus' : ''}`}
-                // Vertical, in at the bottom: pull down to sheet in.
-                style={{ writingMode: 'vertical-lr', direction: 'rtl' }}
-                aria-label="Mainsheet: how far out it lets the boom go, 0 to 100% (down sheets in)"
-              />
-              <span className="text-neutral-500">in</span>
-              <span className="tabular-nums text-neutral-600">{pct}%</span>
-              <button type="button" onClick={() => setSheet(null)} disabled={!tut.allow.sheet} aria-pressed={sheet === null} title="Best trim" className={`${tog(sheet === null)} w-16 px-1 disabled:opacity-40 ${focus === 'best' ? 'tut-focus' : ''}`}>
-                Best
-              </button>
             </div>
           </aside>
         ) : (
-        <aside className="relative z-20 flex flex-col border-t border-neutral-200 bg-white text-xs text-neutral-700 pb-[env(safe-area-inset-bottom)] landscape:w-60 wide:w-60 wide:w-64 landscape:border-t-0 wide:border-t-0 landscape:border-l wide:border-l landscape:pb-0 wide:pb-0 landscape:pr-[env(safe-area-inset-right)] wide:pr-[env(safe-area-inset-right)]">
-          <div className="flex items-center gap-2 px-3 py-2 landscape:flex-wrap wide:flex-wrap">
-            <label className="flex min-w-0 flex-1 items-center gap-2 landscape:basis-full wide:basis-full">
-              <span className="font-medium">Sheet</span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                value={pct}
-                onChange={(e) => setSheet(Number(e.target.value))}
-                disabled={!tut.allow.sheet}
-                className={`min-w-0 flex-1 accent-neutral-900 disabled:opacity-40 ${focus === 'sheet' ? 'tut-focus' : ''}`}
-                aria-label="Mainsheet: how far out it lets the boom go, 0 to 100%"
-              />
-              <span className="w-9 text-right tabular-nums text-neutral-600">{pct}%</span>
-            </label>
-            <button type="button" onClick={() => setSheet(null)} disabled={!tut.allow.sheet} aria-pressed={sheet === null} className={`${tog(sheet === null)} whitespace-nowrap disabled:opacity-40 ${focus === 'best' ? 'tut-focus' : ''}`}>
-              Best trim
-            </button>
+        <aside className="relative z-20 flex flex-col empty:hidden border-t border-neutral-200 bg-white text-xs text-neutral-700 pb-[env(safe-area-inset-bottom)] landscape:w-60 wide:w-60 wide:w-64 landscape:border-t-0 wide:border-t-0 landscape:border-l wide:border-l landscape:pb-0 wide:pb-0 landscape:pr-[env(safe-area-inset-right)] wide:pr-[env(safe-area-inset-right)]">
+          {/* The sheet is in the view now; this row only opens the options (none when they're always open). */}
+          {!wide && !tut.active && (
+          <div className="flex items-center gap-2 px-3 py-2">
             <button
               type="button"
               onClick={() => setPanelOpen((v) => !v)}
               aria-expanded={panelOpen}
               aria-controls="more-panel"
               title="More options"
-              className={`${tog(panelOpen)} whitespace-nowrap landscape:flex-1 wide:flex-1 wide:hidden ${tut.active ? 'hidden' : ''}`}
+              className={`${tog(panelOpen)} flex-1 whitespace-nowrap`}
             >
-              {panelOpen ? '✕ Close' : '☰ More'}
+              {panelOpen ? '✕ Close options' : '☰ More options'}
             </button>
           </div>
+          )}
 
           {(panelOpen || wide) && !tut.active && (
             <div
