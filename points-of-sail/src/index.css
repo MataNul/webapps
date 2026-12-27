@@ -72,6 +72,7 @@ body {
   --c-hull: #ffffff;
   --c-cockpit: #fafafa;
   --c-particle: 40, 40, 40;
+  --c-apparent: #1f6fb2;
   color-scheme: light;
 }
 :root.dark {
@@ -86,6 +87,7 @@ body {
   --c-hull: #262b31;
   --c-cockpit: #2f353c;
   --c-particle: 215, 222, 230;
+  --c-apparent: #5ea8e6;
   color-scheme: dark;
   --color-white: #1c2025;
   --color-neutral-50: #22262c;

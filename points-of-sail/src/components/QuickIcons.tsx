@@ -12,6 +12,13 @@ const base = {
 }
 
 export const QUICK_ICONS = {
+  apparent: (
+    <svg {...base}>
+      <circle cx="12" cy="12" r="8" strokeDasharray="2.5 2.5" strokeOpacity={0.6} />
+      <path d="M12 1.5v6.5" />
+      <path d="M9.5 5.5 12 8.5l2.5-3" />
+    </svg>
+  ),
   lines: (
     <svg {...base}>
       <path d="M3 7c4-3 7 3 11 0s5-2 7-1" />

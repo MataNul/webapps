@@ -14,6 +14,8 @@ export const COLORS = {
   /** Deck of the boat, and halos round labels. */
   hull: 'var(--c-hull)',
   cockpit: 'var(--c-cockpit)',
+  /** The apparent wind and its ghost diagram. */
+  apparent: 'var(--c-apparent)',
 } as const
 
 /** The current theme's ink as an RGB triple (0–255), for canvas and WebGL drawing. */

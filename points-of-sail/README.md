@@ -433,3 +433,8 @@ round, so panels, text and borders follow without separate dark classes.
   faint backing), narrower and shorter, with its own slider: a thin line, the hauled-in length a
   little darker, and a small thumb (tap or drag anywhere on it). Best and Push out are compact
   pills. In portrait it now sits mostly below the ring.
+- **Apparent wind** (quick toggle in Show, off by default): a blue APPARENT arrow outside the
+  ring where the wind the sail feels comes from (true wind plus the boat's own motion, at the
+  Apparent setting), and a dashed blue ghost of the points of sail turned to it, just inside the
+  ring: its no-sail zone, boundaries, and the point of sail the boat is on to the apparent wind.
+  Hidden on the tutorial's blind challenge.

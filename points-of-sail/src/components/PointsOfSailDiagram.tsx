@@ -163,3 +163,62 @@ export function PointsOfSailDiagram({
     </g>
   )
 }
+
+/**
+ * A ghost of the diagram turned to the apparent wind (`from`, degrees clockwise from the true
+ * wind): its no-sail zone and the boundaries dashed, just inside the ring, the point of sail the
+ * boat is on to the apparent wind marked, and an arrow outside the ring where the apparent wind
+ * comes from.
+ */
+export function GhostDiagram({ radius, from, awa, side }: { radius: number; from: number; awa: number; side: number }) {
+  const up = useUpright()
+  const r = radius - 6
+  const boundaries = [...new Set(POINTS_OF_SAIL.slice(0, -1).map((p) => p.to))]
+  const now = POINTS_OF_SAIL.find((p) => awa >= p.from && awa < p.to) ?? POINTS_OF_SAIL[POINTS_OF_SAIL.length - 1]
+  const tip = at(0, radius + 6)
+  const tail = at(0, radius + 40)
+  const label = at(0, radius + 52)
+  return (
+    <g pointerEvents="none" transform={`rotate(${from})`}>
+      <path d={arc(-35, 35, r)} fill="none" stroke={COLORS.apparent} strokeOpacity={0.55} strokeWidth={2} strokeDasharray="6 5" />
+      {!('noGo' in now && now.noGo) && (
+        <path
+          d={side > 0 ? arc(now.from, now.to, r) : arc(-now.to, -now.from, r)}
+          fill="none"
+          stroke={COLORS.apparent}
+          strokeOpacity={0.75}
+          strokeWidth={3}
+          strokeDasharray="6 4"
+          strokeLinecap="round"
+        />
+      )}
+      {boundaries.flatMap((b) =>
+        [1, -1].map((s) => {
+          const p0 = at(s * b, r - 6)
+          const p1 = at(s * b, r + 2)
+          return <line key={`g-${b}-${s}`} x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke={COLORS.apparent} strokeOpacity={0.5} strokeWidth={1} />
+        }),
+      )}
+      {/* Where the apparent wind comes from: an arrow onto the ring, from outside. */}
+      <path d={`M ${tail.x} ${tail.y} L ${tip.x} ${tip.y}`} stroke={COLORS.apparent} strokeWidth={1.8} />
+      <path d={`M -5 ${tip.y - 8} L 0 ${tip.y} L 5 ${tip.y - 8}`} fill="none" stroke={COLORS.apparent} strokeWidth={1.8} strokeLinejoin="round" />
+      <text
+        x={label.x}
+        y={label.y}
+        transform={up(label.x, label.y, from)}
+        dy="0.35em"
+        textAnchor="middle"
+        fontSize={10}
+        fontWeight={600}
+        letterSpacing={1}
+        fill={COLORS.apparent}
+        stroke={COLORS.water}
+        strokeWidth={3}
+        strokeOpacity={0.9}
+        paintOrder="stroke"
+      >
+        APPARENT
+      </text>
+    </g>
+  )
+}

@@ -5,7 +5,7 @@ import { cfdSupported } from './cfd/lbm'
 import { tunnelStream } from './cfd/match'
 import { FlowField, type Wake } from './components/FlowField'
 import type { Probe } from './probe'
-import { PointsOfSailDiagram } from './components/PointsOfSailDiagram'
+import { GhostDiagram, PointsOfSailDiagram } from './components/PointsOfSailDiagram'
 import { WindyLayer } from './components/WindyLayer'
 import { Sternway, type SternwayStyle } from './components/Sternway'
 import { ChordLayer } from './components/ChordLayer'
@@ -235,6 +235,8 @@ export default function App() {
   const [pushOut, setPushOut] = useState(false)
   const [showHelm, setShowHelm] = useState(false)
   const [showChord, setShowChord] = useState(false)
+  // The apparent wind: an arrow where it comes from, and a ghost of the diagram turned to it.
+  const [showApparent, setShowApparent] = useState(false)
   const [showForces, setShowForces] = useState(false)
   const [showPolar, setShowPolar] = useState(false)
   const [panelOpen, setPanelOpen] = useState(false)
@@ -1076,6 +1078,9 @@ export default function App() {
         <button type="button" onClick={() => setShowChord((v) => !v)} aria-pressed={showChord} title="Chord: the sail's chord line and the apparent wind; the angle between them is the angle of attack" aria-label="Chord" className={quickBtn(showChord)}>
           {quickLabel('chord', 'Chord')}
         </button>
+        <button type="button" onClick={() => setShowApparent((v) => !v)} aria-pressed={showApparent} aria-label="Apparent wind" title="Apparent wind: where the wind the sail feels comes from (the true wind plus the boat's own motion), and a ghost of the points of sail turned to it" className={quickBtn(showApparent)}>
+          {quickLabel('apparent', 'Apparent')}
+        </button>
         <button type="button" onClick={() => setShowCompass((v) => !v)} aria-pressed={showCompass} aria-label="Compass" title="Compass: N E S W round the diagram, and the boat's heading" className={quickBtn(showCompass)}>
           {quickLabel('compass', 'Compass')}
         </button>
@@ -1363,6 +1368,14 @@ export default function App() {
               {mode === 'flow' && showFlow && !blind && <FlowField lines={flow.lines} eddies={flow.eddies} wake={flow.wake} />}
             </g>
             {/* The diagram over the flow, so its names stay readable. */}
+            {showApparent && !blind && (
+              <GhostDiagram
+                radius={RING}
+                from={(Math.atan2(-stream.x, stream.y) * 180) / Math.PI}
+                awa={apparentAngle(heading, pose.feel)}
+                side={wrap(heading) >= 0 ? 1 : -1}
+              />
+            )}
             {!blind && <PointsOfSailDiagram radius={RING} current={pos.name} side={wrap(heading) >= 0 ? 1 : -1} reveal={tut.step?.checklist ? tut.visited : undefined} learning={learning || tut.active} />}
             {/* Wind from the top: inside the ring, under the no-sail zone's name, so no space is
                 lost above the diagram. */}
