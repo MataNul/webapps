@@ -188,7 +188,7 @@ export const TUTORIAL: TutorialStep[] = [
   {
     part: 2,
     title: 'A wind shift: header',
-    text: 'The wind never blows from one direction for long. Watch: it’s swinging toward your bow, a “header”, pushing you toward the no-sail zone. Bear away (or ease the sheet) to keep the flow laminar.',
+    text: 'The wind direction often changes. Watch: it swings towards your bow, this is a “header”, and pushes you to the no-sail zone. Bear away to catch the wind again, or turn through the wind to tack and make the most of this direction change.',
     allow: BOTH,
     enter: (s, act, m) => {
       // Toward the bow: the angle off the wind closes up.
