@@ -421,3 +421,5 @@ round, so panels, text and borders follow without separate dark classes.
   ✓ the next step opens 2.1 s later (was 1.1 s).
 - Tutorial step 10 (Steer and trim) starts with the sheet let right out, so the sail luffs, and
   Best trim locked (`noBest`): it has to be trimmed by hand.
+- Finishing or skipping the tutorial turns the wind back to from the north, so the diagram sits
+  upright again.

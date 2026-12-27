@@ -298,6 +298,8 @@ export function useTutorial(snap: TutorialSnapshot, act: TutorialActions) {
     } catch {
       /* private mode: it just starts again next time */
     }
+    // Back to the wind from the north, so the diagram sits upright (after the challenge's random wind).
+    actRef.current.setWind(0)
     go(null)
   }, [go])
 
